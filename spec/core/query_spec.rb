@@ -440,6 +440,13 @@ describe "Arel-like syntax" do
 
       its(:to_a) { is_expected.to eq(%w[A b A]) }
       its(:categories) { is_expected.to eq(%w[b a A]) }
+
+      context "when the block returns a new category" do
+        let(:dv) { DaruLite::Vector.new %w[a b a c], type: :category, categories: %w[c b a] }
+
+        its(:to_a) { is_expected.to eq(%w[A b A c]) }
+        its(:categories) { is_expected.to eq(%w[c b a A]) }
+      end
     end
   end
 end

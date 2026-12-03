@@ -210,10 +210,10 @@ module DaruLite
 
     def reorder(new_order)
       # MultiIndex.from_tuples cannot build an empty index: keep the levels, with no labels
-      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }) if new_order.empty?
+      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }, name: name) if new_order.empty?
 
       from = to_a
-      MultiIndex.from_tuples(new_order.map { |i| from[i] })
+      MultiIndex.from_tuples(new_order.map { |i| from[i] }).tap { |index| index.name = name if name }
     end
 
     def try_retrieve_from_integer(int)

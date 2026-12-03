@@ -409,6 +409,15 @@ describe DaruLite::Index do
     it { is_expected.to eq(described_class.new([:a, 1, 2])) }
   end
 
+  describe '#reorder' do
+    subject { index.reorder([2, 0]) }
+
+    let(:index) { described_class.new([:a, :b, :c], name: :letters) }
+
+    it { is_expected.to eq(described_class.new([:c, :a])) }
+    its(:name) { is_expected.to eq(:letters) }
+  end
+
   describe '#add' do
     let(:index) { described_class.new([:a, :b, :c]) }
 

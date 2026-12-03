@@ -95,8 +95,8 @@ module DaruLite
           vector = DaruLite::Vector.new data, index: index, name: dv.name,
                                               type: (:category if dv.category?)
 
-          # Preserve categories order for category vector
-          vector.categories = dv.categories if dv.category?
+          # Preserve categories order for category vector, after which come any new values
+          vector.categories = dv.categories | vector.categories if dv.category?
           vector
         end
       end
