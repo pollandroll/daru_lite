@@ -192,6 +192,28 @@ describe DaruLite::CategoricalIndex do
 
       expect(index.sort.name).to eq(:letters)
     end
+
+    context "with categories of mixed types" do
+      let(:index) { described_class.new ['b', 2, 'a', 1, 2.5] }
+
+      it "puts the numbers first, then the other values, each sorted, like pandas" do
+        expect(index.sort.to_a).to eq([1, 2, 2.5, 'a', 'b'])
+        expect(index.sort(ascending: false).to_a).to eq(['b', 'a', 2.5, 2, 1])
+      end
+
+      it "groups values that cannot be compared by class" do
+        expect(described_class.new([:b, 'a', 1, :a]).sort.to_a).to eq([1, 'a', :a, :b])
+      end
+    end
+
+    context "with a nil category" do
+      let(:index) { described_class.new [nil, 'b', 'a', nil] }
+
+      it "puts it last in either direction, like pandas" do
+        expect(index.sort.to_a).to eq(['a', 'b', nil, nil])
+        expect(index.sort(ascending: false).to_a).to eq(['b', 'a', nil, nil])
+      end
+    end
   end
 
   context "#subset" do

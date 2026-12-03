@@ -292,11 +292,7 @@ module DaruLite
     def sort(opts = {})
       opts = { ascending: true }.merge(opts)
 
-      values = to_a
-      order = (0...size).sort_by { |i| values[i] }
-      order.reverse! unless opts[:ascending]
-
-      reorder(order).tap { |index| index.name = name if name }
+      reorder(sort_order(opts[:ascending])).tap { |index| index.name = name if name }
     end
 
     def to_df
@@ -304,6 +300,13 @@ module DaruLite
     end
 
     private
+
+    # The positions of the values in sorted order
+    def sort_order(ascending)
+      values = to_a
+      order = (0...size).sort_by { |i| values[i] }
+      ascending ? order : order.reverse
+    end
 
     def guess_index(index)
       case index

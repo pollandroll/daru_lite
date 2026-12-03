@@ -254,6 +254,27 @@ module DaruLite
 
     private
 
+    # Like pandas, sorts by category: a position's rank is its category's place in the sorted categories
+    def sort_order(ascending)
+      rank = ranked_categories(ascending).each_with_index.to_h
+      code_rank = categories.map { |category| rank[category] }
+      (0...size).sort_by { |position| code_rank[@array[position]] }
+    end
+
+    # Like pandas: numbers first, then the other values, each sorted; nil last in either direction
+    def ranked_categories(ascending)
+      missing, present = categories.partition(&:nil?)
+      sorted = sort_mixed(present)
+      (ascending ? sorted : sorted.reverse) + missing
+    end
+
+    def sort_mixed(values)
+      values.sort
+    rescue ArgumentError
+      numbers, others = values.partition { |value| value.is_a?(Numeric) }
+      numbers.sort + others.sort_by { |value| [value.class.name, value] }
+    end
+
     # Single-key position lookup, resolved against the categorical structure.
     # Overrides Index#numeric_pos, which reads the never-populated @relation_hash.
     # @raise [IndexError] when the key is neither a valid category nor position
