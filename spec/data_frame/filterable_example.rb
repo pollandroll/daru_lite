@@ -357,9 +357,13 @@ shared_examples_for 'a filterable DataFrame' do
         expect(multi_index_df.vectors.to_a).to eq([[:count, 'A'], [:count, 'A']])
       end
 
-      it "does not raise when no vector is kept" do
-        expect { multi_index_df.keep_vector_if { |_vector, _tuple| false } }.not_to raise_error
+      it "keeps an empty MultiIndex, with its levels, when no vector is kept" do
+        multi_index_df.keep_vector_if { |_vector, _tuple| false }
+
+        expect(multi_index_df.vectors).to be_a(DaruLite::MultiIndex)
         expect(multi_index_df.vectors.to_a).to eq([])
+        expect(multi_index_df.vectors.levels).to eq([[:count, :pct], ['A', 'B']])
+        expect(multi_index_df.ncols).to eq(0)
       end
     end
 

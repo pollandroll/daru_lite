@@ -202,10 +202,11 @@ module DaruLite
     # Takes a positional value and returns a new Index without the element at given position
     # @param position [Integer] positional value
     # @return [object] index object
+    # Goes through #reorder, which keeps the levels when the last element is deleted
     def delete_at(position)
-      indexes = to_a
-      indexes.delete_at(position)
-      self.class.from_tuples(indexes)
+      positions = (0...size).to_a
+      positions.delete_at(position)
+      reorder(positions)
     end
 
     def reorder(new_order)

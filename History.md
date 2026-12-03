@@ -13,6 +13,10 @@
   than `:array` still raises `ArgumentError`
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
+* `DataFrame#keep_vector_if` keeps an empty `MultiIndex`, with its levels, when no vector is kept, like
+  `Vector#delete_if`; it returned a plain `Index`. `MultiIndex#delete_at` returns an empty `MultiIndex` when it
+  deletes the last element, so `DataFrame#delete_vector`, `#keep_row_if` and `Vector#delete_at` no longer raise
+  `ArgumentError` when they empty a `MultiIndex`
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value

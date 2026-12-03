@@ -790,5 +790,13 @@ describe DaruLite::MultiIndex do
     end
 
     it { is_expected.to eq(expected_index) }
+
+    context 'when it deletes the only element' do
+      subject { DaruLite::MultiIndex.from_tuples([[:a, :one]]).delete_at(0) }
+
+      it { is_expected.to be_a(DaruLite::MultiIndex) }
+      its(:size) { is_expected.to eq(0) }
+      its(:levels) { is_expected.to eq([[:a], [:one]]) }
+    end
   end
 end
