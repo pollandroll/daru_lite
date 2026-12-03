@@ -297,6 +297,32 @@ describe "Arel-like syntax" do
         result.each_vector { |vector| expect(vector.index).to eq(result.index) }
       end
 
+      context "with a MultiIndex row index" do
+        let(:df) do
+          DaruLite::DataFrame.new(
+            { x: [1, 2, 3] }, index: DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1]])
+          )
+        end
+
+        it "keeps the matching tuples" do
+          result = df.where(df[:x].gt(1))
+
+          expect(result.index).to eq(DaruLite::MultiIndex.from_tuples([[:a, 2], [:b, 1]]))
+          expect(result[:x].to_a).to eq([2, 3])
+        end
+
+        it "returns an empty MultiIndex when nothing matches" do
+          result = df.where(df[:x].gt(9))
+
+          expect(result.index).to be_a(DaruLite::MultiIndex)
+          expect(result.nrows).to eq(0)
+        end
+
+        it "works on a single vector" do
+          expect(df[:x].where(df[:x].gt(1)).index.to_a).to eq([[:a, 2], [:b, 1]])
+        end
+      end
+
       context "with a category vector and a CategoricalIndex" do
         let(:df) do
           DaruLite::DataFrame.new(

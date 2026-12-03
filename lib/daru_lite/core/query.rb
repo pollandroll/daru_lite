@@ -101,9 +101,13 @@ module DaruLite
           (0...size).select { |i| barry[i] }
         end
 
+        # MultiIndex#reorder goes through MultiIndex.from_tuples, which cannot build an empty index
         def subset_index(index, positions)
-          keys = index.to_a
-          index.class.new(positions.map { |i| keys[i] })
+          if positions.empty? && index.is_a?(DaruLite::MultiIndex)
+            DaruLite::MultiIndex.new(levels: index.levels, labels: Array.new(index.width) { [] })
+          else
+            index.reorder(positions)
+          end
         end
 
         def slice_vector(dv, positions, new_index)

@@ -531,9 +531,15 @@ module DaruLite
       self
     end
 
-    # #reorder! already leaves a category vector's index as is.
+    # Like #reorder!, which already leaves the index as is, but also keeps the categories and their
+    # order, which #reorder! rebuilds from the values: DataFrame#sort! must not change them.
     # @api private
-    alias reorder_values! reorder!
+    def reorder_values!(order)
+      old_categories = categories
+      reorder!(order)
+      self.categories = old_categories
+      self
+    end
 
     # Sets new index for vector. Preserves index->value correspondence.
     # @note Unlike #reorder! which takes positions as input it takes

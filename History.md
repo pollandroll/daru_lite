@@ -13,6 +13,9 @@
 * `Index#==` returns `true` straight away when both sides are the same object
 * Fixed `MultiIndex.from_arrays` and `.from_tuples` mapping a value to another one it is `==` but not `eql?` to,
   e.g. `1.0` to `1`
+* Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
+* Fixed `DataFrame#sort!` and `#sort` rebuilding a category vector's categories from its values, which dropped
+  unused categories and changed the order of an ordered category
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
