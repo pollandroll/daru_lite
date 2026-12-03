@@ -223,7 +223,7 @@ module DaruLite
     #   #     3  false
     #   #     4  true
     def is_values(*indexes) # rubocop:disable Naming/PredicatePrefix
-      bool_array = @keys.map { |r| indexes.include?(r) }
+      bool_array = map { |r| indexes.include?(r) }
       DaruLite::Vector.new(bool_array)
     end
 
@@ -292,10 +292,11 @@ module DaruLite
     def sort(opts = {})
       opts = { ascending: true }.merge(opts)
 
-      new_index = @keys.sort
-      new_index = new_index.reverse unless opts[:ascending]
+      values = to_a
+      order = (0...size).sort_by { |i| values[i] }
+      order.reverse! unless opts[:ascending]
 
-      self.class.new(new_index)
+      reorder(order)
     end
 
     def to_df

@@ -168,6 +168,26 @@ describe DaruLite::CategoricalIndex do
     it { expect { index.subset_slice(:a, :c) }.to raise_error ArgumentError }
   end
 
+  describe "#is_values" do
+    let(:index) { described_class.new [:a, :b, :a, :c] }
+
+    it "flags every position holding one of the categories" do
+      expect(index.is_values(:a, :c)).to eq(DaruLite::Vector.new([true, false, true, true]))
+    end
+  end
+
+  describe "#sort" do
+    let(:index) { described_class.new [:c, :a, :b, :a] }
+
+    it "sorts ascending by default and stays a CategoricalIndex" do
+      expect(index.sort).to eq(described_class.new([:a, :a, :b, :c]))
+    end
+
+    it "sorts descending" do
+      expect(index.sort(ascending: false)).to eq(described_class.new([:c, :b, :a, :a]))
+    end
+  end
+
   context "#subset" do
     let(:idx) { described_class.new [:a, 1, :a, 1, :c] }
 
