@@ -27,6 +27,14 @@ shared_examples_for 'a filterable Vector' do |dtype|
       expect(vector.to_a).to eq([])
       expect(vector.index.to_a).to eq([])
     end
+
+    it 'keeps a MultiIndex when every element is deleted' do
+      multi = DaruLite::Vector.new([1, 2], index: DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2]]))
+      multi.delete_if { true }
+
+      expect(multi.index).to be_a(DaruLite::MultiIndex)
+      expect(multi.size).to eq(0)
+    end
   end
 
   describe "#keep_if" do

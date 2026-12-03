@@ -209,6 +209,9 @@ module DaruLite
     end
 
     def reorder(new_order)
+      # MultiIndex.from_tuples cannot build an empty index: keep the levels, with no labels
+      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }) if new_order.empty?
+
       from = to_a
       MultiIndex.from_tuples(new_order.map { |i| from[i] })
     end

@@ -5,7 +5,11 @@
 * Deprecated the `:dtype` option of `Vector.new`, the `dtype` argument of `Vector#recode` and `#recode!`, and
   `Vector#cast`, `#dtype` and `#nm_dtype`. Vectors always store an Array, so they have no effect; any dtype other
   than `:array` still raises `ArgumentError`
-* Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them
+* Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
+  `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
+* Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
+* Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
+  `Float::NAN` object, as a value
 * Faster `DataFrame#row[]` and `#row[]=`, which no longer go through `DataFrame#[]` and `#[]=` to find the row axis
 * Faster `MultiIndex` lookups: `#[]`, `#pos` and `#positions_for` memoize their results, `.from_tuples` and
   `.from_arrays` find labels through a hash instead of scanning each level, and `#to_a` and `#key` no longer rebuild

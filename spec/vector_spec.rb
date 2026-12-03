@@ -591,17 +591,33 @@ describe DaruLite::Vector do
       expect { DaruLite::Vector.new([], dtype: :kittens) }.to raise_error(ArgumentError)
       expect { DaruLite::Vector.new([1]).cast(dtype: :kittens) }.to raise_error(ArgumentError)
       expect { DaruLite::Vector.new([1]).recode(:kittens) { |v| v } }.to raise_error(ArgumentError)
+      expect { DaruLite::Vector.new([1], type: :category, dtype: :kittens) }.to raise_error(ArgumentError)
     end
   end
 
   describe '#data' do
-    it 'is the Array of values the vector reads and writes' do
+    it "is the Array of the vector's values" do
       vector = DaruLite::Vector.new([1, 2, 3], index: %i[a b c])
-      vector.data[0] = 9
 
       expect(vector.data).to be_an(Array)
-      expect(vector.data).to eq([9, 2, 3])
-      expect(vector[:a]).to eq(9)
+      expect(vector.data).to eq([1, 2, 3])
+    end
+  end
+
+  describe 'changing values in place' do
+    %i[map! recode!].each do |method|
+      it "refreshes the missing values and the type after ##{method}" do
+        vector = DaruLite::Vector.new([1, nil, 3])
+        expect(vector.indexes(nil)).to eq([1])
+        expect(vector.type).to eq(:numeric)
+
+        vector.public_send(method) { |value| value.nil? ? 'x' : value }
+
+        expect(vector.indexes(nil)).to eq([])
+        expect(vector.count_values(nil)).to eq(0)
+        expect(vector.reject_values(nil).to_a).to eq([1, 'x', 3])
+        expect(vector.type).to eq(:object)
+      end
     end
   end
 
@@ -609,6 +625,7 @@ describe DaruLite::Vector do
     let(:vector) { DaruLite::Vector.new([1, 2]) }
 
     it { expect { DaruLite::Vector.new([1], dtype: :array) }.to output(/DEPRECATION: The :dtype option of Vector.new/).to_stderr }
+    it { expect { DaruLite::Vector.new([1], type: :category, dtype: :array) }.to output(/DEPRECATION: The :dtype option/).to_stderr }
     it { expect { DaruLite::Vector.new([1]) }.not_to output.to_stderr }
     it { expect { vector.cast(dtype: :array) }.to output(/DEPRECATION: Vector#cast/).to_stderr }
     it { expect { expect(vector.dtype).to eq(:array) }.to output(/DEPRECATION: Vector#dtype/).to_stderr }

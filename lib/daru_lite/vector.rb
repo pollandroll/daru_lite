@@ -121,7 +121,8 @@ module DaruLite
     # Store a hash of labels for values. Supplementary only. Recommend using index
     # for proper usage.
     attr_accessor :labels
-    # The vector's values, as the Array the vector reads and writes. Changing it changes the vector.
+    # The Array holding the vector's values. Read it, don't change it: writing through it skips the
+    # cached missing-value positions and type, so change values with #[]=, #set_at or #map! instead.
     attr_reader :data
 
     # @deprecated Vectors always store their values in an Array: this returns +:array+.
@@ -163,6 +164,11 @@ module DaruLite
     #   vecarr = DaruLite::Vector.new [1,2,3,4], index: [:a, :e, :i, :o]
     #   vechsh = DaruLite::Vector.new({a: 1, e: 2, i: 3, o: 4})
     def initialize(source, opts = {})
+      unless opts[:dtype].nil?
+        DaruLite.deprecation_warning('The :dtype option of Vector.new will be removed in a future release')
+        validate_dtype!(opts[:dtype])
+      end
+
       if opts[:type] == :category
         # Initialize category type vector
         extend DaruLite::Category
@@ -170,10 +176,6 @@ module DaruLite
         initialize_category source, opts
       else
         # Initialize non-category type vector
-        unless opts[:dtype].nil?
-          DaruLite.deprecation_warning('The :dtype option of Vector.new will be removed in a future release')
-          validate_dtype!(opts[:dtype])
-        end
         initialize_vector source, opts
       end
     end
@@ -648,9 +650,9 @@ module DaruLite
       raise ArgumentError, "Unknown dtype #{dtype}" unless dtype == :array
     end
 
-    # The values that are not missing (nil or Float::NAN), for the statistics that skip them
+    # The values that are not missing (nil or NaN), for the statistics that skip them
     def non_missing_data
-      @data - DaruLite::MISSING_VALUES
+      @data.reject { |value| value.nil? || (value.respond_to?(:nan?) && value.nan?) }
     end
 
     def set_name(name) # rubocop:disable Naming/AccessorMethodName
@@ -760,6 +762,12 @@ module DaruLite
     def update_position_cache
       @nil_positions = nil
       @nan_positions = nil
+    end
+
+    # For the methods that change values in place: forget the missing-value positions and recheck the type
+    def values_changed!
+      update_position_cache
+      @possibly_changed_type = true
     end
   end
 end

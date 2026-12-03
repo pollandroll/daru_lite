@@ -31,6 +31,7 @@ module DaruLite
         return to_enum(:map!) unless block
 
         @data.map!(&block)
+        values_changed!
         self
       end
 
@@ -55,6 +56,7 @@ module DaruLite
           validate_dtype!(dt)
         end
         @data.map!(&block)
+        values_changed!
         self
       end
 

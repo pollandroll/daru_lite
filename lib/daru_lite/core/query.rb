@@ -53,7 +53,7 @@ module DaruLite
         # instead of once per vector.
         def df_where(data_frame, bool_array)
           positions = matching_positions(data_frame.nrows, bool_array)
-          new_index = subset_index(data_frame.index, positions)
+          new_index = data_frame.index.reorder(positions)
           vecs = data_frame.map { |vector| slice_vector(vector, positions, new_index) }
 
           DaruLite::DataFrame.new(vecs, order: data_frame.vectors, index: new_index, clone: false)
@@ -61,7 +61,7 @@ module DaruLite
 
         def vector_where(dv, bool_array)
           positions = matching_positions(dv.size, bool_array)
-          slice_vector(dv, positions, subset_index(dv.index, positions))
+          slice_vector(dv, positions, dv.index.reorder(positions))
         end
 
         def vector_apply_where(dv, bool_array)
@@ -82,15 +82,6 @@ module DaruLite
         def matching_positions(size, bool_array)
           barry = bool_array.to_a
           (0...size).select { |i| barry[i] }
-        end
-
-        # MultiIndex#reorder goes through MultiIndex.from_tuples, which cannot build an empty index
-        def subset_index(index, positions)
-          if positions.empty? && index.is_a?(DaruLite::MultiIndex)
-            DaruLite::MultiIndex.new(levels: index.levels, labels: Array.new(index.width) { [] })
-          else
-            index.reorder(positions)
-          end
         end
 
         # Vector#to_a decodes a category vector's codes and returns other vectors' Array without copying it
