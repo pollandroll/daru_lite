@@ -17,7 +17,7 @@ shared_examples_for 'an iterable DataFrame' do
       idxs = []
       ret = df.each_vector_with_index do |vector, index|
         idxs << index
-        expect(vector.index).to eq([:one, :two, :three, :four, :five].to_index)
+        expect(vector.index).to eq(DaruLite::Index.new([:one, :two, :three, :four, :five]))
         expect(vector.class).to eq(DaruLite::Vector)
       end
 
@@ -48,7 +48,7 @@ shared_examples_for 'an iterable DataFrame' do
       idxs = []
       ret = df.each_row_with_index do |row, idx|
         idxs << idx
-        expect(row.index).to eq([:a, :b, :c].to_index)
+        expect(row.index).to eq(DaruLite::Index.new([:a, :b, :c]))
         expect(row.class).to eq(DaruLite::Vector)
       end
 
@@ -60,7 +60,7 @@ shared_examples_for 'an iterable DataFrame' do
   describe "#each" do
     it "iterates over rows" do
       ret = df.each(:row) do |row|
-        expect(row.index).to eq([:a, :b, :c].to_index)
+        expect(row.index).to eq(DaruLite::Index.new([:a, :b, :c]))
         expect(row.class).to eq(DaruLite::Vector)
       end
 
@@ -69,7 +69,7 @@ shared_examples_for 'an iterable DataFrame' do
 
     it "iterates over all vectors" do
       ret = df.each do |vector|
-        expect(vector.index).to eq([:one, :two, :three, :four, :five].to_index)
+        expect(vector.index).to eq(DaruLite::Index.new([:one, :two, :three, :four, :five]))
         expect(vector.class).to eq(DaruLite::Vector)
       end
 

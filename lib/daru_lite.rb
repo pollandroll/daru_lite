@@ -64,11 +64,6 @@ require 'daru_lite/dataframe'
 require 'daru_lite/formatters/table'
 require 'daru_lite/exceptions'
 
-require 'daru_lite/monkeys/array'
-require 'daru_lite/monkeys/hash'
-require 'daru_lite/monkeys/matrix'
-require 'daru_lite/monkeys/range'
-
 require 'daru_lite/core/group_by'
 require 'daru_lite/core/query'
 require 'daru_lite/core/merge'

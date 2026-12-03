@@ -80,7 +80,7 @@ describe DaruLite::Vector do
         it "inserts nils for extra indices" do
           dv = DaruLite::Vector.new([1, 2, 3], name: :yoga, index: [0, 1, 2, 3, 4], dtype:)
 
-          expect(dv).to eq([1, 2, 3, nil, nil].dv(:yoga,nil, :array))
+          expect(dv).to eq(DaruLite::Vector.new([1, 2, 3, nil, nil], name: :yoga))
         end
 
         it "inserts nils for extra indices (MultiIndex)" do

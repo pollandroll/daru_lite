@@ -129,34 +129,33 @@ shared_examples_for 'a setable DataFrame' do
       end
 
       it "replaces an already present vector" do
-        df[:a] = [69,99,108,85,49].dv(nil, [:one, :two, :three, :four, :five])
+        df[:a] = DaruLite::Vector.new([69,99,108,85,49], index: [:one, :two, :three, :four, :five])
 
-        expect(df.a).to eq([69,99,108,85,49].dv(nil, [:one, :two, :three, :four, :five]))
+        expect(df.a).to eq(DaruLite::Vector.new([69,99,108,85,49], index: [:one, :two, :three, :four, :five]))
       end
 
       it "appends a new vector to the DataFrame" do
-        df[:woo] = [69,99,108,85,49].dv(nil, [:one, :two, :three, :four, :five])
+        df[:woo] = DaruLite::Vector.new([69,99,108,85,49], index: [:one, :two, :three, :four, :five])
 
-        expect(df.vectors).to eq([:a, :b, :c, :woo].to_index)
+        expect(df.vectors).to eq(DaruLite::Index.new([:a, :b, :c, :woo]))
       end
 
       it "creates an index for the new vector if not specified" do
         df[:woo] = [69,99,108,85,49]
 
-        expect(df.woo.index).to eq([:one, :two, :three, :four, :five].to_index)
+        expect(df.woo.index).to eq(DaruLite::Index.new([:one, :two, :three, :four, :five]))
       end
 
       it "matches index of vector to be inserted with the DataFrame index" do
-        df[:shankar] = [69,99,108,85,49].dv(:shankar, [:two, :one, :three, :five, :four])
+        df[:shankar] = DaruLite::Vector.new([69,99,108,85,49], name: :shankar, index: [:two, :one, :three, :five, :four])
 
-        expect(df.shankar).to eq([99,69,108,49,85].dv(:shankar,
-          [:one, :two, :three, :four, :five]))
+        expect(df.shankar).to eq(DaruLite::Vector.new([99,69,108,49,85], name: :shankar, index: [:one, :two, :three, :four, :five]))
       end
 
       it "matches index of vector to be inserted, inserting nils where no match found" do
-        df[:shankar] = [1,2,3].dv(:shankar, [:one, :james, :hetfield])
+        df[:shankar] = DaruLite::Vector.new([1,2,3], name: :shankar, index: [:one, :james, :hetfield])
 
-        expect(df.shankar).to eq([1,nil,nil,nil,nil].dv(:shankar, [:one, :two, :three, :four, :five]))
+        expect(df.shankar).to eq(DaruLite::Vector.new([1,nil,nil,nil,nil], name: :shankar, index: [:one, :two, :three, :four, :five]))
       end
 
       it "raises error for Array assignment of wrong length" do
@@ -390,15 +389,15 @@ shared_examples_for 'a setable DataFrame' do
       it "assigns specified row when Array" do
         df.row[:one] = [49, 99, 59]
 
-        expect(df.row[:one])      .to eq([49, 99, 59].dv(:one, [:a, :b, :c]))
-        expect(df.row[:one].index).to eq([:a, :b, :c].to_index)
+        expect(df.row[:one])      .to eq(DaruLite::Vector.new([49, 99, 59], name: :one, index: [:a, :b, :c]))
+        expect(df.row[:one].index).to eq(DaruLite::Index.new([:a, :b, :c]))
         expect(df.row[:one].name) .to eq(:one)
       end
 
       it "assigns specified row when DV" do
-        df.row[:one] = [49, 99, 59].dv(nil, [:a, :b, :c])
+        df.row[:one] = DaruLite::Vector.new([49, 99, 59], index: [:a, :b, :c])
 
-        expect(df.row[:one]).to eq([49, 99, 59].dv(:one, [:a, :b, :c]))
+        expect(df.row[:one]).to eq(DaruLite::Vector.new([49, 99, 59], name: :one, index: [:a, :b, :c]))
       end
 
       it "assigns correct elements when Vector of different index" do
@@ -410,25 +409,25 @@ shared_examples_for 'a setable DataFrame' do
       it "creates a new row from an Array" do
         df.row[:patekar] = [9,2,11]
 
-        expect(df.row[:patekar]).to eq([9,2,11].dv(:patekar, [:a, :b, :c]))
+        expect(df.row[:patekar]).to eq(DaruLite::Vector.new([9,2,11], name: :patekar, index: [:a, :b, :c]))
       end
 
       it "creates a new row from a DV" do
-        df.row[:patekar] = [9,2,11].dv(nil, [:a, :b, :c])
+        df.row[:patekar] = DaruLite::Vector.new([9,2,11], index: [:a, :b, :c])
 
-        expect(df.row[:patekar]).to eq([9,2,11].dv(:patekar, [:a, :b, :c]))
+        expect(df.row[:patekar]).to eq(DaruLite::Vector.new([9,2,11], name: :patekar, index: [:a, :b, :c]))
       end
 
       it "creates a new row from numeric row index and named DV" do
-        df.row[2] = [9,2,11].dv(nil, [:a, :b, :c])
+        df.row[2] = DaruLite::Vector.new([9,2,11], index: [:a, :b, :c])
 
-        expect(df.row[2]).to eq([9,2,11].dv(nil, [:a, :b, :c]))
+        expect(df.row[2]).to eq(DaruLite::Vector.new([9,2,11], index: [:a, :b, :c]))
       end
 
       it "correctly aligns assigned DV by index" do
-        df.row[:two] = [9,2,11].dv(nil, [:b, :a, :c])
+        df.row[:two] = DaruLite::Vector.new([9,2,11], index: [:b, :a, :c])
 
-        expect(df.row[:two]).to eq([2,9,11].dv(:two, [:a, :b, :c]))
+        expect(df.row[:two]).to eq(DaruLite::Vector.new([2,9,11], name: :two, index: [:a, :b, :c]))
       end
 
       it "correctlu aligns assinged DV by index for new rows" do
@@ -438,15 +437,15 @@ shared_examples_for 'a setable DataFrame' do
       end
 
       it "inserts nils for indexes that dont exist in the DataFrame" do
-        df.row[:two] = [49, 99, 59].dv(nil, [:oo, :aah, :gaah])
+        df.row[:two] = DaruLite::Vector.new([49, 99, 59], index: [:oo, :aah, :gaah])
 
-        expect(df.row[:two]).to eq([nil,nil,nil].dv(nil, [:a, :b, :c]))
+        expect(df.row[:two]).to eq(DaruLite::Vector.new([nil,nil,nil], index: [:a, :b, :c]))
       end
 
       it "correctly inserts row of a different length by matching indexes" do
-        df.row[:four] = [5,4,3,2,1,3].dv(nil, [:you, :have, :a, :big, :appetite, :spock])
+        df.row[:four] = DaruLite::Vector.new([5,4,3,2,1,3], index: [:you, :have, :a, :big, :appetite, :spock])
 
-        expect(df.row[:four]).to eq([3,nil,nil].dv(:four, [:a, :b, :c]))
+        expect(df.row[:four]).to eq(DaruLite::Vector.new([3,nil,nil], name: :four, index: [:a, :b, :c]))
       end
 
       it "raises error for row insertion by Array of wrong length" do

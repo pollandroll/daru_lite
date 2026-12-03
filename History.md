@@ -2,6 +2,12 @@
 * [Breaking change] Removed `DaruLite::Accessors::ArrayWrapper`. `Vector#data` now returns the Array of the
   vector's values: replace `vector.data.data` with `vector.data`. The wrapper's `mean`, `sum`, `product`, `max` and
   `min`, which skipped missing values, are gone with it: call them on the vector instead
+* [Breaking change] Removed the methods deprecated in 0.4.0: `Array#daru_lite_vector`, `Array#dv` and
+  `Range#daru_lite_vector`, `Range#dv` (use `DaruLite::Vector.new`), `Hash#daru_lite_vector` and `Hash#dv`
+  (use `DaruLite::Vector.new(hash.values.first, name: hash.keys.first)`), `Array#to_index` and `Range#to_index`
+  (use `DaruLite::Index.new`) and `Matrix#elementwise_division` (use `Matrix#combine`).
+  daru Lite no longer patches `Array`, `Hash`, `Range` or `Matrix`
+* [Breaking change] `DataFrame#compute` no longer accepts a String, which it `eval`'ed: pass a block instead
 * Deprecated the `:dtype` option of `Vector.new`, the `dtype` argument of `Vector#recode` and `#recode!`, and
   `Vector#cast`, `#dtype` and `#nm_dtype`. Vectors always store an Array, so they have no effect; any dtype other
   than `:array` still raises `ArgumentError`

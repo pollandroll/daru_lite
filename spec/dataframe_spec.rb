@@ -90,7 +90,7 @@ describe DaruLite::DataFrame do
 
         expect(df.vectors).to eq(DaruLite::Index.new [:a, :b])
         expect(df.a.class).to eq(DaruLite::Vector)
-        expect(df.a)      .to eq([].dv(:a))
+        expect(df.a)      .to eq(DaruLite::Vector.new([], name: :a))
       end
 
       it "initializes from a Hash" do
@@ -100,7 +100,7 @@ describe DaruLite::DataFrame do
         expect(df.index)  .to eq(DaruLite::Index.new [:one, :two, :three, :four, :five])
         expect(df.vectors).to eq(DaruLite::Index.new [:a, :b])
         expect(df.a.class).to eq(DaruLite::Vector)
-        expect(df.a)      .to eq([1,2,3,4,5].dv(:a, df.index))
+        expect(df.a)      .to eq(DaruLite::Vector.new([1,2,3,4,5], name: :a, index: df.index))
       end
 
       it "initializes from a Hash and preserves default order" do
@@ -119,7 +119,7 @@ describe DaruLite::DataFrame do
         expect(df.index)  .to eq(DaruLite::Index.new [:one, :two, :three, :four, :five])
         expect(df.vectors).to eq(DaruLite::Index.new [:a, :b])
         expect(df.a.class).to eq(DaruLite::Vector)
-        expect(df.a)      .to eq([1,2,3,4,5].dv(:a, [:one, :two, :three, :four, :five]))
+        expect(df.a)      .to eq(DaruLite::Vector.new([1,2,3,4,5], name: :a, index: [:one, :two, :three, :four, :five]))
       end
 
       it "initializes from an Array of Hashes" do
@@ -130,7 +130,7 @@ describe DaruLite::DataFrame do
         expect(df.index)  .to eq(DaruLite::Index.new [:one, :two, :three, :four, :five])
         expect(df.vectors).to eq(DaruLite::Index.new [:b, :a])
         expect(df.a.class).to eq(DaruLite::Vector)
-        expect(df.a)      .to eq([1,false,3,4,5].dv(:a,[:one, :two, :three, :four, :five]))
+        expect(df.a)      .to eq(DaruLite::Vector.new([1,false,3,4,5], name: :a, index: [:one, :two, :three, :four, :five]))
       end
 
       it "initializes from Array of Arrays" do
@@ -184,30 +184,30 @@ describe DaruLite::DataFrame do
 
       it "aligns indexes properly" do
         df = DaruLite::DataFrame.new({
-            b: [11,12,13,14,15].dv(:b, [:two, :one, :four, :five, :three]),
-            a:      [1,2,3,4,5].dv(:a, [:two,:one,:three, :four, :five])
+            b: DaruLite::Vector.new([11,12,13,14,15], name: :b, index: [:two, :one, :four, :five, :three]),
+            a:      DaruLite::Vector.new([1,2,3,4,5], name: :a, index: [:two,:one,:three, :four, :five])
           },
             order: [:a, :b]
           )
 
         expect(df).to eq(DaruLite::DataFrame.new({
-            b: [14,13,12,15,11].dv(:b, [:five, :four, :one, :three, :two]),
-            a:      [5,4,2,3,1].dv(:a, [:five, :four, :one, :three, :two])
+            b: DaruLite::Vector.new([14,13,12,15,11], name: :b, index: [:five, :four, :one, :three, :two]),
+            a:      DaruLite::Vector.new([5,4,2,3,1], name: :a, index: [:five, :four, :one, :three, :two])
           }, order: [:a, :b])
         )
       end
 
       it "adds nil values for missing indexes and aligns by index" do
         df = DaruLite::DataFrame.new({
-                 b: [11,12,13,14,15].dv(:b, [:two, :one, :four, :five, :three]),
-                 a: [1,2,3]         .dv(:a, [:two,:one,:three])
+                 b: DaruLite::Vector.new([11,12,13,14,15], name: :b, index: [:two, :one, :four, :five, :three]),
+                 a: DaruLite::Vector.new([1,2,3], name: :a, index: [:two,:one,:three])
                },
                order: [:a, :b]
              )
 
         expect(df).to eq(DaruLite::DataFrame.new({
-            b: [14,13,12,15,11].dv(:b, [:five, :four, :one, :three, :two]),
-            a:  [nil,nil,2,3,1].dv(:a, [:five, :four, :one, :three, :two])
+            b: DaruLite::Vector.new([14,13,12,15,11], name: :b, index: [:five, :four, :one, :three, :two]),
+            a:  DaruLite::Vector.new([nil,nil,2,3,1], name: :a, index: [:five, :four, :one, :three, :two])
           },
           order: [:a, :b])
         )
@@ -215,18 +215,18 @@ describe DaruLite::DataFrame do
 
       it "adds nils in first vector when other vectors have many extra indexes" do
         df = DaruLite::DataFrame.new({
-            b: [11]                .dv(nil, [:one]),
-            a: [1,2,3]             .dv(nil, [:one, :two, :three]),
-            c: [11,22,33,44,55]    .dv(nil, [:one, :two, :three, :four, :five]),
-            d: [49,69,89,99,108,44].dv(nil, [:one, :two, :three, :four, :five, :six])
+            b: DaruLite::Vector.new([11], index: [:one]),
+            a: DaruLite::Vector.new([1,2,3], index: [:one, :two, :three]),
+            c: DaruLite::Vector.new([11,22,33,44,55], index: [:one, :two, :three, :four, :five]),
+            d: DaruLite::Vector.new([49,69,89,99,108,44], index: [:one, :two, :three, :four, :five, :six])
           }, order: [:a, :b, :c, :d],
           index: [:one, :two, :three, :four, :five, :six])
 
         expect(df).to eq(DaruLite::DataFrame.new({
-            b: [11,nil,nil,nil,nil,nil].dv(nil, [:one, :two, :three, :four, :five, :six]),
-            a: [1,2,3,nil,nil,nil]     .dv(nil, [:one, :two, :three, :four, :five, :six]),
-            c: [11,22,33,44,55,nil]    .dv(nil, [:one, :two, :three, :four, :five, :six]),
-            d: [49,69,89,99,108,44]    .dv(nil, [:one, :two, :three, :four, :five, :six])
+            b: DaruLite::Vector.new([11,nil,nil,nil,nil,nil], index: [:one, :two, :three, :four, :five, :six]),
+            a: DaruLite::Vector.new([1,2,3,nil,nil,nil], index: [:one, :two, :three, :four, :five, :six]),
+            c: DaruLite::Vector.new([11,22,33,44,55,nil], index: [:one, :two, :three, :four, :five, :six]),
+            d: DaruLite::Vector.new([49,69,89,99,108,44], index: [:one, :two, :three, :four, :five, :six])
           }, order: [:a, :b, :c, :d],
           index: [:one, :two, :three, :four, :five, :six])
         )
@@ -234,15 +234,15 @@ describe DaruLite::DataFrame do
 
       it "correctly matches the supplied DataFrame index with the individual vector indexes" do
         df = DaruLite::DataFrame.new({
-            b: [11,12,13] .dv(nil, [:one, :bleh, :blah]),
-            a: [1,2,3,4,5].dv(nil, [:one, :two, :booh, :baah, :three]),
-            c: [11,22,33,44,55].dv(nil, [0,1,3,:three, :two])
+            b: DaruLite::Vector.new([11,12,13], index: [:one, :bleh, :blah]),
+            a: DaruLite::Vector.new([1,2,3,4,5], index: [:one, :two, :booh, :baah, :three]),
+            c: DaruLite::Vector.new([11,22,33,44,55], index: [0,1,3,:three, :two])
           }, order: [:a, :b, :c], index: [:one, :two, :three])
 
         expect(df).to eq(DaruLite::DataFrame.new({
-            b: [11,nil,nil].dv(nil, [:one, :two, :three]),
-            a: [1,2,5]     .dv(nil, [:one, :two, :three]),
-            c: [nil,55,44] .dv(nil, [:one, :two, :three]),
+            b: DaruLite::Vector.new([11,nil,nil], index: [:one, :two, :three]),
+            a: DaruLite::Vector.new([1,2,5], index: [:one, :two, :three]),
+            c: DaruLite::Vector.new([nil,55,44], index: [:one, :two, :three]),
           },
           order: [:a, :b, :c], index: [:one, :two, :three]
           )
@@ -253,7 +253,7 @@ describe DaruLite::DataFrame do
         df = DaruLite::DataFrame.new({b: [11,12,13,14,15], a: [1,2,3,4,5],
           c: [11,22,33,44,55]}, order: [:a, :c])
 
-        expect(df.vectors).to eq([:a,:c,:b].to_index)
+        expect(df.vectors).to eq(DaruLite::Index.new([:a,:c,:b]))
       end
 
       it "does not copy vectors when clone: false" do
@@ -808,8 +808,8 @@ describe DaruLite::DataFrame do
       it "creates an index for assignment if not already specified" do
         @df.row[:one] = [49, 99, 59]
 
-        expect(@df[:one, :row])      .to eq([49, 99, 59].dv(:one, [:a, :b, :c]))
-        expect(@df[:one, :row].index).to eq([:a, :b, :c].to_index)
+        expect(@df[:one, :row])      .to eq(DaruLite::Vector.new([49, 99, 59], name: :one, index: [:a, :b, :c]))
+        expect(@df[:one, :row].index).to eq(DaruLite::Index.new([:a, :b, :c]))
         expect(@df[:one, :row].name) .to eq(:one)
       end
 
@@ -830,27 +830,27 @@ describe DaruLite::DataFrame do
       end
 
       it "returns a row with the given index" do
-        expect(@df.row[:one]).to eq([1,11,11].dv(:one, [:a, :b, :c]))
+        expect(@df.row[:one]).to eq(DaruLite::Vector.new([1,11,11], name: :one, index: [:a, :b, :c]))
       end
 
       it "returns a row with given Integer index" do
-        expect(@df.row[0]).to eq([1,11,11].dv(:one, [:a, :b, :c]))
+        expect(@df.row[0]).to eq(DaruLite::Vector.new([1,11,11], name: :one, index: [:a, :b, :c]))
       end
 
       it "returns a row with given Integer index for default index-less DataFrame" do
         df = DaruLite::DataFrame.new({b: [11,12,13,14,15], a: [1,2,3,4,5],
           c: [11,22,33,44,55]}, order: [:a, :b, :c])
 
-        expect(df.row[0]).to eq([1,11,11].dv(nil, [:a, :b, :c]))
-        expect(df.row[3]).to eq([4,14,44].dv(nil, [:a, :b, :c]))
+        expect(df.row[0]).to eq(DaruLite::Vector.new([1,11,11], index: [:a, :b, :c]))
+        expect(df.row[3]).to eq(DaruLite::Vector.new([4,14,44], index: [:a, :b, :c]))
       end
 
       it "returns a row with given Integer index for numerical index DataFrame" do
         df = DaruLite::DataFrame.new({b: [11,12,13,14,15], a: [1,2,3,4,5],
           c: [11,22,33,44,55]}, order: [:a, :b, :c], index: [1,2,3,4,5])
 
-        expect(df.row[0]).to eq([1,11,11].dv(nil, [:a, :b, :c]))
-        expect(df.row[3]).to eq([3,13,33].dv(nil, [:a, :b, :c]))
+        expect(df.row[0]).to eq(DaruLite::Vector.new([1,11,11], index: [:a, :b, :c]))
+        expect(df.row[3]).to eq(DaruLite::Vector.new([3,13,33], index: [:a, :b, :c]))
       end
     end
 

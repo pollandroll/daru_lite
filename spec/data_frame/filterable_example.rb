@@ -334,7 +334,7 @@ shared_examples_for 'a filterable DataFrame' do
   describe "#keep_vector_if" do
     it "keeps vector if block evaluates to true" do
       df.keep_vector_if do |vector|
-        vector == [1,2,3,4,5].dv(nil, [:one, :two, :three, :four, :five])
+        vector == DaruLite::Vector.new([1,2,3,4,5], index: [:one, :two, :three, :four, :five])
       end
 
       expect(df).to eq(DaruLite::DataFrame.new({a: [1,2,3,4,5]}, order: [:a],

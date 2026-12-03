@@ -166,11 +166,11 @@ describe DaruLite::Index do
     end
 
     it "intersects 2 indexes and returns an Index" do
-      expect(@left & @right).to eq([:miles, :geddy].to_index)
+      expect(@left & @right).to eq(DaruLite::Index.new([:miles, :geddy]))
     end
 
     it "intersects an Index and an Array to return an Index" do
-      expect(@left & [:bob, :geddy, :richie]).to eq([:geddy].to_index)
+      expect(@left & [:bob, :geddy, :richie]).to eq(DaruLite::Index.new([:geddy]))
     end
   end
 
@@ -181,12 +181,12 @@ describe DaruLite::Index do
     end
 
     it "unions 2 indexes and returns an Index" do
-      expect(@left | @right).to eq([:miles, :geddy, :eric, :bob, :jimi, :richie].to_index)
+      expect(@left | @right).to eq(DaruLite::Index.new([:miles, :geddy, :eric, :bob, :jimi, :richie]))
     end
 
     it "unions an Index and an Array to return an Index" do
-      expect(@left | [:bob, :jimi, :richie]).to eq([:miles, :geddy, :eric,
-        :bob, :jimi, :richie].to_index)
+      expect(@left | [:bob, :jimi, :richie]).to eq(DaruLite::Index.new([:miles, :geddy, :eric,
+        :bob, :jimi, :richie]))
     end
   end
 
