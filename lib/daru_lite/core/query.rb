@@ -94,8 +94,11 @@ module DaruLite
         def build_like(dv, data, index)
           return DaruLite::Vector.new(data, index: index, name: dv.name) unless dv.category?
 
-          DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
-                                     categories: dv.categories, ordered: dv.ordered?
+          vector = DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
+                                              categories: dv.categories, ordered: dv.ordered?
+          vector.base_category = dv.base_category
+          vector.coding_scheme = dv.coding_scheme
+          vector
         end
       end
     end

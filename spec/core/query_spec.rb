@@ -393,7 +393,7 @@ describe "Arel-like syntax" do
           its(:to_a) { is_expected.to eq ['a', 'c', 'c'] }
           its(:'index.to_a') { is_expected.to eq [0, 1, 4] }
           its(:categories) { is_expected.to eq ['a', 'x', 'c'] }
-                end
+        end
 
         context "ordered" do
           let(:ordered_dv) { DaruLite::Vector.new %w[lo hi lo], type: :category, ordered: true, categories: %w[lo hi] }
@@ -417,6 +417,20 @@ describe "Arel-like syntax" do
 
             expect(unordered.where(unordered.eq('lo'))).not_to be_ordered
           end
+        end
+
+        context "base category and coding scheme" do
+          let(:coded_dv) do
+            DaruLite::Vector.new(%w[lo hi lo], type: :category, categories: %w[lo hi]).tap do |vector|
+              vector.base_category = 'hi'
+              vector.coding_scheme = :deviation
+            end
+          end
+
+          subject { coded_dv.where(coded_dv.eq('lo')) }
+
+          its(:base_category) { is_expected.to eq 'hi' }
+          its(:coding_scheme) { is_expected.to eq :deviation }
         end
       end
 
