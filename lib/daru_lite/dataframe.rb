@@ -267,10 +267,9 @@ module DaruLite
     def delete_vector(vector)
       raise IndexError, "Vector #{vector} does not exist." unless @vectors.include?(vector)
 
-      # Delete the first matching column by position: a MultiIndex with duplicate tuples resolves a
-      # name to several positions, and removing every duplicate name would desync @vectors from @data.
-      # Reuse the index's own #delete_at, which preserves the index type.
-      position = @vectors.is_a?(MultiIndex) ? @vectors.positions_for(vector).first : @vectors[vector]
+      # Delete only the first matching column: removing every column with a repeated name would desync
+      # @vectors from @data. Reuse the index's own #delete_at, which preserves the index type.
+      position = vector_position(vector)
       @data.delete_at(position)
       @vectors = @vectors.delete_at(position)
 
@@ -522,6 +521,12 @@ module DaruLite
     end
 
     private
+
+    # The position of the first vector named name. A MultiIndex with duplicate tuples, or a
+    # CategoricalIndex that repeats a label, maps a name to several positions.
+    def vector_position(name)
+      Array(@vectors.is_a?(MultiIndex) ? @vectors.positions_for(name) : @vectors[name]).first
+    end
 
     def headers
       DaruLite::Index.new(Array(index.name) + @vectors.to_a)

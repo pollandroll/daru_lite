@@ -381,6 +381,19 @@ shared_examples_for 'a sortable DataFrame' do
       end
     end
 
+    context "with a CategoricalIndex that repeats a vector label" do
+      let(:dup_df) do
+        DaruLite::DataFrame.new([[3, 1, 2], [9, 8, 7], [1, 2, 3]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
+      end
+
+      it "sorts by the first vector with that label" do
+        sorted = dup_df.sort([:a])
+
+        expect(sorted.index.to_a).to eq([1, 2, 0])
+        expect(sorted.data.map(&:to_a)).to eq([[1, 2, 3], [8, 7, 9], [2, 3, 1]])
+      end
+    end
+
     context DaruLite::CategoricalIndex do
       let(:idx) { DaruLite::CategoricalIndex.new [:a, 1, :a, 1, :c] }
       let(:df) do

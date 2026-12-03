@@ -1017,6 +1017,27 @@ describe DaruLite::DataFrame do
         expect(dup_df.data.map(&:to_a)).to eq([[3, 4], [5, 6], [7, 8]])
       end
     end
+
+    context DaruLite::CategoricalIndex do
+      let(:cat_df) do
+        DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
+      end
+
+      it "deletes the first column of a repeated label, leaving the other in place" do
+        cat_df.delete_vector(:a)
+
+        expect(cat_df.vectors).to be_a(DaruLite::CategoricalIndex)
+        expect(cat_df.vectors.to_a).to eq([:b, :a])
+        expect(cat_df.data.map(&:to_a)).to eq([[3, 4], [5, 6]])
+      end
+
+      it "deletes a label that appears once" do
+        cat_df.delete_vector(:b)
+
+        expect(cat_df.vectors.to_a).to eq([:a, :a])
+        expect(cat_df.data.map(&:to_a)).to eq([[1, 2], [5, 6]])
+      end
+    end
   end
 
   context "#delete_vectors" do
