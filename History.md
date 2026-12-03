@@ -14,9 +14,13 @@
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
 * `DataFrame#keep_vector_if` keeps an empty `MultiIndex`, with its levels, when no vector is kept, like
-  `Vector#delete_if`; it returned a plain `Index`. `MultiIndex#delete_at` returns an empty `MultiIndex` when it
-  deletes the last element, so `DataFrame#delete_vector`, `#keep_row_if` and `Vector#delete_at` no longer raise
-  `ArgumentError` when they empty a `MultiIndex`
+  `Vector#delete_if`; it returned a plain `Index`. Adding a vector to that frame now follows the `MultiIndex`
+  rules (a tuple name) instead of the plain `Index` ones. `MultiIndex#delete_at` returns an empty `MultiIndex`
+  when it deletes the last element, so `DataFrame#delete_vector`, `#keep_row_if` and
+  `Vector#delete_at_position` no longer raise `ArgumentError` when they empty a `MultiIndex`
+* `MultiIndex#empty?` is true for an index with no labels, even when it keeps its levels, and such an index can
+  be inspected. `MultiIndex#to_df` names the vectors by level position when the index has no name; it raised
+  `NoMethodError`
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value

@@ -370,8 +370,9 @@ module DaruLite
       MultiIndex.from_tuples(to_a & other.to_a)
     end
 
+    # An index emptied by #reorder or #delete_at keeps its levels, so emptiness is about the labels only
     def empty?
-      @labels.flatten.empty? && @levels.all?(&:empty?)
+      size.zero?
     end
 
     def include?(tuple)
@@ -436,6 +437,8 @@ module DaruLite
     # [nil, :foo, :one]
     #
     def sparse_tuples
+      return [] if empty?
+
       tuples = to_a
       [tuples.first] + each_cons(2).map do |prev, cur|
         left = cur.zip(prev).drop_while { |c, p| c == p }
@@ -443,8 +446,10 @@ module DaruLite
       end
     end
 
+    # Without a name, the vectors are named by level position
     def to_df
-      DaruLite::DataFrame.new(@name.zip(to_a.transpose).to_h)
+      names = @name || (0...width).to_a
+      DaruLite::DataFrame.new(names.zip(to_a.transpose).to_h)
     end
   end
 end

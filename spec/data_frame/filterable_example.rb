@@ -141,6 +141,21 @@ shared_examples_for 'a filterable DataFrame' do
       )
     end
 
+    context "when no row of a MultiIndex frame is kept" do
+      let(:index) { DaruLite::MultiIndex.from_tuples([[:a, :x], [:a, :y], [:b, :x], [:b, :y], [:c, :x]]) }
+
+      before { df.keep_row_if { false } }
+
+      it "leaves an empty MultiIndex that can take new vectors and be inspected" do
+        expect(df.index).to be_a(DaruLite::MultiIndex)
+        expect(df.index).to be_empty
+        expect { df.inspect }.not_to raise_error
+
+        df[:d] = []
+        expect(df[:d].to_a).to eq([])
+      end
+    end
+
     shared_examples_for '#keep_row_if' do
       before { subject }
 
@@ -361,9 +376,10 @@ shared_examples_for 'a filterable DataFrame' do
         multi_index_df.keep_vector_if { |_vector, _tuple| false }
 
         expect(multi_index_df.vectors).to be_a(DaruLite::MultiIndex)
-        expect(multi_index_df.vectors.to_a).to eq([])
+        expect(multi_index_df.vectors).to be_empty
         expect(multi_index_df.vectors.levels).to eq([[:count, :pct], ['A', 'B']])
         expect(multi_index_df.ncols).to eq(0)
+        expect { multi_index_df.transpose.inspect }.not_to raise_error
       end
     end
 
