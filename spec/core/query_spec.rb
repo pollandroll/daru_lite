@@ -450,6 +450,11 @@ describe "Arel-like syntax" do
           expect(dv.to_a).to eq(%w[a b a c])
         end
 
+        it "accepts a missing value, like pandas" do
+          expect(dv.apply_where(dv.eq('a')) { nil }.to_a).to eq([nil, 'b', nil, 'c'])
+          expect(dv.apply_where(dv.eq('a')) { Float::NAN }.to_a.first).to be_nan
+        end
+
         it "works once the value has been added as a category" do
           dv.add_category 'Z'
 

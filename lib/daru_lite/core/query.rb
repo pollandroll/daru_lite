@@ -96,14 +96,15 @@ module DaruLite
           vector = DaruLite::Vector.new data, index: index, name: dv.name,
                                               type: (:category if dv.category?)
 
-          # Keep every category of the source, in its order, including those no value uses any more
-          vector.categories = dv.categories if dv.category?
+          # Keep every category of the source, in its order, including those no value uses any more; a missing
+          # value apply_where set comes after them
+          vector.categories = dv.categories | vector.categories if dv.category?
           vector
         end
 
-        # Like pandas, a category vector only takes values that are already categories
+        # Like pandas, a category vector only takes values that are already categories, or missing values
         def assert_known_categories(dv, data)
-          unknown = data.uniq - dv.categories
+          unknown = data.uniq.reject { |value| DaruLite.missing?(value) } - dv.categories
           return if unknown.empty?
 
           raise ArgumentError, "Cannot set a value that is not a category (#{unknown.map(&:inspect).join(', ')}): " \
