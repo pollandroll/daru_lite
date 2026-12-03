@@ -100,7 +100,7 @@ module DaruLite
         private
 
         def not_a_number?(value)
-          value.respond_to?(:nan?) && value.nan?
+          DaruLite.nan?(value)
         end
 
         def math_unary_op(operation)

@@ -21,6 +21,9 @@ module DaruLite
       # To link every instance to its category,
       # it stores integer for every instance representing its category
       @array = map_cat_int.values_at(*indexes)
+
+      # The index never changes, so decoding a position reads this list instead of rebuilding it
+      @int_to_cat = map_cat_int.keys
     end
 
     # Duplicates the index object and return it
@@ -101,7 +104,7 @@ module DaruLite
     def key(value)
       return nil unless value.is_a?(Numeric)
 
-      to_a[value]
+      (code = @array[value]) && cat_from_int(code)
     end
 
     # Label-range slicing is not supported: categories are unordered and may
@@ -276,12 +279,8 @@ module DaruLite
       size.times.to_a[rng] || []
     end
 
-    def int_from_cat(cat)
-      @cat_hash.keys.index cat
-    end
-
-    def cat_from_int(cat)
-      @cat_hash.keys[cat]
+    def cat_from_int(code)
+      @int_to_cat[code]
     end
   end
 end
