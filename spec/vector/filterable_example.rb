@@ -35,6 +35,24 @@ shared_examples_for 'a filterable Vector' do |dtype|
       expect(multi.index).to be_a(DaruLite::MultiIndex)
       expect(multi.size).to eq(0)
     end
+
+    it 'keeps the index type and name when some elements are kept, like pandas' do
+      index = DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1]])
+      index.name = %w[letter number]
+      multi = DaruLite::Vector.new([1, 2, 3], index: index)
+      multi.delete_if(&:even?)
+
+      expect(multi.index).to eq(DaruLite::MultiIndex.from_tuples([[:a, 1], [:b, 1]]))
+      expect(multi.index.name).to eq(%w[letter number])
+    end
+
+    it 'keeps a CategoricalIndex that repeats a label' do
+      categorical = DaruLite::Vector.new([1, 2, 3], index: DaruLite::CategoricalIndex.new([:x, :y, :x]))
+      categorical.delete_if(&:even?)
+
+      expect(categorical.index).to eq(DaruLite::CategoricalIndex.new([:x, :x]))
+      expect(categorical.to_a).to eq([1, 3])
+    end
   end
 
   describe "#keep_if" do

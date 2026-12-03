@@ -22,6 +22,8 @@
   be inspected. `MultiIndex#to_df` names the vectors by level position when the index has no name, and gives a frame
   with no rows for an empty index; both raised `NoMethodError`
 * `DataFrame#keep_vector_if` keeps the level names of a `MultiIndex` of vectors, like pandas
+* `Vector#delete_if` and `#keep_if` keep the index type and name, like pandas: a `MultiIndex` or a
+  `CategoricalIndex` became a plain `Index` without its name when some values were kept
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value
