@@ -77,12 +77,8 @@ module DaruLite
         keep_e, keep_i = each_with_index.reject { |n, _i| yield(n) }.transpose
 
         @data = keep_e || []
-        # With nothing kept there are no tuples left to rebuild a MultiIndex from
-        @index =
-          if keep_i then DaruLite::Index.new(keep_i)
-          elsif @index.is_a?(DaruLite::MultiIndex) then @index.reorder([])
-          else DaruLite::Index.new([])
-          end
+        # With nothing kept there are no tuples left to rebuild a MultiIndex from: #reorder keeps its class
+        @index = keep_i ? DaruLite::Index.new(keep_i) : @index.reorder([])
 
         update_position_cache
 

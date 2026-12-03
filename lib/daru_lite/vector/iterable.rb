@@ -31,7 +31,7 @@ module DaruLite
         return to_enum(:map!) unless block
 
         @data.map!(&block)
-        values_changed!
+        update_position_cache
         self
       end
 
@@ -40,10 +40,7 @@ module DaruLite
       def recode(dt = nil, &block)
         return to_enum(:recode, dt) unless block
 
-        unless dt.nil?
-          DaruLite.deprecation_warning(RECODE_DTYPE_DEPRECATION)
-          validate_dtype!(dt)
-        end
+        deprecated_dtype!(dt, RECODE_DTYPE_DEPRECATION)
         dup.recode!(&block)
       end
 
@@ -51,12 +48,9 @@ module DaruLite
       def recode!(dt = nil, &block)
         return to_enum(:recode!, dt) unless block
 
-        unless dt.nil?
-          DaruLite.deprecation_warning(RECODE_DTYPE_DEPRECATION)
-          validate_dtype!(dt)
-        end
+        deprecated_dtype!(dt, RECODE_DTYPE_DEPRECATION)
         @data.map!(&block)
-        values_changed!
+        update_position_cache
         self
       end
 

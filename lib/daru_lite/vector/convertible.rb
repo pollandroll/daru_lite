@@ -29,7 +29,7 @@ module DaruLite
 
       # Return an array
       def to_a
-        @data.to_a
+        @data
       end
 
       # Convert the hash from to_h to json

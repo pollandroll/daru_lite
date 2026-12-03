@@ -164,10 +164,7 @@ module DaruLite
     #   vecarr = DaruLite::Vector.new [1,2,3,4], index: [:a, :e, :i, :o]
     #   vechsh = DaruLite::Vector.new({a: 1, e: 2, i: 3, o: 4})
     def initialize(source, opts = {})
-      unless opts[:dtype].nil?
-        DaruLite.deprecation_warning('The :dtype option of Vector.new will be removed in a future release')
-        validate_dtype!(opts[:dtype])
-      end
+      deprecated_dtype!(opts[:dtype], 'The :dtype option of Vector.new will be removed in a future release')
 
       if opts[:type] == :category
         # Initialize category type vector
@@ -650,9 +647,18 @@ module DaruLite
       raise ArgumentError, "Unknown dtype #{dtype}" unless dtype == :array
     end
 
+    # For the methods that still accept a dtype: warn when one is given, attributing the warning to the
+    # caller of that method, and reject any dtype but :array.
+    def deprecated_dtype!(dtype, message)
+      return if dtype.nil?
+
+      DaruLite.deprecation_warning(message, uplevel: 3)
+      validate_dtype!(dtype)
+    end
+
     # The values that are not missing (nil or NaN), for the statistics that skip them
     def non_missing_data
-      @data.reject { |value| value.nil? || (value.respond_to?(:nan?) && value.nan?) }
+      @data.select { |value| valid_value?(value) }
     end
 
     def set_name(name) # rubocop:disable Naming/AccessorMethodName
@@ -759,14 +765,10 @@ module DaruLite
       end
     end
 
+    # For every method that changes values in place: forget the missing-value positions and recheck the type
     def update_position_cache
       @nil_positions = nil
       @nan_positions = nil
-    end
-
-    # For the methods that change values in place: forget the missing-value positions and recheck the type
-    def values_changed!
-      update_position_cache
       @possibly_changed_type = true
     end
   end
