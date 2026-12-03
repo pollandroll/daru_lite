@@ -36,8 +36,9 @@ module DaruLite
     end
 
     # Emits a warning of the :deprecated category, attributed to the caller of the deprecated method.
-    def deprecation_warning(message)
-      warn "[DaruLite] DEPRECATION: #{message}", uplevel: 2, category: :deprecated
+    # A helper that calls this on behalf of a deprecated method passes uplevel: 3.
+    def deprecation_warning(message, uplevel: 2)
+      warn "[DaruLite] DEPRECATION: #{message}", uplevel: uplevel, category: :deprecated
     end
   end
 end

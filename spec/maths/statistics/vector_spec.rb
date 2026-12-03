@@ -248,6 +248,31 @@ describe DaruLite::Vector do
       end
     end
 
+    context "with missing values" do
+      let(:vector) { DaruLite::Vector.new [1, nil, 2, Float::NAN, 4] }
+      let(:all_missing) { DaruLite::Vector.new [nil, nil] }
+
+      it "skips them in #mean, #sum, #product and #max_index" do
+        expect(vector.mean).to eq(7 / 3.0)
+        expect(vector.sum).to eq(7)
+        expect(vector.product).to eq(8)
+        expect(vector.max_index).to eq(DaruLite::Vector.new({ 4 => 4 }))
+      end
+
+      it "skips a NaN computed by arithmetic, not only the Float::NAN constant" do
+        computed = DaruLite::Vector.new [1.0, 0.0 / 0.0, 3.0]
+
+        expect(computed.mean).to eq(2.0)
+        expect(computed.sum).to eq(4.0)
+        expect(computed.product).to eq(3.0)
+        expect(computed.max_index).to eq(DaruLite::Vector.new({ 2 => 3.0 }))
+      end
+
+      it "returns nil from #mean, #sum and #product when every value is missing" do
+        expect([all_missing.mean, all_missing.sum, all_missing.product]).to eq([nil, nil, nil])
+      end
+    end
+
     context "#median" do
       it "returns the median" do
         @dv.median

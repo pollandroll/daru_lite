@@ -39,8 +39,6 @@ module DaruLite
 
       class << self
         def apply_scalar_operator(operator, data, other)
-          # Iterate the plain Array rather than the wrapper's Enumerable#map.
-          data = data.data if data.is_a?(DaruLite::Accessors::ArrayWrapper)
           # Every object responds to ==, so skip the respond_to? and send per element.
           return BoolArray.new(data.map { |d| equal_value?(d, other) }) if operator == :==
 
@@ -55,7 +53,7 @@ module DaruLite
         # instead of once per vector.
         def df_where(data_frame, bool_array)
           positions = matching_positions(data_frame.nrows, bool_array)
-          new_index = subset_index(data_frame.index, positions)
+          new_index = data_frame.index.reorder(positions)
           vecs = data_frame.map { |vector| slice_vector(vector, positions, new_index) }
 
           DaruLite::DataFrame.new(vecs, order: data_frame.vectors, index: new_index, clone: false)
@@ -63,7 +61,7 @@ module DaruLite
 
         def vector_where(dv, bool_array)
           positions = matching_positions(dv.size, bool_array)
-          slice_vector(dv, positions, subset_index(dv.index, positions))
+          slice_vector(dv, positions, dv.index.reorder(positions))
         end
 
         def vector_apply_where(dv, bool_array)
@@ -86,15 +84,6 @@ module DaruLite
           (0...size).select { |i| barry[i] }
         end
 
-        # MultiIndex#reorder goes through MultiIndex.from_tuples, which cannot build an empty index
-        def subset_index(index, positions)
-          if positions.empty? && index.is_a?(DaruLite::MultiIndex)
-            DaruLite::MultiIndex.new(levels: index.levels, labels: Array.new(index.width) { [] })
-          else
-            index.reorder(positions)
-          end
-        end
-
         # Vector#to_a decodes a category vector's codes and returns other vectors' Array without copying it
         def slice_vector(dv, positions, new_index)
           build_like(dv, dv.to_a.values_at(*positions), new_index)
@@ -103,7 +92,7 @@ module DaruLite
         # A vector of the same name and kind as dv. #category? rather than #type, which can scan the
         # whole vector.
         def build_like(dv, data, index)
-          vector = DaruLite::Vector.new data, index: index, name: dv.name, dtype: dv.dtype,
+          vector = DaruLite::Vector.new data, index: index, name: dv.name,
                                               type: (:category if dv.category?)
 
           # Preserve categories order for category vector

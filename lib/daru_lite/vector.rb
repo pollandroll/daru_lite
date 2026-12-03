@@ -1,6 +1,5 @@
 require 'daru_lite/maths/arithmetic/vector'
 require 'daru_lite/maths/statistics/vector'
-require 'daru_lite/accessors/array_wrapper'
 require 'daru_lite/category'
 require 'daru_lite/vector/aggregatable'
 require 'daru_lite/vector/calculatable'
@@ -96,7 +95,7 @@ module DaruLite
         DaruLite::Vector.new(h[:data],
                              index: h[:index],
                              name: h[:name],
-                             dtype: h[:dtype], missing_values: h[:missing_values])
+                             missing_values: h[:missing_values])
       end
 
       def coerce(data, options = {})
@@ -119,14 +118,24 @@ module DaruLite
     attr_reader :name
     # The row index. Can be either DaruLite::Index or DaruLite::MultiIndex.
     attr_reader :index
-    # The underlying dtype of the Vector. Can be :array.
-    attr_reader :dtype
-    attr_reader :nm_dtype
     # Store a hash of labels for values. Supplementary only. Recommend using index
     # for proper usage.
     attr_accessor :labels
-    # Store vector data in an array
+    # The Array holding the vector's values. Read it, don't change it: writing through it skips the
+    # cached missing-value positions and type, so change values with #[]=, #set_at or #map! instead.
     attr_reader :data
+
+    # @deprecated Vectors always store their values in an Array: this returns +:array+.
+    def dtype
+      DaruLite.deprecation_warning('Vector#dtype will be removed in a future release: vectors always store an Array')
+      category? ? nil : :array
+    end
+
+    # @deprecated Always +nil+.
+    def nm_dtype
+      DaruLite.deprecation_warning('Vector#nm_dtype will be removed in a future release')
+      nil
+    end
 
     # Create a Vector object.
     #
@@ -145,8 +154,7 @@ module DaruLite
     #
     # * +:index+ - Index of the vector
     #
-    # * +:dtype+ - The underlying data type. Can be :array.
-    # Default :array.
+    # * +:dtype+ - Deprecated and ignored: only +:array+ is accepted.
     #
     # * +:missing_values+ - An Array of the values that are to be treated as 'missing'.
     # nil is the default missing value.
@@ -156,6 +164,8 @@ module DaruLite
     #   vecarr = DaruLite::Vector.new [1,2,3,4], index: [:a, :e, :i, :o]
     #   vechsh = DaruLite::Vector.new({a: 1, e: 2, i: 3, o: 4})
     def initialize(source, opts = {})
+      deprecated_dtype!(opts[:dtype], 'The :dtype option of Vector.new will be removed in a future release')
+
       if opts[:type] == :category
         # Initialize category type vector
         extend DaruLite::Category
@@ -285,16 +295,11 @@ module DaruLite
       DaruLite::Vector.new values.map { |v| eq(v) }.inject(:|)
     end
 
-    # Cast a vector to a new data type.
-    #
-    # == Options
-    #
-    # * +:dtype+ - :array for Ruby Array..
+    # @deprecated Vectors always store their values in an Array, so this does nothing.
+    # Raises ArgumentError for any +:dtype+ other than +:array+.
     def cast(opts = {})
-      dt = opts[:dtype]
-      raise ArgumentError, "Unsupported dtype #{opts[:dtype]}" unless dt == :array
-
-      @data = cast_vector_to dt unless @dtype == dt
+      DaruLite.deprecation_warning('Vector#cast will be removed in a future release: vectors always store an Array')
+      validate_dtype!(opts[:dtype])
     end
 
     # Delete an element by value
@@ -524,8 +529,7 @@ module DaruLite
 
     def _dump(*) # :nodoc:
       Marshal.dump(
-        data: @data.to_a,
-        dtype: @dtype,
+        data: @data,
         name: @name,
         index: @index
       )
@@ -590,7 +594,7 @@ module DaruLite
       index, source = parse_source(source, opts)
       set_name opts[:name]
 
-      @data  = cast_vector_to(opts[:dtype] || :array, source, opts[:nm_dtype])
+      @data  = source.to_a
       @index = Index.coerce(index || @data.size)
 
       guard_sizes!
@@ -608,7 +612,6 @@ module DaruLite
 
     def guard_sizes!
       if @index.size > @data.size
-        cast(dtype: :array) # NM with nils seg faults
         @data.fill(nil, @data.size...@index.size)
       elsif @index.size < @data.size
         raise IndexError, "Expected index size >= vector size. Index size : #{@index.size}, vector size : #{@data.size}"
@@ -640,19 +643,22 @@ module DaruLite
       [h_est, h_est.keys, bss]
     end
 
-    # NOTE: To maintain sanity, this _MUST_ be the _ONLY_ place in daru where the
-    # @param dtype [db_type] variable is set and the underlying data type of vector changed.
-    def cast_vector_to(dtype, source = nil, _nm_dtype = nil)
-      source = @data.to_a if source.nil?
+    def validate_dtype!(dtype)
+      raise ArgumentError, "Unknown dtype #{dtype}" unless dtype == :array
+    end
 
-      new_vector =
-        case dtype
-        when :array then DaruLite::Accessors::ArrayWrapper.new(source, self)
-        else raise ArgumentError, "Unknown dtype #{dtype}"
-        end
+    # For the methods that still accept a dtype: warn when one is given, attributing the warning to the
+    # caller of that method, and reject any dtype but :array.
+    def deprecated_dtype!(dtype, message)
+      return if dtype.nil?
 
-      @dtype = dtype
-      new_vector
+      DaruLite.deprecation_warning(message, uplevel: 3)
+      validate_dtype!(dtype)
+    end
+
+    # The values that are not missing (nil or NaN), for the statistics that skip them
+    def non_missing_data
+      @data.select { |value| valid_value?(value) }
     end
 
     def set_name(name) # rubocop:disable Naming/AccessorMethodName
@@ -706,7 +712,6 @@ module DaruLite
     # Works similar to #[]= but also insert the vector in case index is not valid
     # It is there only to be accessed by DaruLite::DataFrame and not meant for user.
     def set(indexes, val)
-      cast(dtype: :array) if val.nil? && dtype != :array
       guard_type_check(val)
 
       if @index.valid?(*indexes)
@@ -760,9 +765,11 @@ module DaruLite
       end
     end
 
+    # For every method that changes values in place: forget the missing-value positions and recheck the type
     def update_position_cache
       @nil_positions = nil
       @nan_positions = nil
+      @possibly_changed_type = true
     end
   end
 end

@@ -18,11 +18,11 @@ module DaruLite
       end
 
       def any?(&)
-        @data.data.any?(&)
+        @data.any?(&)
       end
 
       def all?(&)
-        @data.data.all?(&)
+        @data.all?(&)
       end
 
       # Returns an array of either none or integer values, indicating the

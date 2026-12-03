@@ -67,7 +67,7 @@ module DaruLite
         uniq_vector = @data.uniq
         new_index   = uniq_vector.map { |element| index_of(element) }
 
-        DaruLite::Vector.new uniq_vector, name: @name, index: new_index, dtype: @dtype
+        DaruLite::Vector.new uniq_vector, name: @name, index: new_index
       end
 
       # Delete an element if block returns true. Destructive.
@@ -76,8 +76,9 @@ module DaruLite
 
         keep_e, keep_i = each_with_index.reject { |n, _i| yield(n) }.transpose
 
-        @data = cast_vector_to @dtype, keep_e
-        @index = DaruLite::Index.new(keep_i)
+        @data = keep_e || []
+        # With nothing kept there are no tuples left to rebuild a MultiIndex from: #reorder keeps its class
+        @index = keep_i ? DaruLite::Index.new(keep_i) : @index.reorder([])
 
         update_position_cache
 

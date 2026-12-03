@@ -1,6 +1,10 @@
 module DaruLite
   class Vector
     module Iterable
+      RECODE_DTYPE_DEPRECATION =
+        'The dtype argument of Vector#recode and #recode! will be removed in a future release'.freeze
+      private_constant :RECODE_DTYPE_DEPRECATION
+
       def each(&block)
         return to_enum(:each) unless block
 
@@ -18,7 +22,7 @@ module DaruLite
       def each_with_index(&block)
         return to_enum(:each_with_index) unless block
 
-        @data.to_a.zip(@index.to_a).each(&block)
+        @data.zip(@index.to_a).each(&block)
 
         self
       end
@@ -27,22 +31,26 @@ module DaruLite
         return to_enum(:map!) unless block
 
         @data.map!(&block)
+        update_position_cache
         self
       end
 
       # Like map, but returns a DaruLite::Vector with the returned values.
+      # The +dt+ argument is deprecated and ignored: only +:array+ is accepted.
       def recode(dt = nil, &block)
         return to_enum(:recode, dt) unless block
 
-        dup.recode! dt, &block
+        deprecated_dtype!(dt, RECODE_DTYPE_DEPRECATION)
+        dup.recode!(&block)
       end
 
-      # Destructive version of recode!
+      # Destructive version of recode
       def recode!(dt = nil, &block)
         return to_enum(:recode!, dt) unless block
 
-        @data.map!(&block).data
-        @data = cast_vector_to(dt || @dtype)
+        deprecated_dtype!(dt, RECODE_DTYPE_DEPRECATION)
+        @data.map!(&block)
+        update_position_cache
         self
       end
 

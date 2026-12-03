@@ -25,7 +25,7 @@ module DaruLite
 
         index = @index.reorder index
 
-        DaruLite::Vector.new(vector, index: index, name: @name, dtype: @dtype)
+        DaruLite::Vector.new(vector, index: index, name: @name)
       end
 
       # Sorts the vector according to it's`Index` values. Defaults to ascending
@@ -69,7 +69,7 @@ module DaruLite
       # Non-destructive.
       # simplecov:disable
       def sorted_data(&)
-        @data.to_a.sort(&)
+        @data.sort(&)
       end
       # simplecov:enable
 
@@ -94,7 +94,7 @@ module DaruLite
       # reordered index itself, as DataFrame#sort! does for all its vectors at once.
       # @api private
       def reorder_values!(order)
-        @data = cast_vector_to @dtype, @data.data.values_at(*order), @nm_dtype
+        @data = @data.values_at(*order)
         update_position_cache
         self
       end

@@ -3,10 +3,7 @@ module DaruLite
     module Indexable
       # Get index of element
       def index_of(element)
-        case dtype
-        when :array then @index.key(@data.index { |x| x.eql? element })
-        else @index.key @data.index(element)
-        end
+        @index.key(@data.index { |x| x.eql? element })
       end
 
       def reset_index!
@@ -22,7 +19,7 @@ module DaruLite
       def detach_index
         DaruLite::DataFrame.new(
           index: @index.to_a,
-          values: @data.to_a
+          values: @data
         )
       end
 
@@ -39,7 +36,7 @@ module DaruLite
         end
         values.fill(nil, values.size, new_index.size - values.size)
 
-        @data = cast_vector_to @dtype, values
+        @data = values
         @index = new_index
 
         update_position_cache

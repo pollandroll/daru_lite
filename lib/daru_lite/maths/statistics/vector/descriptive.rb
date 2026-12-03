@@ -5,15 +5,17 @@ module DaruLite
         # Central tendency, counts and frequencies.
         module Descriptive
           def mean
-            @data.mean
+            values = non_missing_data
+            values.sum.quo(values.size).to_f unless values.empty?
           end
 
           def sum
-            @data.sum
+            values = non_missing_data
+            values.sum if values.any?
           end
 
           def product
-            @data.product
+            non_missing_data.inject(:*)
           end
 
           def range
@@ -21,7 +23,7 @@ module DaruLite
           end
 
           def median
-            @data.respond_to?(:median) ? @data.median : percentile(50)
+            percentile(50)
           end
 
           def mode
