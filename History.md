@@ -19,8 +19,9 @@
   when it deletes the last element, so `DataFrame#delete_vector`, `#keep_row_if` and
   `Vector#delete_at_position` no longer raise `ArgumentError` when they empty a `MultiIndex`
 * `MultiIndex#empty?` is true for an index with no labels, even when it keeps its levels, and such an index can
-  be inspected. `MultiIndex#to_df` names the vectors by level position when the index has no name; it raised
-  `NoMethodError`
+  be inspected. `MultiIndex#to_df` names the vectors by level position when the index has no name, and gives a frame
+  with no rows for an empty index; both raised `NoMethodError`
+* `DataFrame#keep_vector_if` keeps the level names of a `MultiIndex` of vectors, like pandas
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value
