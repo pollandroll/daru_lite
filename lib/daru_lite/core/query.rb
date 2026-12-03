@@ -64,13 +64,13 @@ module DaruLite
           slice_vector(dv, positions, dv.index.reorder(positions))
         end
 
+        # Walks positions rather than labels, so it works for every kind of index, a CategoricalIndex
+        # that repeats a label included.
         def vector_apply_where(dv, bool_array)
-          labels    = dv.index.to_a
-          new_index = matching_positions(dv.size, bool_array).map { |i| labels[i] }
-          all_index = dv.index
-          all_data  = all_index.map { |idx| new_index.include?(idx) ? yield(dv[idx]) : dv[idx] }
+          data = dv.to_a.dup
+          matching_positions(dv.size, bool_array).each { |i| data[i] = yield(data[i]) }
 
-          build_like(dv, all_data, dv.index.class.new(all_index))
+          build_like(dv, data, dv.index.dup)
         end
 
         private

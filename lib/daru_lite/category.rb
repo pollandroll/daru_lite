@@ -417,11 +417,7 @@ module DaruLite
       assert_ordered :sort
 
       # Build sorted index
-      old_index = @index.to_a
-      new_index = @cat_hash.values.map do |positions|
-        old_index.values_at(*positions)
-      end.flatten
-      @index = @index.class.new new_index
+      @index = @index.reorder(@cat_hash.values.flatten)
 
       # Build sorted data
       @cat_hash = categories.inject([{}, 0]) do |acc, cat|

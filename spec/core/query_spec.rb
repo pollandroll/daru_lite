@@ -411,5 +411,35 @@ describe "Arel-like syntax" do
 
       it { is_expected.to eq(DaruLite::Vector.new ['3 days', '35 days', '14 days']) }
     end
+
+    context "with a MultiIndex" do
+      subject { dv.apply_where(dv.gt(1)) { |x| x * 10 } }
+
+      let(:index) { DaruLite::MultiIndex.from_tuples([[:a, :x], [:a, :y], [:b, :x]]) }
+      let(:dv) { DaruLite::Vector.new [1, 2, 3], index: index, name: :v }
+
+      it { is_expected.to eq(DaruLite::Vector.new([1, 20, 30], index: index, name: :v)) }
+      its(:index) { is_expected.to be_a(DaruLite::MultiIndex) }
+      its(:index) { is_expected.not_to equal(dv.index) }
+    end
+
+    context "with a CategoricalIndex that repeats a label" do
+      subject { dv.apply_where(dv.gt(1)) { |x| x * 10 } }
+
+      let(:index) { DaruLite::CategoricalIndex.new([:a, :b, :a]) }
+      let(:dv) { DaruLite::Vector.new [1, 2, 3], index: index }
+
+      its(:to_a) { is_expected.to eq([1, 20, 30]) }
+      its(:index) { is_expected.to eq(index) }
+    end
+
+    context "with a category vector" do
+      subject { dv.apply_where(dv.eq('a')) { |x| x.upcase } }
+
+      let(:dv) { DaruLite::Vector.new %w[a b a], type: :category, categories: %w[b a A] }
+
+      its(:to_a) { is_expected.to eq(%w[A b A]) }
+      its(:categories) { is_expected.to eq(%w[b a A]) }
+    end
   end
 end
