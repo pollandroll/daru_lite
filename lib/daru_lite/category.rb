@@ -1,5 +1,7 @@
 module DaruLite
   module Category # rubocop:disable Metrics/ModuleLength
+    include CategoricalCodes
+
     UNDEFINED = Object.new.freeze
 
     attr_accessor :base_category
@@ -43,7 +45,7 @@ module DaruLite
       @coding_scheme = :dummy
 
       # Base category which won't be present in the coding
-      @base_category = @cat_hash.keys.first
+      @base_category = categories.first
 
       # Stores the name of the vector
       @name = opts[:name]
@@ -52,26 +54,6 @@ module DaruLite
       @index = coerce_index opts[:index]
 
       self
-    end
-
-    # Returns an enumerator that enumerates on categorical data
-    # @return [Enumerator] an enumerator that enumerates over data stored in vector
-    def each
-      return enum_for(:each) unless block_given?
-
-      keys = @cat_hash.keys
-      @array.each { |pos| yield keys[pos] }
-      self
-    end
-
-    # Returns all categorical data
-    # @return [Array] array of all categorical data which vector is storing
-    # @example
-    #   dv = DaruLite::Vector.new [:a, 1, :a, 1, :c], type: :category
-    #   dv.to_a
-    #   # => [:a, 1, :a, 1, :c]
-    def to_a
-      each.to_a
     end
 
     # Duplicated a vector
@@ -253,16 +235,6 @@ module DaruLite
       self
     end
 
-    # Size of categorical data.
-    # @return total number of values in the vector
-    # @example
-    #   dv = DaruLite::Vector.new [:a, 1, :a, 1, :c], type: :category
-    #   dv.size
-    #   # => 5
-    def size
-      @array.size
-    end
-
     # Tells whether vector is ordered or not.
     # @return [Boolean] true if vector is ordered, false otherwise
     # @example
@@ -282,18 +254,6 @@ module DaruLite
     #   # => true
     def ordered=(bool)
       @ordered = bool
-    end
-
-    # Returns all the categories with the inherent order
-    # @return [Array] categories of the vector with the order
-    # @example
-    #   dv = DaruLite::Vector.new [:a, 1, :a, 1, :c],
-    #     type: :category,
-    #     categories: [:a, :b, :c, 1]
-    #   dv.categories
-    #   # => [:a, :b, :c, 1]
-    def categories
-      @cat_hash.keys
     end
 
     alias order categories
@@ -358,7 +318,7 @@ module DaruLite
 
       initialize_core_attributes to_a
       self.categories = old_categories & categories
-      self.base_category = @cat_hash.keys.first unless
+      self.base_category = categories.first unless
         categories.include? base_category
       self
     end
@@ -454,7 +414,6 @@ module DaruLite
       if opts[:user_defined]
         user_defined_coding(opts[:user_defined])
       else
-        # TODO: Make various coding schemes code DRY
         send(:"#{coding_scheme}_coding", opts[:full] || false)
       end
     end
@@ -701,23 +660,6 @@ module DaruLite
       extra_categories.each { |cat| @cat_hash[cat] = [] }
     end
 
-    def initialize_core_attributes(data)
-      # Create a hash to map each category to positional indexes
-      categories = data.each_with_index.group_by(&:first)
-      @cat_hash = categories.transform_values { |group| group.map(&:last) }
-
-      # Map each category to a unique integer for effective storage in @array
-      map_cat_int = categories.keys.each_with_index.to_h
-
-      # To link every instance to its category,
-      # it stores integer for every instance representing its category
-      @array = map_cat_int.values_at(*data)
-    end
-
-    def category_from_position(position)
-      cat_from_int @array[position]
-    end
-
     def assert_ordered(operation)
       # TODO: Change ArgumentError to something more expressive
       return if ordered?
@@ -727,16 +669,7 @@ module DaruLite
     end
 
     def dummy_coding(full)
-      categories = @cat_hash.keys
-      categories.delete(base_category) unless full
-
-      df = categories.map do |category|
-        dummy_code @cat_hash[category]
-      end
-
-      DaruLite::DataFrame.new df,
-                              index: @index,
-                              order: create_names(categories)
+      coded_frame(coded_categories(full)) { |category, _code| dummy_code @cat_hash[category] }
     end
 
     def dummy_code(positions)
@@ -746,35 +679,18 @@ module DaruLite
     end
 
     def simple_coding(full)
-      categories = @cat_hash.keys
-      categories.delete(base_category) unless full
-
-      df = categories.map do |category|
-        simple_code @cat_hash[category]
-      end
-
-      DaruLite::DataFrame.new df,
-                              index: @index,
-                              order: create_names(categories)
+      coded_frame(coded_categories(full)) { |category, _code| simple_code @cat_hash[category] }
     end
 
     def simple_code(positions)
-      n = @cat_hash.keys.size.to_f
+      n = @cat_hash.size.to_f
       code = Array.new(size, -1 / n)
       positions.each { |pos| code[pos] = (n - 1) / n }
       code
     end
 
     def helmert_coding(*)
-      categories = @cat_hash.keys[0..-2]
-
-      df = categories.each_index.map do |index|
-        helmert_code index
-      end
-
-      DaruLite::DataFrame.new df,
-                              index: @index,
-                              order: create_names(categories)
+      coded_frame(categories[0..-2]) { |_category, code| helmert_code code }
     end
 
     def helmert_code(index)
@@ -792,15 +708,19 @@ module DaruLite
     end
 
     def deviation_coding(*)
-      categories = @cat_hash.keys[0..-2]
+      coded_frame(categories[0..-2]) { |_category, code| deviation_code code }
+    end
 
-      df = categories.each_index.map do |index|
-        deviation_code index
-      end
+    def coded_categories(full)
+      categories.tap { |list| list.delete(base_category) unless full }
+    end
 
-      DaruLite::DataFrame.new df,
+    # One column per category, named after it and filled by the block, which receives the
+    # category and its code
+    def coded_frame(coded, &)
+      DaruLite::DataFrame.new coded.each_with_index.map(&),
                               index: @index,
-                              order: create_names(categories)
+                              order: create_names(coded)
     end
 
     def deviation_code(index)
@@ -873,14 +793,6 @@ module DaruLite
       @cat_hash.map do |cat, positions|
         positions.each { |pos| @array[pos] = map_cat_int[cat] }
       end
-    end
-
-    def cat_from_int(int)
-      @cat_hash.keys[int]
-    end
-
-    def int_from_cat(cat)
-      @cat_hash.keys.index cat
     end
   end
 end

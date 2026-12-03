@@ -13,6 +13,8 @@
   than `:array` still raises `ArgumentError`
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
+* `Category` and `CategoricalIndex` now share their category-code storage through the `DaruLite::CategoricalCodes`
+  module, and the contrast coding schemes share one builder. No behaviour change
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value
