@@ -14,8 +14,7 @@
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
 * Fixed `Vector#apply_where` raising `IndexError` on a vector with a `MultiIndex`, and applying the block to the
-  wrong values when a `CategoricalIndex` repeats a label. `Vector#sort!` on an ordered category vector with a
-  `MultiIndex` raised the same error
+  wrong values when a `CategoricalIndex` repeats a label
 * Fixed `Vector#apply_where` on a category vector raising `ArgumentError` when the block returns a value that is not
   yet a category: the value is added after the existing categories
 * `Index#reorder` and `MultiIndex#reorder` keep the index name, so `Vector#where`, `DataFrame#where` and

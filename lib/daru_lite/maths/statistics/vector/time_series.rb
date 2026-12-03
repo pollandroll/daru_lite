@@ -27,8 +27,8 @@ module DaruLite
             prev = nil
             arr = @data.each_with_index.map do |cur, i|
               if i < periods ||
-                 include_with_nan?(DaruLite::MISSING_VALUES, cur) ||
-                 include_with_nan?(DaruLite::MISSING_VALUES, prev)
+                 DaruLite.missing?(cur) ||
+                 DaruLite.missing?(prev)
                 nil
               else
                 (cur - prev) / prev.to_f
@@ -225,12 +225,7 @@ module DaruLite
           #
           # @return [DaruLite::Vector] contains EMSD
           def emsd(n = 10, wilder = false)
-            result = []
-            emv_return = emv(n, wilder)
-            emv_return.each do |d| # rubocop:disable Style/MapIntoArray
-              result << (d.nil? ? nil : Math.sqrt(d))
-            end
-            DaruLite::Vector.new(result, index: @index, name: @name)
+            emv(n, wilder).recode! { |d| d && Math.sqrt(d) }
           end
 
           # Moving Average Convergence-Divergence.
@@ -318,7 +313,7 @@ module DaruLite
             result = []
             acc = 0
             @data.each do |d|
-              if include_with_nan? DaruLite::MISSING_VALUES, d
+              if DaruLite.missing?(d)
                 result << nil
               else
                 acc += d

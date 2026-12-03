@@ -288,6 +288,17 @@ describe DaruLite::Index do
     end
   end
 
+  describe "#subset_slice" do
+    let(:idx) { described_class.new [:a, :b, :c, :d] }
+
+    it { expect(idx.subset_slice(:b, :c).to_a).to eq [:b, :c] }
+    it { expect(idx.subset_slice(1, 2).to_a).to eq [:b, :c] }
+
+    context "without an end" do
+      it { expect(idx.subset_slice(:b).to_a).to eq [:b, :c, :d] }
+    end
+  end
+
   context "#at" do
     let(:idx) { described_class.new [:a, :b, 1 ] }
 

@@ -3,7 +3,7 @@ module DaruLite
     UNDEFINED = Object.new.freeze
 
     attr_accessor :base_category
-    attr_reader :index, :coding_scheme, :name
+    attr_reader :coding_scheme
 
     # Initializes a vector to store categorical data.
     # @note Base category is set to the first category encountered in the vector.
@@ -54,19 +54,13 @@ module DaruLite
       self
     end
 
-    def name=(new_name)
-      @name = new_name
-      self
-    end
-
-    alias rename name=
-
     # Returns an enumerator that enumerates on categorical data
     # @return [Enumerator] an enumerator that enumerates over data stored in vector
     def each
       return enum_for(:each) unless block_given?
 
-      @array.each { |pos| yield cat_from_int pos }
+      keys = @cat_hash.keys
+      @array.each { |pos| yield keys[pos] }
       self
     end
 
@@ -413,22 +407,11 @@ module DaruLite
     #   #       1 second
     #   #       2  third
     def sort!
-      # TODO: Simply the code
       assert_ordered :sort
 
-      # Build sorted index
-      @index = @index.reorder(@cat_hash.values.flatten)
-
-      # Build sorted data
-      @cat_hash = categories.inject([{}, 0]) do |acc, cat|
-        hash, count = acc
-        cat_count = @cat_hash[cat].size
-        cat_count.times { |i| @array[count + i] = int_from_cat(cat) }
-        hash[cat] = (count...(cat_count + count)).to_a
-        [hash, count + cat_count]
-      end.first
-
-      self
+      order = @cat_hash.values.flatten
+      @index = @index.reorder(order)
+      reorder_values!(order)
     end
 
     def sort
@@ -584,22 +567,6 @@ module DaruLite
     alias gt mt
     alias gteq mteq
 
-    # For querying the data
-    # @param bool_array [object] arel like query syntax
-    # @return [DaruLite::Vector] Vector which makes the conditions true
-    # @example
-    #   dv = DaruLite::Vector.new ['I', 'II', 'I', 'III', 'I', 'II'],
-    #     type: :category,
-    #     ordered: true,
-    #     categories: ['I', 'II', 'III']
-    #   dv.where(dv.mt('I') & dv.lt('III'))
-    #   # => #<DaruLite::Vector(2)>
-    #   #   1  II
-    #   #   5  II
-    def where(bool_array)
-      DaruLite::Core::Query.vector_where self, bool_array
-    end
-
     # Gives the summary of data using following parameters
     # - size: size of the data
     # - categories: total number of categories
@@ -680,13 +647,7 @@ module DaruLite
     #   #   0   1
     #   #   1   2
     def reject_values(*values)
-      resultant_pos = size.times.to_a - values.flat_map { |v| @cat_hash[v] }
-      dv = at(*resultant_pos)
-      unless dv.is_a? DaruLite::Vector
-        pos = resultant_pos.first
-        dv = at(pos..pos)
-      end
-      dv.remove_unused_categories
+      super.remove_unused_categories
     end
 
     # Count the number of values specified
@@ -699,18 +660,6 @@ module DaruLite
     def count_values(*values)
       values.filter_map { |v| @cat_hash[v].size if @cat_hash.include? v }
             .sum
-    end
-
-    # Return indexes of values specified
-    # @param [Array] values to find indexes for
-    # @return [Array] array of indexes of values specified
-    # @example
-    #   dv = DaruLite::Vector.new [1, 2, nil, Float::NAN], index: 11..14
-    #   dv.indexes nil, Float::NAN
-    #   # => [13, 14]
-    def indexes(*values)
-      values &= categories
-      index.to_a.values_at(*values.flat_map { |v| @cat_hash[v] }.sort)
     end
 
     # Replaces specified values with a new value
