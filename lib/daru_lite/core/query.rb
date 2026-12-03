@@ -69,6 +69,7 @@ module DaruLite
         def vector_apply_where(dv, bool_array)
           data = dv.to_a.dup
           matching_positions(dv.size, bool_array).each { |i| data[i] = yield(data[i]) }
+          assert_known_categories(dv, data) if dv.category?
 
           build_like(dv, data, dv.index.dup)
         end
@@ -95,9 +96,18 @@ module DaruLite
           vector = DaruLite::Vector.new data, index: index, name: dv.name,
                                               type: (:category if dv.category?)
 
-          # Preserve categories order for category vector, after which come any new values
-          vector.categories = dv.categories | vector.categories if dv.category?
+          # Keep every category of the source, in its order, including those no value uses any more
+          vector.categories = dv.categories if dv.category?
           vector
+        end
+
+        # Like pandas, a category vector only takes values that are already categories
+        def assert_known_categories(dv, data)
+          unknown = data.uniq - dv.categories
+          return if unknown.empty?
+
+          raise ArgumentError, "Cannot set a value that is not a category (#{unknown.map(&:inspect).join(', ')}): " \
+                               'add it with #add_category first'
         end
       end
     end

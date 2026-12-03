@@ -441,11 +441,20 @@ describe "Arel-like syntax" do
       its(:to_a) { is_expected.to eq(%w[A b A]) }
       its(:categories) { is_expected.to eq(%w[b a A]) }
 
-      context "when the block returns a new category" do
+      context "when the block returns a value that is not a category" do
         let(:dv) { DaruLite::Vector.new %w[a b a c], type: :category, categories: %w[c b a] }
 
-        its(:to_a) { is_expected.to eq(%w[A b A c]) }
-        its(:categories) { is_expected.to eq(%w[c b a A]) }
+        it "raises, like pandas, and leaves the vector unchanged" do
+          expect { dv.apply_where(dv.eq('a')) { 'Z' } }
+            .to raise_error(ArgumentError, 'Cannot set a value that is not a category ("Z"): add it with #add_category first')
+          expect(dv.to_a).to eq(%w[a b a c])
+        end
+
+        it "works once the value has been added as a category" do
+          dv.add_category 'Z'
+
+          expect(dv.apply_where(dv.eq('a')) { 'Z' }.to_a).to eq(%w[Z b Z c])
+        end
       end
     end
   end
