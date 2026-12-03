@@ -203,6 +203,25 @@ describe DaruLite::Core::GroupBy do
           )
         end
       end
+
+      it "returns a one-row group with its label and the DataFrame's name" do
+        df.name = :ctx
+        group = df.group_by(:k).get_group(['y'])
+
+        expect(group).to eq(DaruLite::DataFrame.new({ k: %w[y], v: [2] }, index: [20]))
+        expect(group.name).to eq(:ctx)
+      end
+
+      context "with a MultiIndex" do
+        let(:index) { DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1]]) }
+
+        it "keeps the MultiIndex for groups of several rows and of one row" do
+          groups = df.group_by(:k)
+
+          expect(groups.get_group(['x']).index).to eq(DaruLite::MultiIndex.from_tuples([[:a, 1], [:b, 1]]))
+          expect(groups.get_group(['y']).index).to eq(DaruLite::MultiIndex.from_tuples([[:a, 2]]))
+        end
+      end
     end
   end
 

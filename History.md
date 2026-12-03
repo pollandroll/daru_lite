@@ -15,6 +15,8 @@
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
 * Fixed `GroupBy#get_group` and `#reduce` reading the rows at the positions given by the row labels, which
   returned empty or wrong rows, or raised `IndexError`, for a DataFrame whose index is not `0...n`
+* `DataFrame#get_sub_dataframe` with a single row keeps the index kind (a `MultiIndex` stays one) and the
+  DataFrame's name, like it does for several rows, instead of transposing the row
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value

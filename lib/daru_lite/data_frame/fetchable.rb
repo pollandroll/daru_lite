@@ -98,12 +98,12 @@ module DaruLite
       def get_sub_dataframe(keys, by_position: true)
         return DaruLite::DataFrame.new({}) if keys == []
 
-        keys = @index.pos(*keys) unless by_position
+        keys = Array(@index.pos(*keys)) unless by_position
 
-        sub_df = row_at(*keys)
-        sub_df = sub_df.to_df.transpose if sub_df.is_a?(DaruLite::Vector)
-
-        sub_df
+        # A one-element range makes #row_at return a DataFrame, which keeps the index kind and the name,
+        # where a single position would return the row as a Vector
+        keys = [keys.first..keys.first] if keys.size == 1 && keys.first.is_a?(Integer)
+        row_at(*keys)
       end
 
       def get_vector_anyways(v)
