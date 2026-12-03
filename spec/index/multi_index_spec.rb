@@ -263,7 +263,7 @@ describe DaruLite::MultiIndex do
   end
 
   describe "#sort" do
-    let(:index_tuples) { [[:b, 1], [:a, 2], [:a, 1]] }
+    let(:index_tuples) { [[:a, 1], [:b, 1], [:a, 2]] }
 
     it "sorts the tuples ascending by default and stays a MultiIndex" do
       expect(index.sort).to eq(described_class.from_tuples([[:a, 1], [:a, 2], [:b, 1]]))
@@ -271,6 +271,12 @@ describe DaruLite::MultiIndex do
 
     it "sorts descending" do
       expect(index.sort(ascending: false)).to eq(described_class.from_tuples([[:b, 1], [:a, 2], [:a, 1]]))
+    end
+
+    it "keeps the level names" do
+      index.name = %w[letter number]
+
+      expect(index.sort.name).to eq(%w[letter number])
     end
   end
 

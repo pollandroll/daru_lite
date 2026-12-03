@@ -186,6 +186,12 @@ describe DaruLite::CategoricalIndex do
     it "sorts descending" do
       expect(index.sort(ascending: false)).to eq(described_class.new([:c, :b, :a, :a]))
     end
+
+    it "keeps the name" do
+      index.name = :letters
+
+      expect(index.sort.name).to eq(:letters)
+    end
   end
 
   context "#subset" do

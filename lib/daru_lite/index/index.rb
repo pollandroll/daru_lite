@@ -296,7 +296,7 @@ module DaruLite
       order = (0...size).sort_by { |i| values[i] }
       order.reverse! unless opts[:ascending]
 
-      reorder(order)
+      reorder(order).tap { |index| index.name = name if name }
     end
 
     def to_df
