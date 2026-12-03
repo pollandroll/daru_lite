@@ -260,14 +260,7 @@ module DaruLite
       #   #                    a          b          c          d
       #   #         5        bar        two          6         66
       def get_group(group)
-        indexes   = groups_by_idx[group]
-        elements  = @context.each_vector.map(&:to_a)
-        transpose = elements.transpose
-        rows      = indexes.each.map { |idx| transpose[idx] }
-
-        DaruLite::DataFrame.rows(
-          rows, index: indexes, order: @context.vectors
-        )
+        @context.get_sub_dataframe(@groups_by_pos.fetch(group))
       end
 
       # Iteratively applies a function to the values in a group and accumulates the result.
@@ -287,18 +280,11 @@ module DaruLite
       #   #   a ACE
       #   #   b BDF
       def reduce(init = nil)
-        result_hash = groups_by_idx.each_with_object({}) do |(group, indices), h|
-          group_indices = indices.map { |v| @context.index.to_a[v] }
-
-          grouped_result = init
-          group_indices.each do |idx|
-            grouped_result = yield(grouped_result, @context.row[idx])
-          end
-
-          h[group] = grouped_result
+        result_hash = @groups_by_pos.transform_values do |positions|
+          positions.inject(init) { |acc, position| yield(acc, @context.row_at(position)) }
         end
 
-        index = get_grouped_index(result_hash.keys)
+        index = get_grouped_index
 
         DaruLite::Vector.new(result_hash.values, index: index)
       end
