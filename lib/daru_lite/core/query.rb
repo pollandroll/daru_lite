@@ -67,30 +67,15 @@ module DaruLite
         end
 
         def vector_apply_where(dv, bool_array)
-          _data, new_index = fetch_new_data_and_index dv, bool_array
-          all_index        = dv.index
-          all_data         = all_index.map { |idx| new_index.include?(idx) ? yield(dv[idx]) : dv[idx] }
+          labels    = dv.index.to_a
+          new_index = matching_positions(dv.size, bool_array).map { |i| labels[i] }
+          all_index = dv.index
+          all_data  = all_index.map { |idx| new_index.include?(idx) ? yield(dv[idx]) : dv[idx] }
 
-          resultant_dv = DaruLite::Vector.new all_data,
-                                              index: dv.index.class.new(all_index),
-                                              dtype: dv.dtype,
-                                              type: (:category if dv.category?),
-                                              name: dv.name
-
-          # Preserve categories order for category vector
-          resultant_dv.categories = dv.categories if dv.category?
-          resultant_dv
+          build_like(dv, all_data, dv.index.class.new(all_index))
         end
 
         private
-
-        def fetch_new_data_and_index(dv, bool_array)
-          positions = matching_positions(dv.size, bool_array)
-          data = raw_values(dv)
-          idx = dv.index.to_a
-
-          [positions.map { |i| data[i] }, positions.map { |i| idx[i] }]
-        end
 
         def equal_value?(value, other)
           !!(value == other)
@@ -110,23 +95,20 @@ module DaruLite
           end
         end
 
+        # Vector#to_a decodes a category vector's codes and returns other vectors' Array without copying it
         def slice_vector(dv, positions, new_index)
-          data = raw_values(dv)
-          resultant_dv = DaruLite::Vector.new positions.map { |i| data[i] },
-                                              index: new_index,
-                                              dtype: dv.dtype,
-                                              type: (:category if dv.category?),
-                                              name: dv.name
-
-          # Preserve categories order for category vector
-          resultant_dv.categories = dv.categories if dv.category?
-          resultant_dv
+          build_like(dv, dv.to_a.values_at(*positions), new_index)
         end
 
-        # Category vectors store codes, so decode them; other vectors expose their Array directly.
-        # #category? rather than #type, which can scan the whole vector.
-        def raw_values(dv)
-          dv.category? ? dv.to_a : dv.data.data
+        # A vector of the same name and kind as dv. #category? rather than #type, which can scan the
+        # whole vector.
+        def build_like(dv, data, index)
+          vector = DaruLite::Vector.new data, index: index, name: dv.name, dtype: dv.dtype,
+                                              type: (:category if dv.category?)
+
+          # Preserve categories order for category vector
+          vector.categories = dv.categories if dv.category?
+          vector
         end
       end
     end

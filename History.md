@@ -8,13 +8,15 @@
 * Faster `DataFrame#where`: matching positions and the new row index are computed once for the whole dataframe
   instead of once per vector, and the vectors' type is no longer computed by scanning their data. `Vector#eq` with a
   scalar no longer calls `respond_to?` and `send` for each value
-* Faster `DataFrame#dup`, which no longer copies every vector twice
-* Faster `DataFrame#sort!` and `#sort`, which reorder each vector's values without also reordering its index
+* Faster `DataFrame#dup`, which no longer copies every vector twice and copies the row index once for all its
+  vectors instead of once per vector
+* Faster `DataFrame#sort!`, `#sort` and `#reorder_rows`, which reorder each vector's values without also reordering
+  its index, and move a category vector's codes instead of decoding and re-encoding them
 * `Index#==` returns `true` straight away when both sides are the same object
 * Fixed `MultiIndex.from_arrays` and `.from_tuples` mapping a value to another one it is `==` but not `eql?` to,
   e.g. `1.0` to `1`
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
-* Fixed `DataFrame#sort!` and `#sort` rebuilding a category vector's categories from its values, which dropped
+* Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
 
 # 0.5.0

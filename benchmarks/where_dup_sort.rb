@@ -55,9 +55,10 @@ end
 # dup 41x78, x100                                0.076848   0.000565   0.077413 (  0.077430)
 # sort 41x78, x100                               0.165181   0.001206   0.166387 (  0.176602)
 #
-# After computing where's positions and index once, single-copy dup and values-only reorder in sort!:
-# where on 1040x8, x100                          0.008292   0.000126   0.008418 (  0.008416)
-# where per row label, x40                       0.006773   0.000132   0.006905 (  0.006930)
-# where per interview on 10000x3, x250           0.156999   0.001832   0.158831 (  0.158908)
-# dup 41x78, x100                                0.041611   0.000408   0.042019 (  0.042044)
-# sort 41x78, x100                               0.069242   0.000299   0.069541 (  0.069580)
+# After computing where's positions and index once, single-copy dup sharing one index copy, and
+# values-only reorder in sort!:
+# where on 1040x8, x100                          0.007916   0.000150   0.008066 (  0.008076)
+# where per row label, x40                       0.006953   0.000106   0.007059 (  0.007062)
+# where per interview on 10000x3, x250           0.155597   0.001658   0.157255 (  0.157299)
+# dup 41x78, x100                                0.008646   0.000285   0.008931 (  0.008932)
+# sort 41x78, x100                               0.032968   0.000219   0.033187 (  0.033286)

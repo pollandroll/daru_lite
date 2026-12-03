@@ -531,13 +531,15 @@ module DaruLite
       self
     end
 
-    # Like #reorder!, which already leaves the index as is, but also keeps the categories and their
-    # order, which #reorder! rebuilds from the values: DataFrame#sort! must not change them.
+    # Like #reorder!, which already leaves the index as is, but keeps the categories and their order,
+    # which #reorder! rebuilds from the values: DataFrame#sort! must not change them. Moves the codes
+    # and recomputes each category's positions instead of decoding and re-encoding every value.
     # @api private
     def reorder_values!(order)
-      old_categories = categories
-      reorder!(order)
-      self.categories = old_categories
+      @array = @array.values_at(*order)
+      keys = @cat_hash.keys
+      @cat_hash = @cat_hash.transform_values { [] }
+      @array.each_with_index { |code, position| @cat_hash[keys[code]] << position }
       self
     end
 
