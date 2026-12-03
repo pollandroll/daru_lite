@@ -214,6 +214,17 @@ describe DaruLite::CategoricalIndex do
         expect(index.sort(ascending: false).to_a).to eq(['b', 'a', nil, nil])
       end
     end
+
+    context "with a NaN category" do
+      let(:index) { described_class.new [1.0, Float::NAN, 0.5] }
+
+      it "puts it last in either direction, like pandas" do
+        expect(index.sort.to_a.first(2)).to eq([0.5, 1.0])
+        expect(index.sort.to_a.last).to be_nan
+        expect(index.sort(ascending: false).to_a.first(2)).to eq([1.0, 0.5])
+        expect(index.sort(ascending: false).to_a.last).to be_nan
+      end
+    end
   end
 
   context "#subset" do

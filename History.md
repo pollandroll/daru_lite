@@ -16,7 +16,7 @@
 * Fixed `Index#is_values` and `#sort` raising `NoMethodError` on a `CategoricalIndex` or a `MultiIndex`. `#sort`
   now keeps the index's name
 * `CategoricalIndex#sort` sorts by category like pandas: numbers first, then the other values, each sorted, and
-  `nil` last in either direction, so an index of mixed types no longer raises
+  `nil` and NaN last in either direction, so an index of mixed types no longer raises
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value

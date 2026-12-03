@@ -254,16 +254,14 @@ module DaruLite
 
     private
 
-    # Like pandas, sorts by category: a position's rank is its category's place in the sorted categories
+    # Like pandas, sorts by category: the positions of each category in turn, in their original order
     def sort_order(ascending)
-      rank = ranked_categories(ascending).each_with_index.to_h
-      code_rank = categories.map { |category| rank[category] }
-      (0...size).sort_by { |position| code_rank[@array[position]] }
+      ranked_categories(ascending).flat_map { |category| @cat_hash[category] }
     end
 
-    # Like pandas: numbers first, then the other values, each sorted; nil last in either direction
+    # Like pandas: numbers first, then the other values, each sorted; missing values last in either direction
     def ranked_categories(ascending)
-      missing, present = categories.partition(&:nil?)
+      missing, present = categories.partition { |category| DaruLite.missing?(category) }
       sorted = sort_mixed(present)
       (ascending ? sorted : sorted.reverse) + missing
     end
