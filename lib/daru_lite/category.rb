@@ -715,8 +715,8 @@ module DaruLite
       categories.tap { |list| list.delete(base_category) unless full }
     end
 
-    # One column per category, named after it and filled by the block, which receives the
-    # category and its code
+    # One column per category in coded, named after it and filled by the block, which receives
+    # the category and its position in coded (its code only when coded starts at the first category)
     def coded_frame(coded, &)
       DaruLite::DataFrame.new coded.each_with_index.map(&),
                               index: @index,
