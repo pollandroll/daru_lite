@@ -531,6 +531,10 @@ module DaruLite
       self
     end
 
+    # #reorder! already leaves a category vector's index as is.
+    # @api private
+    alias reorder_values! reorder!
+
     # Sets new index for vector. Preserves index->value correspondence.
     # @note Unlike #reorder! which takes positions as input it takes
     #   index as an input to reorder the vector

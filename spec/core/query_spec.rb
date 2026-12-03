@@ -50,6 +50,12 @@ describe "Arel-like syntax" do
               @klass.new([false,false,false,true,false,false]))
           end
 
+          it "returns booleans for nil, NaN, other types and == across numeric types" do
+            vector = DaruLite::Vector.new([1, nil, Float::NAN, '1', 1.0])
+
+            expect(vector.eq(1).to_a).to eq([true, false, false, false, true])
+          end
+
           it "accepts vector and compares corrensponding elements" do
             expect(@vector.eq(@comparator)).to eq(
               @klass.new([false,false,true,false,true,false]))
@@ -275,6 +281,42 @@ describe "Arel-like syntax" do
       it "does not give SystemStackError" do
         v = DaruLite::Vector.new [1]*300_000
         expect { v.where v.eq(1) }.not_to raise_error
+      end
+
+      it "keeps every vector, empty, when nothing matches" do
+        result = @df.where(@df[:number].eq(42))
+
+        expect(result.vectors.to_a).to eq(%i[number sym names])
+        expect(result.nrows).to eq(0)
+      end
+
+      it "gives every vector the result's row index" do
+        result = @df.where(@df[:number].lt(3))
+
+        expect(result.index.to_a).to eq([0, 1])
+        result.each_vector { |vector| expect(vector.index).to eq(result.index) }
+      end
+
+      context "with a category vector and a CategoricalIndex" do
+        let(:df) do
+          DaruLite::DataFrame.new(
+            [
+              DaruLite::Vector.new(%w[x y x z], type: :category, categories: %w[z y x]),
+              DaruLite::Vector.new([1, 2, 3, 4])
+            ],
+            order: %i[a b],
+            index: DaruLite::CategoricalIndex.new(%i[p q p r])
+          )
+        end
+
+        subject { df.where(df[:b].gt(1)) }
+
+        its(:index) { is_expected.to be_a DaruLite::CategoricalIndex }
+        its(:'index.to_a') { is_expected.to eq %i[q p r] }
+        its(:'a.type') { is_expected.to eq :category }
+        its(:'a.to_a') { is_expected.to eq %w[y x z] }
+        its(:'a.categories') { is_expected.to eq %w[z y x] }
+        its(:'b.to_a') { is_expected.to eq [2, 3, 4] }
       end
     end
 

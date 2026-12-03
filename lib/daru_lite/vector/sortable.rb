@@ -93,6 +93,16 @@ module DaruLite
         self
       end
 
+      # Reorders the values only and keeps the index as is, for a caller that assigns the
+      # reordered index itself, as DataFrame#sort! does for all its vectors at once.
+      # @api private
+      def reorder_values!(order)
+        data = @data.data
+        @data = cast_vector_to @dtype, order.map { |i| data[i] }, @nm_dtype
+        update_position_cache
+        self
+      end
+
       # Non-destructive version of #reorder!
       def reorder(order)
         dup.reorder! order

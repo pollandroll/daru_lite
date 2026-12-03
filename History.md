@@ -5,6 +5,12 @@
 * Faster single-row reads (`DataFrame#row[]`, `#row_at`, `#each_row` and their variants), which no longer go
   through `Vector#at`'s coercion and validation for each column
 * `Vector#category?` no longer scans the vector's data
+* Faster `DataFrame#where`: matching positions and the new row index are computed once for the whole dataframe
+  instead of once per vector, and the vectors' type is no longer computed by scanning their data. `Vector#eq` with a
+  scalar no longer calls `respond_to?` and `send` for each value
+* Faster `DataFrame#dup`, which no longer copies every vector twice
+* Faster `DataFrame#sort!` and `#sort`, which reorder each vector's values without also reordering its index
+* `Index#==` returns `true` straight away when both sides are the same object
 * Fixed `MultiIndex.from_arrays` and `.from_tuples` mapping a value to another one it is `==` but not `eql?` to,
   e.g. `1.0` to `1`
 

@@ -72,6 +72,7 @@ module DaruLite
     end
 
     def ==(other)
+      return true if equal?(other)
       return false if self.class != other.class || other.size != @size
 
       @keys == other.to_a &&

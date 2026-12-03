@@ -168,8 +168,9 @@ module DaruLite
         # To reverse map mapping of categorical data to integers
         restore_categorical_vectors old
 
+        # Reorder only the values: the index is reordered once above and assigned to every vector below.
         @data.each do |vector|
-          vector.reorder! order
+          vector.reorder_values! order
         end
 
         self.index = new_index

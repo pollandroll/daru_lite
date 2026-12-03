@@ -8,18 +8,19 @@ module DaruLite
       # * +vectors_to_dup+ - An Array specifying the names of Vectors to
       # be duplicated. Will duplicate the entire DataFrame if not specified.
       def dup(vectors_to_dup = nil)
+        # The vectors are already copies here, so clone: false avoids copying each one a second time.
         # No argument: copy by position so a MultiIndex with duplicate tuples (which cannot be
         # re-looked-up unambiguously by name) is preserved intact.
         if vectors_to_dup.nil?
           return DaruLite::DataFrame.new(
-            @data.map(&:dup), order: @vectors.dup, index: @index.dup, name: @name, clone: true
+            @data.map(&:dup), order: @vectors.dup, index: @index.dup, name: @name, clone: false
           )
         end
 
         src = vectors_to_dup.map { |vec| @data[@vectors.pos(vec)].dup }
         new_order = DaruLite::Index.new(vectors_to_dup)
 
-        DaruLite::DataFrame.new src, order: new_order, index: @index.dup, name: @name, clone: true
+        DaruLite::DataFrame.new src, order: new_order, index: @index.dup, name: @name, clone: false
       end
 
       # Only clone the structure of the DataFrame.

@@ -442,4 +442,12 @@ describe DaruLite::Index do
       expect(subject.name).to eq idx.name
     end
   end
+
+  describe "#==" do
+    let(:idx) { DaruLite::Index.new(%i[a b c]) }
+
+    it { expect(idx == idx).to be true }
+    it { expect(idx == DaruLite::Index.new(%i[a b c])).to be true }
+    it { expect(idx == DaruLite::Index.new(%i[a c b])).to be false }
+  end
 end
