@@ -41,12 +41,8 @@ module DaruLite
 
         new_fields = (@vectors.to_a + other_df.vectors.to_a)
         new_fields = ArrayHelper.recode_repeated(new_fields)
-        DataFrame.new({}, order: new_fields).tap do |df_new|
-          (0...nrows).each do |i|
-            df_new.add_row row[i].to_a + other_df.row[i].to_a
-          end
+        DataFrame.new(@data.map(&:to_a) + other_df.data.map(&:to_a), order: new_fields).tap do |df_new|
           df_new.index = @index if @index == other_df.index
-          df_new.update
         end
       end
 
@@ -126,7 +122,6 @@ module DaruLite
               ds.add_row(verbatim.merge(generated).merge('_col_id' => n))
             end
           end
-          ds.update
         end
       end
 

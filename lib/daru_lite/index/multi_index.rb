@@ -436,7 +436,7 @@ module DaruLite
     #
     def sparse_tuples
       tuples = to_a
-      [tuples.first] + each_cons(2).map do |prev, cur|
+      [tuples.first] + tuples.each_cons(2).map do |prev, cur|
         left = cur.zip(prev).drop_while { |c, p| c == p }
         Array.new(cur.size - left.size) + left.map(&:first)
       end

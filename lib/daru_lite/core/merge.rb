@@ -186,11 +186,7 @@ module DaruLite
       end
 
       def merge_rows(lrow, rrow)
-        left_keys
-          .to_h { |from, to| [to, lrow[from]] }
-          .merge(on.to_h { |col| [col, lrow[col]] })
-          .merge(indicator ? { indicator => nil } : {})
-          .merge(right_keys.to_h { |from, to| [to, rrow[from]] })
+        expand_row(lrow, left_keys).merge(right_keys.to_h { |from, to| [to, rrow[from]] })
       end
 
       def expand_row(row, renamings)
@@ -201,7 +197,7 @@ module DaruLite
       end
 
       def first_right_key
-        right_key_values.empty? ? nil : right_key_values.first
+        right_key_values.first
       end
 
       def next_right_key
@@ -209,7 +205,7 @@ module DaruLite
       end
 
       def first_left_key
-        left_key_values.empty? ? nil : left_key_values.first
+        left_key_values.first
       end
 
       def next_left_key

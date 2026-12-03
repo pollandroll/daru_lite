@@ -94,8 +94,7 @@ module DaruLite
         h = Marshal.load(data)
         DaruLite::Vector.new(h[:data],
                              index: h[:index],
-                             name: h[:name],
-                             missing_values: h[:missing_values])
+                             name: h[:name])
       end
 
       def coerce(data, options = {})
@@ -579,15 +578,11 @@ module DaruLite
     end
 
     def nil_positions
-      @nil_positions ||
-        @nil_positions = size.times.select { |i| @data[i].nil? }
+      @nil_positions ||= size.times.select { |i| @data[i].nil? }
     end
 
     def nan_positions
-      @nan_positions ||
-        @nan_positions = size.times.select do |i|
-          @data[i].respond_to?(:nan?) && @data[i].nan?
-        end
+      @nan_positions ||= size.times.select { |i| DaruLite.nan?(@data[i]) }
     end
 
     def initialize_vector(source, opts)
@@ -615,12 +610,6 @@ module DaruLite
         @data.fill(nil, @data.size...@index.size)
       elsif @index.size < @data.size
         raise IndexError, "Expected index size >= vector size. Index size : #{@index.size}, vector size : #{@data.size}"
-      end
-    end
-
-    def guard_type_check(value)
-      if (object? && (value.nil? || value.is_a?(Numeric))) || (numeric? && !value.is_a?(Numeric) && !value.nil?)
-        @possibly_changed_type = true
       end
     end
 
@@ -659,6 +648,11 @@ module DaruLite
     # The values that are not missing (nil or NaN), for the statistics that skip them
     def non_missing_data
       @data.select { |value| valid_value?(value) }
+    end
+
+    # The number of values that are not missing (nil or NaN)
+    def non_missing_size
+      size - count_values(*DaruLite::MISSING_VALUES)
     end
 
     def set_name(name) # rubocop:disable Naming/AccessorMethodName
@@ -712,8 +706,6 @@ module DaruLite
     # Works similar to #[]= but also insert the vector in case index is not valid
     # It is there only to be accessed by DaruLite::DataFrame and not meant for user.
     def set(indexes, val)
-      guard_type_check(val)
-
       if @index.valid?(*indexes)
         modify_vector(indexes, val)
       else
@@ -758,8 +750,8 @@ module DaruLite
     def include_with_nan?(array, value)
       # Returns true if value is included in array.
       # Similar to include? but also works if value is Float::NAN
-      if value.respond_to?(:nan?) && value.nan?
-        array.any? { |i| i.respond_to?(:nan?) && i.nan? }
+      if DaruLite.nan?(value)
+        array.any? { |i| DaruLite.nan?(i) }
       else
         array.include? value
       end
