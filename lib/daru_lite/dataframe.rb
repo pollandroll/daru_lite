@@ -262,11 +262,10 @@ module DaruLite
     def delete_vector(vector)
       raise IndexError, "Vector #{vector} does not exist." unless @vectors.include?(vector)
 
-      # Delete only the first matching column: removing every column with a repeated name would desync
-      # @vectors from @data. Reuse the index's own #delete_at, which preserves the index type.
-      position = vector_position(vector)
-      @data.delete_at(position)
-      @vectors = @vectors.delete_at(position)
+      # Like pandas, a repeated name deletes every column it labels. #reorder keeps the index type.
+      kept = (0...@vectors.size).to_a - vector_positions(vector)
+      @data = @data.values_at(*kept)
+      @vectors = @vectors.reorder(kept)
 
       self
     end
@@ -713,10 +712,18 @@ module DaruLite
       vectors.all? { |vector| first_index == vector.index }
     end
 
-    # Resolve a column name to a single integer position. A MultiIndex with duplicate tuples, or a
-    # CategoricalIndex that repeats a label, maps a name to several positions; this uses the first match.
+    # Every position a column name labels: a MultiIndex with duplicate tuples, or a CategoricalIndex that
+    # repeats a label, maps a name to several
+    def vector_positions(name)
+      Array(@vectors.is_a?(MultiIndex) ? @vectors.positions_for(name) : @vectors[name])
+    end
+
+    # The single position of a column name; like pandas, a name that labels several columns is ambiguous
     def vector_position(name)
-      Array(@vectors.is_a?(MultiIndex) ? @vectors.positions_for(name) : @vectors[name]).first
+      positions = vector_positions(name)
+      raise ArgumentError, "The vector label #{name.inspect} is not unique" if positions.size > 1
+
+      positions.first
     end
 
     def coerce_name(potential_name)

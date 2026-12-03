@@ -13,8 +13,10 @@
   than `:array` still raises `ArgumentError`
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
-* Fixed `DataFrame#delete_vector` and `#sort` raising `TypeError` for a vector label that a `CategoricalIndex`
-  repeats: like a `MultiIndex` with duplicate tuples, they use the first vector with that label
+* [Breaking change] A vector label repeated by a `CategoricalIndex` or by duplicate `MultiIndex` tuples now behaves
+  like pandas: `DataFrame#delete_vector` deletes every vector with that label (it deleted only the first, or raised
+  `TypeError` for a `CategoricalIndex`), and `#sort` by that label raises `ArgumentError` because it is ambiguous
+  (it sorted by the first vector, or raised `TypeError`)
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value

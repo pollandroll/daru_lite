@@ -372,11 +372,9 @@ shared_examples_for 'a sortable DataFrame' do
           )
         end
 
-        it "sorts by a duplicated vector without raising" do
-          sorted = dup_df.sort([[:percentage, 'Wave']], ascending: [false])
-
-          expect(sorted.index.to_a).to eq(%w[No Yes])
-          expect(sorted.data.map(&:to_a)).to eq([[2, 1], [4, 3], [6, 5], [8, 7]])
+        it "raises on a duplicated vector, like pandas" do
+          expect { dup_df.sort([[:percentage, 'Wave']], ascending: [false]) }
+            .to raise_error(ArgumentError, 'The vector label [:percentage, "Wave"] is not unique')
         end
       end
     end
@@ -386,11 +384,12 @@ shared_examples_for 'a sortable DataFrame' do
         DaruLite::DataFrame.new([[3, 1, 2], [9, 8, 7], [1, 2, 3]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
       end
 
-      it "sorts by the first vector with that label" do
-        sorted = dup_df.sort([:a])
+      it "raises on the repeated label, like pandas" do
+        expect { dup_df.sort([:a]) }.to raise_error(ArgumentError, 'The vector label :a is not unique')
+      end
 
-        expect(sorted.index.to_a).to eq([1, 2, 0])
-        expect(sorted.data.map(&:to_a)).to eq([[1, 2, 3], [8, 7, 9], [2, 3, 1]])
+      it "sorts by a label that appears once" do
+        expect(dup_df.sort([:b]).index.to_a).to eq([2, 1, 0])
       end
     end
 
