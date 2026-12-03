@@ -54,7 +54,7 @@ module DaruLite
 
         unless categorical
           uniq_size = strategy.uniq_size(self, new_index_col)
-          raise ArgumentError, 'All elements in new index must be unique.' if @size != uniq_size
+          raise ArgumentError, 'All elements in new index must be unique.' if size != uniq_size
         end
 
         self.index = strategy.new_index(self, new_index_col)

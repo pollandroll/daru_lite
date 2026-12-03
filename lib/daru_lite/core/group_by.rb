@@ -30,7 +30,7 @@ module DaruLite
 
         # @private
         def get_positions_group_map_for_df(df, group_by_keys, sort: true)
-          indexes_with_positions = df[*group_by_keys].to_df.each_row.map(&:to_a).each_with_index
+          indexes_with_positions = df[*group_by_keys].to_df.each_vector.map(&:to_a).transpose.each_with_index
 
           group_by_index_to_positions(indexes_with_positions, sort: sort)
         end
@@ -191,17 +191,17 @@ module DaruLite
       #   # ["foo", "three"]        8         88
       #   # ["foo", "two"]        3.0       44.0
       def mean
-        apply_method :numeric, :mean
+        aggregate_numeric :mean
       end
 
       # Calculate the median of numeric groups, excluding missing values.
       def median
-        apply_method :numeric, :median
+        aggregate_numeric :median
       end
 
       # Calculate sum of numeric groups, excluding missing values.
       def sum
-        apply_method :numeric, :sum
+        aggregate_numeric :sum
       end
 
       # Count groups, excludes missing values.
@@ -230,17 +230,17 @@ module DaruLite
       # Calculate sample standard deviation of numeric vector groups, excluding
       # missing values.
       def std
-        apply_method :numeric, :std
+        aggregate_numeric :std
       end
 
       # Find the max element of each numeric vector group.
       def max
-        apply_method :numeric, :max
+        aggregate_numeric :max
       end
 
       # Find the min element of each numeric vector group.
       def min
-        apply_method :numeric, :min
+        aggregate_numeric :min
       end
 
       # Returns one of the selected groups as a DataFrame.
@@ -357,12 +357,8 @@ module DaruLite
         @non_group_vectors.select { |ngvec| @context[ngvec].type == :numeric }
       end
 
-      def apply_method(method_type, method)
-        raise 'To implement' if method_type != :numeric
-
-        aggregation_options = select_numeric_non_group_vectors.map { |k| [k, method] }.to_h
-
-        aggregate(aggregation_options)
+      def aggregate_numeric(method)
+        aggregate(select_numeric_non_group_vectors.to_h { |name| [name, method] })
       end
 
       def get_grouped_index(index_tuples = nil)
