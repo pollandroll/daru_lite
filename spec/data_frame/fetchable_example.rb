@@ -14,7 +14,7 @@ shared_examples_for 'a fetchable DataFrame' do
       end
 
       it "returns a Vector" do
-        expect(df[:a]).to eq([1,2,3,4,5].dv(:a, [:one, :two, :three, :four, :five]))
+        expect(df[:a]).to eq(DaruLite::Vector.new([1,2,3,4,5], name: :a, index: [:one, :two, :three, :four, :five]))
       end
 
       it "returns a Vector by default" do
@@ -30,7 +30,7 @@ shared_examples_for 'a fetchable DataFrame' do
       end
 
       it "accesses vector with Integer index" do
-        expect(df[0]).to eq([1,2,3,4,5].dv(:a, [:one, :two, :three, :four, :five]))
+        expect(df[0]).to eq(DaruLite::Vector.new([1,2,3,4,5], name: :a, index: [:one, :two, :three, :four, :five]))
       end
 
       it "returns a subset of DataFrame when specified range" do
@@ -43,7 +43,7 @@ shared_examples_for 'a fetchable DataFrame' do
 
       it 'accepts axis parameter as a last argument' do
         expect(df[:a, :vector]).to eq df[:a]
-        expect(df[:one, :row]).to eq [1, 11, 11].dv(:one, [:a, :b, :c])
+        expect(df[:one, :row]).to eq DaruLite::Vector.new([1, 11, 11], name: :one, index: [:a, :b, :c])
       end
 
       it 'names extracted vectors after their column key, not the source vector name' do

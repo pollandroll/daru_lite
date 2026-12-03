@@ -82,17 +82,10 @@ module DaruLite
       #   ds = DaruLite::DataFrame.new({:a => a,:b => b})
       #   ds.compute { a + b }
       #   => Vector [4,6]
-      #
-      # Passing the calculation as a String is deprecated: the String is
-      # eval'ed, which executes arbitrary code when it comes from user input.
-      def compute(text = nil, &block)
-        return instance_eval(&block) if block
-        raise ArgumentError, 'DataFrame#compute expects a block' if text.nil?
+      def compute(&block)
+        raise ArgumentError, 'DataFrame#compute expects a block' unless block
 
-        DaruLite.deprecation_warning(
-          'DataFrame#compute with a String will be removed in a future release, pass a block instead'
-        )
-        instance_eval(text)
+        instance_eval(&block)
       end
 
       # DSL for yielding each row and returning a DaruLite::Vector based on the
