@@ -3,7 +3,7 @@ class Array
     DaruLite.deprecation_warning(
       'Array#daru_lite_vector and Array#dv will be removed in a future release, use DaruLite::Vector.new instead'
     )
-    DaruLite::Vector.new self, name: name, index: index, dtype: dtype
+    DaruLite::Vector.new self, name: name, index: index, dtype: (dtype unless dtype == :array)
   end
 
   alias dv daru_lite_vector

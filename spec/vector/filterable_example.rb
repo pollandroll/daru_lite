@@ -19,6 +19,14 @@ shared_examples_for 'a filterable Vector' do |dtype|
     it 'does not change dtype' do
       expect(subject.dtype).to eq(dtype)
     end
+
+    it 'empties the vector when every element is deleted' do
+      vector.delete_if { true }
+
+      expect(vector.size).to eq(0)
+      expect(vector.to_a).to eq([])
+      expect(vector.index.to_a).to eq([])
+    end
   end
 
   describe "#keep_if" do

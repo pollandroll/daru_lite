@@ -39,8 +39,6 @@ module DaruLite
 
       class << self
         def apply_scalar_operator(operator, data, other)
-          # Iterate the plain Array rather than the wrapper's Enumerable#map.
-          data = data.data if data.is_a?(DaruLite::Accessors::ArrayWrapper)
           # Every object responds to ==, so skip the respond_to? and send per element.
           return BoolArray.new(data.map { |d| equal_value?(d, other) }) if operator == :==
 
@@ -103,7 +101,7 @@ module DaruLite
         # A vector of the same name and kind as dv. #category? rather than #type, which can scan the
         # whole vector.
         def build_like(dv, data, index)
-          vector = DaruLite::Vector.new data, index: index, name: dv.name, dtype: dv.dtype,
+          vector = DaruLite::Vector.new data, index: index, name: dv.name,
                                               type: (:category if dv.category?)
 
           # Preserve categories order for category vector

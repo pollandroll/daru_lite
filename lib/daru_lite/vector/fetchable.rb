@@ -23,7 +23,7 @@ module DaruLite
         DaruLite::Vector.new(
           positions.map { |loc| @data[loc] },
           name: @name,
-          index: @index.subset(*input_indexes), dtype: @dtype
+          index: @index.subset(*input_indexes)
         )
       end
 
@@ -47,7 +47,7 @@ module DaruLite
           @data[positions]
         else
           values = positions.map { |pos| @data[pos] }
-          DaruLite::Vector.new values, index: @index.at(*original_positions), dtype: dtype
+          DaruLite::Vector.new values, index: @index.at(*original_positions)
         end
       end
 

@@ -10,13 +10,9 @@ module DaruLite
           # In all the trails, every item have the same probability
           # of been selected.
           def sample_with_replacement(sample = 1)
-            if @data.respond_to? :sample_with_replacement
-              @data.sample_with_replacement sample
-            else
-              valid = indexes(*DaruLite::MISSING_VALUES).empty? ? self : reject_values(*DaruLite::MISSING_VALUES)
-              vds = valid.size
-              (0...sample).collect { valid[rand(vds)] }
-            end
+            valid = indexes(*DaruLite::MISSING_VALUES).empty? ? self : reject_values(*DaruLite::MISSING_VALUES)
+            vds = valid.size
+            (0...sample).collect { valid[rand(vds)] }
           end
 
           # Returns an random sample of size n, without replacement,
@@ -26,11 +22,7 @@ module DaruLite
           #
           # A sample of the same size of the vector is the vector itself.
           def sample_without_replacement(sample = 1)
-            if @data.respond_to? :sample_without_replacement
-              @data.sample_without_replacement sample
-            else
-              raw_sample_without_replacement(sample)
-            end
+            raw_sample_without_replacement(sample)
           end
 
           private

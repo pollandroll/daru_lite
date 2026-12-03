@@ -191,8 +191,8 @@ module DaruLite
           # Return the maximum element present in the Vector, as a Vector.
           # @return [DaruLite::Vector]
           def max_index
-            max_value = @data.max
-            DaruLite::Vector.new({ index_of(max_value) => max_value }, name: @name, dtype: @dtype)
+            max_value = non_missing_data.max
+            DaruLite::Vector.new({ index_of(max_value) => max_value }, name: @name)
           end
 
           private

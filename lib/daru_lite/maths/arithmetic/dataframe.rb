@@ -69,7 +69,7 @@ module DaruLite
               [vector_name, vector]
             end
 
-          DaruLite::DataFrame.new(hsh, index: all_indexes, name: @name, dtype: @dtype)
+          DaruLite::DataFrame.new(hsh, index: all_indexes, name: @name)
         end
 
         def dataframe_binary_operation_on_vectors(other, name, operation, indexes)
