@@ -211,10 +211,10 @@ module DaruLite
 
     def reorder(new_order)
       # MultiIndex.from_tuples cannot build an empty index: keep the levels, with no labels
-      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }) if new_order.empty?
+      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }, name: name) if new_order.empty?
 
       from = to_a
-      MultiIndex.from_tuples(new_order.map { |i| from[i] })
+      MultiIndex.from_tuples(new_order.map { |i| from[i] }).tap { |index| index.name = name if name }
     end
 
     def try_retrieve_from_integer(int)
@@ -449,7 +449,8 @@ module DaruLite
     # Without a name, the vectors are named by level position
     def to_df
       names = @name || (0...width).to_a
-      DaruLite::DataFrame.new(names.zip(to_a.transpose).to_h)
+      # One vector per level, decoded from its labels: unlike transposing the tuples, this also works with no tuple
+      DaruLite::DataFrame.new(names.zip(labels.zip(levels).map { |codes, level| level.values_at(*codes) }).to_h)
     end
   end
 end
