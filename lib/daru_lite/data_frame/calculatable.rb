@@ -53,7 +53,7 @@ module DaruLite
         skipnil = args[1] || options[:skipnil]
 
         vecs ||= numeric_vectors
-        sum = DaruLite::Vector.new [0] * @size, index: @index, name: @name
+        sum = DaruLite::Vector.new [0] * size, index: @index, name: @name
         vecs.inject(sum) { |memo, n| self[n].add(memo, skipnil: skipnil) }
       end
 
@@ -64,10 +64,10 @@ module DaruLite
       # * +max_missing+ - The maximum number of elements in the row that can be
       # zero for the mean calculation to happen. Default to 0.
       def vector_mean(max_missing = 0)
-        mean_vec = DaruLite::Vector.new [0] * @size, index: @index, name: "mean_#{@name}"
+        mean_vec = DaruLite::Vector.new [0] * size, index: @index, name: "mean_#{@name}"
 
         each_row_with_index.with_object(mean_vec) do |(row, i), memo|
-          memo[i] = row.indexes(*DaruLite::MISSING_VALUES).size > max_missing ? nil : row.mean
+          memo[i] = row.count_values(*DaruLite::MISSING_VALUES) > max_missing ? nil : row.mean
         end
       end
 

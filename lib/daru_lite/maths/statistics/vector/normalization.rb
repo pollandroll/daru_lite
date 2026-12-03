@@ -58,7 +58,7 @@ module DaruLite
 
           # Replace each non-nil value in the vector with its percentile.
           def vector_percentile
-            c = size - indexes(*DaruLite::MISSING_VALUES).size
+            c = non_missing_size
             ranked.recode! { |i| i.nil? ? nil : (i.quo(c) * 100).to_f }
           end
 

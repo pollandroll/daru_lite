@@ -31,6 +31,16 @@ module DaruLite
       end
     end
 
+    # True for Float::NAN (and any other value that responds to #nan? with true)
+    def nan?(value)
+      value.respond_to?(:nan?) && value.nan?
+    end
+
+    # True for the values in MISSING_VALUES: nil and NaN
+    def missing?(value)
+      value.nil? || nan?(value)
+    end
+
     def error(msg)
       error_stream&.puts msg
     end
@@ -45,7 +55,7 @@ end
 
 autoload :CSV, 'csv'
 require 'matrix'
-require 'forwardable'
+
 require 'date'
 require 'json'
 
