@@ -195,7 +195,7 @@ module DaruLite
       end
 
       def numeric_vector_names
-        @vectors.select { |v| self[v].numeric? }
+        numeric_vectors
       end
 
       # Return a DataFrame of only the numerical Vectors. If clone: false
@@ -203,9 +203,10 @@ module DaruLite
       # returned. Defaults to clone: true.
       def only_numerics(opts = {})
         cln = opts[:clone] != false
-        arry = numeric_vectors.map { |v| self[v] }
+        names = numeric_vectors
+        arry = names.map { |v| self[v] }
 
-        order = Index.new(numeric_vectors)
+        order = Index.new(names)
         DaruLite::DataFrame.new(arry, clone: cln, order: order, index: @index)
       end
 

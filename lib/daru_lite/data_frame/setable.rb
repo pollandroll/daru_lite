@@ -31,8 +31,6 @@ module DaruLite
         @data.each_with_index do |vec, pos|
           vec.set_at(positions, vector.at(pos))
         end
-        @index = @data[0].index
-        set_size
       end
 
       # Set vectors by positions
@@ -86,7 +84,7 @@ module DaruLite
       end
 
       def add_row(row, index = nil)
-        self.row[*(index || @size)] = row
+        self.row[*(index || size)] = row
       end
 
       def add_vector(n, vector)

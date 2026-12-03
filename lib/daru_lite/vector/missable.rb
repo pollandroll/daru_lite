@@ -62,7 +62,7 @@ module DaruLite
 
       # Helper method returning validity of arbitrary value
       def valid_value?(v)
-        !((v.respond_to?(:nan?) && v.nan?) || v.nil?)
+        !DaruLite.missing?(v)
       end
     end
   end

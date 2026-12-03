@@ -27,7 +27,9 @@ module DaruLite
           end
 
           def mode
-            mode = frequencies.to_h.select { |_, v| v == frequencies.max }.keys
+            freqs = frequencies
+            top = freqs.max
+            mode = freqs.to_h.select { |_, v| v == top }.keys
             mode.size > 1 ? DaruLite::Vector.new(mode) : mode.first
           end
 
@@ -53,13 +55,13 @@ module DaruLite
           alias mad median_absolute_deviation
 
           def standard_error
-            standard_deviation_sample / Math.sqrt(size - count_values(*DaruLite::MISSING_VALUES))
+            standard_deviation_sample / Math.sqrt(non_missing_size)
           end
 
           def sum_of_squared_deviation
             (
-              reject_values(*DaruLite::MISSING_VALUES).data.inject(0) { |a, x| (x**2) + a } -
-              (sum**2).quo(size - count_values(*DaruLite::MISSING_VALUES)).to_f
+              non_missing_data.inject(0) { |a, x| (x**2) + a } -
+              (sum**2).quo(non_missing_size).to_f
             ).to_f
           end
 
@@ -69,15 +71,11 @@ module DaruLite
           end
 
           def frequencies
-            DaruLite::Vector.new(
-              @data.each_with_object(Hash.new(0)) do |element, hash|
-                hash[element] += 1 unless element.nil?
-              end
-            )
+            DaruLite::Vector.new(@data.compact.tally)
           end
 
           def proportions
-            len = size - count_values(*DaruLite::MISSING_VALUES)
+            len = non_missing_size
             frequencies.to_h.transform_values do |count|
               count / len.to_f
             end
@@ -107,7 +105,7 @@ module DaruLite
             elsif value
               count { |val| val == value }
             else
-              size - indexes(*DaruLite::MISSING_VALUES).size
+              non_missing_size
             end
           end
 
@@ -117,11 +115,9 @@ module DaruLite
           end
 
           def proportion(value = 1)
-            if include_with_nan?(DaruLite::MISSING_VALUES, value)
-              raise ArgumentError, 'Cannot calculate the proportion of a missing value'
-            end
+            raise ArgumentError, 'Cannot calculate the proportion of a missing value' if DaruLite.missing?(value)
 
-            present = size - count_values(*DaruLite::MISSING_VALUES)
+            present = non_missing_size
             raise ArgumentError, 'Cannot calculate a proportion without any non-missing value' if present.zero?
 
             count { |element| element == value }.quo(present).to_f
