@@ -177,7 +177,8 @@ module DaruLite
       end
     end
 
-    def subset_slice(start, en)
+    # Without +en+, slices from +start+ to the end of the index
+    def subset_slice(start, en = nil)
       Index.new preprocess_range(start..en)
     end
 
