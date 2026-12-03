@@ -63,21 +63,13 @@ module DaruLite
           end
 
           def vector_standardized_compute(m, sd)
-            if @data.respond_to? :vector_standardized_compute
-              @data.vector_standardized_compute(m, sd)
-            else
-              DaruLite::Vector.new @data.collect { |x| x.nil? ? nil : (x.to_f - m).quo(sd) },
-                                   index: index, name: name, dtype: dtype
-            end
+            DaruLite::Vector.new @data.collect { |x| x.nil? ? nil : (x.to_f - m).quo(sd) },
+                                 index: index, name: name
           end
 
           def vector_centered_compute(m)
-            if @data.respond_to? :vector_centered_compute
-              @data.vector_centered_compute(m)
-            else
-              DaruLite::Vector.new @data.collect { |x| x.nil? ? nil : x.to_f - m },
-                                   index: index, name: name, dtype: dtype
-            end
+            DaruLite::Vector.new @data.collect { |x| x.nil? ? nil : x.to_f - m },
+                                 index: index, name: name
           end
         end
       end

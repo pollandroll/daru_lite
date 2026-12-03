@@ -8,18 +8,20 @@ module DaruLite
       # * +vectors_to_dup+ - An Array specifying the names of Vectors to
       # be duplicated. Will duplicate the entire DataFrame if not specified.
       def dup(vectors_to_dup = nil)
+        # The vectors are copied here, so clone: false avoids copying each one a second time, and
+        # they share one copy of the row index, as after #where or #sort!.
         # No argument: copy by position so a MultiIndex with duplicate tuples (which cannot be
         # re-looked-up unambiguously by name) is preserved intact.
+        index = @index.dup
         if vectors_to_dup.nil?
-          return DaruLite::DataFrame.new(
-            @data.map(&:dup), order: @vectors.dup, index: @index.dup, name: @name, clone: true
-          )
+          vectors = @data.map { |vector| copy_vector(vector, index) }
+          return DaruLite::DataFrame.new(vectors, order: @vectors.dup, index: index, name: @name, clone: false)
         end
 
-        src = vectors_to_dup.map { |vec| @data[@vectors.pos(vec)].dup }
+        src = vectors_to_dup.map { |vec| copy_vector(@data[@vectors.pos(vec)], index) }
         new_order = DaruLite::Index.new(vectors_to_dup)
 
-        DaruLite::DataFrame.new src, order: new_order, index: @index.dup, name: @name, clone: true
+        DaruLite::DataFrame.new src, order: new_order, index: index, name: @name, clone: false
       end
 
       # Only clone the structure of the DataFrame.
@@ -50,6 +52,16 @@ module DaruLite
         else
           clone
         end
+      end
+
+      private
+
+      # Vector#dup also copies the index: share the one copy instead. Category vectors keep #dup, which
+      # carries their categories.
+      def copy_vector(vector, index)
+        return vector.dup if vector.category?
+
+        DaruLite::Vector.new vector.to_a.dup, name: vector.name, index: index
       end
     end
   end

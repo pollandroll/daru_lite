@@ -1,5 +1,5 @@
 class Range
-  def daru_lite_vector(name = nil, index = nil, dtype = :array)
+  def daru_lite_vector(name = nil, index = nil, dtype = nil)
     DaruLite.deprecation_warning(
       'Range#daru_lite_vector and Range#dv will be removed in a future release, use DaruLite::Vector.new instead'
     )

@@ -304,6 +304,32 @@ shared_examples_for 'a sortable DataFrame' do
         )
       end
     end
+
+    context "with a category vector that is not a sort key" do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          [DaruLite::Vector.new([3, 1, 2]), DaruLite::Vector.new(%w[c a b], type: :category, categories: %w[c b a z], ordered: true)],
+          order: %i[a b], index: %i[x y z]
+        )
+      end
+
+      before { df.sort!([:a]) }
+
+      it "moves its values along" do
+        expect(df[:b].to_a).to eq(%w[a b c])
+        expect(df[:b].type).to eq(:category)
+      end
+
+      it "keeps its categories and their order" do
+        expect(df[:b].categories).to eq(%w[c b a z])
+        expect(df[:b].lt('b').to_a).to eq([false, false, true])
+      end
+
+      it "gives every vector the sorted index" do
+        expect(df.index.to_a).to eq(%i[y z x])
+        df.each_vector { |vector| expect(vector.index).to eq(df.index) }
+      end
+    end
   end
 
   describe "#sort" do

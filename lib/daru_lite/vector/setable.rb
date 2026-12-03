@@ -34,8 +34,6 @@ module DaruLite
       #   #  b   2
       #   #  c   3
       def []=(*indexes, val)
-        cast(dtype: :array) if val.nil? && dtype != :array
-
         guard_type_check(val)
 
         modify_vector(indexes, val)

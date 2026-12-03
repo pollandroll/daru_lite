@@ -40,10 +40,7 @@ module DaruLite
         raise ArgumentError, 'Invalid order' unless positions.sort == (0...nrows).to_a
 
         dup.tap do |reordered|
-          # Vector#reorder! also reorders the vector's index: give it a cheap one to work on.
-          reordered.index = DaruLite::Index.new(nrows)
-          reordered.data.each { |vector| vector.reorder!(positions) }
-          reordered.index = index.dup
+          reordered.data.each { |vector| vector.reorder_values!(positions) }
         end
       end
 
@@ -168,8 +165,9 @@ module DaruLite
         # To reverse map mapping of categorical data to integers
         restore_categorical_vectors old
 
+        # Reorder only the values: the index is reordered once above and assigned to every vector below.
         @data.each do |vector|
-          vector.reorder! order
+          vector.reorder_values! order
         end
 
         self.index = new_index

@@ -1,5 +1,5 @@
 class Hash
-  def daru_lite_vector(index = nil, dtype = :array)
+  def daru_lite_vector(index = nil, dtype = nil)
     DaruLite.deprecation_warning(
       'Hash#daru_lite_vector and Hash#dv will be removed in a future release, use DaruLite::Vector.new instead'
     )

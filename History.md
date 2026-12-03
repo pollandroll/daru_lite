@@ -1,12 +1,35 @@
 # Unreleased
+* [Breaking change] Removed `DaruLite::Accessors::ArrayWrapper`. `Vector#data` now returns the Array of the
+  vector's values: replace `vector.data.data` with `vector.data`. The wrapper's `mean`, `sum`, `product`, `max` and
+  `min`, which skipped missing values, are gone with it: call them on the vector instead
+* Deprecated the `:dtype` option of `Vector.new`, the `dtype` argument of `Vector#recode` and `#recode!`, and
+  `Vector#cast`, `#dtype` and `#nm_dtype`. Vectors always store an Array, so they have no effect; any dtype other
+  than `:array` still raises `ArgumentError`
+* Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
+  `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
+* Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
+* Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
+  `Float::NAN` object, as a value
+* Faster `DataFrame#row[]` and `#row[]=`, which no longer go through `DataFrame#[]` and `#[]=` to find the row axis
 * Faster `MultiIndex` lookups: `#[]`, `#pos` and `#positions_for` memoize their results, `.from_tuples` and
   `.from_arrays` find labels through a hash instead of scanning each level, and `#to_a` and `#key` no longer rebuild
   every level's keys on each call
 * Faster single-row reads (`DataFrame#row[]`, `#row_at`, `#each_row` and their variants), which no longer go
   through `Vector#at`'s coercion and validation for each column
 * `Vector#category?` no longer scans the vector's data
+* Faster `DataFrame#where`: matching positions and the new row index are computed once for the whole dataframe
+  instead of once per vector, and the vectors' type is no longer computed by scanning their data. `Vector#eq` with a
+  scalar no longer calls `respond_to?` and `send` for each value
+* Faster `DataFrame#dup`, which no longer copies every vector twice and copies the row index once for all its
+  vectors instead of once per vector
+* Faster `DataFrame#sort!`, `#sort` and `#reorder_rows`, which reorder each vector's values without also reordering
+  its index, and move a category vector's codes instead of decoding and re-encoding them
+* `Index#==` returns `true` straight away when both sides are the same object
 * Fixed `MultiIndex.from_arrays` and `.from_tuples` mapping a value to another one it is `==` but not `eql?` to,
   e.g. `1.0` to `1`
+* Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
+* Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
+  unused categories and changed the order of an ordered category
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

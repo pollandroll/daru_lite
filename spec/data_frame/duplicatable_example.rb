@@ -13,6 +13,15 @@ shared_examples_for 'a duplicatable DataFrame' do
           expect(vector.to_a.object_id).not_to eq(subject[index].to_a.object_id)
         end
       end
+
+      it "leaves the receiver unchanged when the copy is modified" do
+        original = df.map(&:to_a)
+        copy = subject
+        copy.vectors.each { |name| copy[name][0] = :changed }
+        copy.add_row(Array.new(copy.ncols, 0))
+
+        expect(df.map(&:to_a)).to eq(original)
+      end
     end
 
     context DaruLite::MultiIndex do

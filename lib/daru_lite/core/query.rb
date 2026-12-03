@@ -39,6 +39,9 @@ module DaruLite
 
       class << self
         def apply_scalar_operator(operator, data, other)
+          # Every object responds to ==, so skip the respond_to? and send per element.
+          return BoolArray.new(data.map { |d| equal_value?(d, other) }) if operator == :==
+
           BoolArray.new(data.map { |d| !!d.send(operator, other) if d.respond_to?(operator) })
         end
 
@@ -46,62 +49,55 @@ module DaruLite
           BoolArray.new(vector.zip(other).map { |d, o| !!d.send(operator, o) })
         end
 
+        # Matching positions and the new row index are computed once and shared by every vector,
+        # instead of once per vector.
         def df_where(data_frame, bool_array)
-          vecs = data_frame.map do |vector|
-            vector.where(bool_array)
-          end
+          positions = matching_positions(data_frame.nrows, bool_array)
+          new_index = data_frame.index.reorder(positions)
+          vecs = data_frame.map { |vector| slice_vector(vector, positions, new_index) }
 
-          DaruLite::DataFrame.new(
-            vecs, order: data_frame.vectors, index: vecs[0].index, clone: false
-          )
+          DaruLite::DataFrame.new(vecs, order: data_frame.vectors, index: new_index, clone: false)
         end
 
         def vector_where(dv, bool_array)
-          new_data, new_index = fetch_new_data_and_index dv, bool_array
-
-          resultant_dv = DaruLite::Vector.new new_data,
-                                              index: dv.index.class.new(new_index),
-                                              dtype: dv.dtype,
-                                              type: dv.type,
-                                              name: dv.name
-
-          # Preserve categories order for category vector
-          resultant_dv.categories = dv.categories if dv.category?
-          resultant_dv
+          positions = matching_positions(dv.size, bool_array)
+          slice_vector(dv, positions, dv.index.reorder(positions))
         end
 
         def vector_apply_where(dv, bool_array)
-          _data, new_index = fetch_new_data_and_index dv, bool_array
-          all_index        = dv.index
-          all_data         = all_index.map { |idx| new_index.include?(idx) ? yield(dv[idx]) : dv[idx] }
+          labels    = dv.index.to_a
+          new_index = matching_positions(dv.size, bool_array).map { |i| labels[i] }
+          all_index = dv.index
+          all_data  = all_index.map { |idx| new_index.include?(idx) ? yield(dv[idx]) : dv[idx] }
 
-          resultant_dv = DaruLite::Vector.new all_data,
-                                              index: dv.index.class.new(all_index),
-                                              dtype: dv.dtype,
-                                              type: dv.type,
-                                              name: dv.name
-
-          # Preserve categories order for category vector
-          resultant_dv.categories = dv.categories if dv.category?
-          resultant_dv
+          build_like(dv, all_data, dv.index.class.new(all_index))
         end
 
         private
 
-        def fetch_new_data_and_index(dv, bool_array)
+        def equal_value?(value, other)
+          !!(value == other)
+        end
+
+        def matching_positions(size, bool_array)
           barry = bool_array.to_a
-          positions = dv.size.times.select { |i| barry[i] }
-          # FIXME: The below 4 lines should be replaced with values_at when the
-          # stack error is fixed in Ruby.
-          # eg - new_data = dv.data.data.values_at(*positions)
+          (0...size).select { |i| barry[i] }
+        end
 
-          data = dv.type == :category ? dv.to_a : dv.data.data # non-cat optimize
-          new_data = positions.map { |i| data[i] }
+        # Vector#to_a decodes a category vector's codes and returns other vectors' Array without copying it
+        def slice_vector(dv, positions, new_index)
+          build_like(dv, dv.to_a.values_at(*positions), new_index)
+        end
 
-          idx = dv.index.to_a
-          new_index = positions.map { |i| idx[i] }
+        # A vector of the same name and kind as dv. #category? rather than #type, which can scan the
+        # whole vector.
+        def build_like(dv, data, index)
+          vector = DaruLite::Vector.new data, index: index, name: dv.name,
+                                              type: (:category if dv.category?)
 
-          [new_data, new_index]
+          # Preserve categories order for category vector
+          vector.categories = dv.categories if dv.category?
+          vector
         end
       end
     end

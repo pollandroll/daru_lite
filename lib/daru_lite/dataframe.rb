@@ -445,7 +445,6 @@ module DaruLite
         each_vector.map(&:to_a).transpose,
         index: @vectors,
         order: @index,
-        dtype: @dtype,
         name: @name
       )
     end
