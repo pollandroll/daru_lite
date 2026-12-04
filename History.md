@@ -17,6 +17,9 @@
   returned empty or wrong rows, or raised `IndexError`, for a DataFrame whose index is not `0...n`
 * `DataFrame#get_sub_dataframe` with a single row keeps the index kind (a `MultiIndex` stays one) and the
   DataFrame's name, like it does for several rows, instead of transposing the row
+* Fixed `Vector#where`, `#apply_where` and `DataFrame#where` returning an unordered vector for an ordered
+  category vector, so `sort`, `min` and `max` raised on the result. The result also keeps the source's
+  `base_category` and `coding_scheme`
 * Fixed `DataFrame#map!` returning `nil` and leaving the data frame unchanged when given an unknown axis: it now
   raises `ArgumentError`, like `#map`, `#each` and `#collect`
 * [Breaking change] A vector label repeated by a `CategoricalIndex`, by duplicate `MultiIndex` tuples or by a
