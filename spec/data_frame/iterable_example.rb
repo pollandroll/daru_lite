@@ -165,6 +165,16 @@ shared_examples_for 'an iterable DataFrame' do
 
       expect(df).to eq(ans_row)
     end
+
+    it "accepts :column as an alias of :vector" do
+      df.map!(:column) { |vector| vector + 10 }
+
+      expect(df).to eq(ans_vector)
+    end
+
+    it "raises on unknown axis" do
+      expect { df.map!(:bogus) { |vector| vector } }.to raise_error(ArgumentError, "Unknown axis bogus")
+    end
   end
 
   describe "#map_vectors_with_index" do
