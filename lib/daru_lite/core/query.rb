@@ -69,24 +69,7 @@ module DaruLite
         def vector_apply_where(dv, bool_array)
           data = dv.to_a.dup
           matching_positions(dv.size, bool_array).each { |i| data[i] = yield(data[i]) }
-          assert_known_categories(dv, data) if dv.category?
-
-          build_like(dv, data, dv.index.dup)
-        end
-
-        # A vector of the same kind as dv (named after dv unless +name+ is given) holding +data+ on +index+
-        def build_like(dv, data, index, name: dv.name)
-          # #category? rather than #type, which can scan the whole vector
-          return DaruLite::Vector.new(data, index: index, name: name) unless dv.category?
-
-          # Keep every category of the source, in its order, including those no value uses any more; missing
-          # values in +data+ that are not categories yet come after them
-          categories = dv.categories | data.select { |value| DaruLite.missing?(value) }
-          vector = DaruLite::Vector.new data, index: index, name: name, type: :category,
-                                              categories: categories, ordered: dv.ordered?
-          vector.base_category = dv.base_category
-          vector.coding_scheme = dv.coding_scheme
-          vector
+          dv.build_like(data, dv.index.dup)
         end
 
         private
@@ -100,18 +83,8 @@ module DaruLite
           (0...size).select { |i| barry[i] }
         end
 
-        # Vector#to_a decodes a category vector's codes and returns other vectors' Array without copying it
         def slice_vector(dv, positions, new_index)
-          build_like(dv, dv.to_a.values_at(*positions), new_index)
-        end
-
-        # A category vector only takes values that are already categories, or missing values
-        def assert_known_categories(dv, data)
-          unknown = data.uniq.reject { |value| DaruLite.missing?(value) } - dv.categories
-          return if unknown.empty?
-
-          raise ArgumentError, "Cannot set a value that is not a category (#{unknown.map(&:inspect).join(', ')}): " \
-                               'add it with #add_category first'
+          dv.at_positions(positions, new_index)
         end
       end
     end

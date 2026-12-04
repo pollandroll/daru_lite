@@ -22,7 +22,7 @@ module DaruLite
       def each_with_index(&block)
         return to_enum(:each_with_index) unless block
 
-        @data.zip(@index.to_a).each(&block)
+        to_a.zip(@index.to_a).each(&block)
 
         self
       end
@@ -49,16 +49,14 @@ module DaruLite
         return to_enum(:recode!, dt) unless block
 
         deprecated_dtype!(dt, RECODE_DTYPE_DEPRECATION)
-        @data.map!(&block)
-        update_position_cache
-        self
+        map!(&block)
       end
 
       # Reports all values that doesn't comply with a condition.
       # Returns a hash with the index of data and the invalid data.
       def verify
         (0...size)
-          .map { |i| [i, @data[i]] }
+          .zip(to_a)
           .reject { |_i, val| yield(val) }
           .to_h
       end

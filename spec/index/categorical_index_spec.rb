@@ -168,6 +168,65 @@ describe DaruLite::CategoricalIndex do
     it { expect { index.subset_slice(:a, :c) }.to raise_error ArgumentError }
   end
 
+  describe "#is_values" do
+    let(:index) { described_class.new [:a, :b, :a, :c] }
+
+    it "flags every position holding one of the categories" do
+      expect(index.is_values(:a, :c)).to eq(DaruLite::Vector.new([true, false, true, true]))
+    end
+  end
+
+  describe "#sort" do
+    let(:index) { described_class.new [:c, :a, :b, :a] }
+
+    it "sorts ascending by default and stays a CategoricalIndex" do
+      expect(index.sort).to eq(described_class.new([:a, :a, :b, :c]))
+    end
+
+    it "sorts descending" do
+      expect(index.sort(ascending: false)).to eq(described_class.new([:c, :b, :a, :a]))
+    end
+
+    it "keeps the name" do
+      index.name = :letters
+
+      expect(index.sort.name).to eq(:letters)
+    end
+
+    context "with categories of mixed types" do
+      let(:index) { described_class.new ['b', 2, 'a', 1, 2.5] }
+
+      it "puts the numbers first, then the other values, each sorted" do
+        expect(index.sort.to_a).to eq([1, 2, 2.5, 'a', 'b'])
+        expect(index.sort(ascending: false).to_a).to eq(['b', 'a', 2.5, 2, 1])
+      end
+
+      it "groups values that cannot be compared by class" do
+        expect(described_class.new([:b, 'a', 1, :a]).sort.to_a).to eq([1, 'a', :a, :b])
+      end
+    end
+
+    context "with a nil category" do
+      let(:index) { described_class.new [nil, 'b', 'a', nil] }
+
+      it "puts it last in either direction" do
+        expect(index.sort.to_a).to eq(['a', 'b', nil, nil])
+        expect(index.sort(ascending: false).to_a).to eq(['b', 'a', nil, nil])
+      end
+    end
+
+    context "with a NaN category" do
+      let(:index) { described_class.new [1.0, Float::NAN, 0.5] }
+
+      it "puts it last in either direction" do
+        expect(index.sort.to_a.first(2)).to eq([0.5, 1.0])
+        expect(index.sort.to_a.last).to be_nan
+        expect(index.sort(ascending: false).to_a.first(2)).to eq([1.0, 0.5])
+        expect(index.sort(ascending: false).to_a.last).to be_nan
+      end
+    end
+  end
+
   context "#subset" do
     let(:idx) { described_class.new [:a, 1, :a, 1, :c] }
 
