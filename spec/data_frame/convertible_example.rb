@@ -18,6 +18,12 @@ shared_examples_for 'a convertible DataFrame' do
       | b VARCHAR (255),
       | c DATE) CHARACTER SET=UTF8;
     }.unindent }
+
+    context 'with a category vector' do
+      before { df[:b] = df[:b].to_category }
+
+      it { is_expected.to include 'b VARCHAR (255)' }
+    end
   end
 
   describe '#to_df' do
