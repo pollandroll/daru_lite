@@ -127,6 +127,8 @@ module DaruLite
           map_vectors!(&)
         elsif axis == :row
           map_rows!(&)
+        else
+          raise ArgumentError, "Unknown axis #{axis}"
         end
       end
 

@@ -31,6 +31,8 @@
 * `DataFrame#keep_vector_if` keeps the level names of a `MultiIndex` of vectors, like pandas
 * `Vector#delete_if` and `#keep_if` keep the index type and name, like pandas: a `MultiIndex` or a
   `CategoricalIndex` became a plain `Index` without its name when some values were kept
+* Fixed `DataFrame#map!` returning `nil` and leaving the data frame unchanged when given an unknown axis: it now
+  raises `ArgumentError`, like `#map`, `#each` and `#collect`
 * [Breaking change] A vector label repeated by a `CategoricalIndex`, by duplicate `MultiIndex` tuples or by a
   partial `MultiIndex` key now behaves like pandas:
   - `DataFrame#delete_vector` deletes every vector with that label: it deleted only the first, or raised
