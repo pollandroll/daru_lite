@@ -16,7 +16,7 @@ module DaruLite
           return DaruLite::DataFrame.new(vectors, order: @vectors.dup, index: index, name: @name, clone: false)
         end
 
-        # Like pandas, a name that labels several columns copies all of them
+        # A name that labels several columns copies all of them
         dup_vectors_at(vectors_to_dup.flat_map { |vec| vector_positions(vec) })
       end
 

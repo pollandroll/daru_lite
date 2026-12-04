@@ -262,7 +262,7 @@ module DaruLite
     def delete_vector(vector)
       raise IndexError, "Vector #{vector} does not exist." unless @vectors.include?(vector)
 
-      # Like pandas, a repeated name deletes every column it labels. #reorder keeps the index type.
+      # A repeated name deletes every column it labels. #reorder keeps the index type.
       positions = vector_positions(vector)
       @vectors = @vectors.reorder((0...@vectors.size).to_a - positions)
       positions.sort.reverse_each { |position| @data.delete_at(position) }
@@ -592,7 +592,7 @@ module DaruLite
       end
     end
 
-    # Assign +v+ to every column matching +name+, like pandas: a partial MultiIndex key, a duplicated
+    # Assign +v+ to every column matching +name+: a partial MultiIndex key, a duplicated
     # tuple or a label a CategoricalIndex repeats
     def assign_multiple_vectors(name, v)
       positions = vector_positions(name)
@@ -720,7 +720,7 @@ module DaruLite
       Array(@vectors.pos(name))
     end
 
-    # The single position of a column name; like pandas, a name that labels several columns is ambiguous
+    # The single position of a column name; a name that labels several columns is ambiguous
     def vector_position(name)
       # Unlike #[], a name that is not a label is not read as a position
       raise IndexError, "Specified vector #{name} does not exist" unless @vectors.include?(name)

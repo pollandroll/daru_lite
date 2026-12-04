@@ -235,7 +235,7 @@ module DaruLite
         DaruLite::DataFrame.new(new_vectors, index: @index, order: pos)
       end
 
-      # Like pandas, a label a CategoricalIndex repeats selects every column it names
+      # A label a CategoricalIndex repeats selects every column it names
       def access_vector_single_index(*names)
         positions = names.flat_map do |name|
           vector_positions(name)

@@ -102,7 +102,7 @@ module DaruLite
           vector
         end
 
-        # Like pandas, a category vector only takes values that are already categories, or missing values
+        # A category vector only takes values that are already categories, or missing values
         def assert_known_categories(dv, data)
           unknown = data.uniq.reject { |value| DaruLite.missing?(value) } - dv.categories
           return if unknown.empty?
