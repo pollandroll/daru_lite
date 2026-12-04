@@ -254,12 +254,12 @@ module DaruLite
 
     private
 
-    # Like pandas, sorts by category: the positions of each category in turn, in their original order
+    # Sorts by category: the positions of each category in turn, in their original order
     def sort_order(ascending)
       ranked_categories(ascending).flat_map { |category| @cat_hash[category] }
     end
 
-    # Like pandas: numbers first, then the other values, each sorted; missing values last in either direction
+    # Numbers first, then the other values, each sorted; missing values last in either direction
     def ranked_categories(ascending)
       missing, present = categories.partition { |category| DaruLite.missing?(category) }
       sorted = sort_mixed(present)
