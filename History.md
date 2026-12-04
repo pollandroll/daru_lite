@@ -161,6 +161,11 @@
 * [Breaking change] Faster `DataFrame#keep_row_if`, `#reindex` and `#one_to_many`, which build their result in one
   pass instead of adding or deleting one row at a time. `#keep_row_if` now keeps the index name and no longer raises
   on a category vector, and `#reindex` keeps a category vector a category instead of turning it into a plain one
+* [Breaking change] Fixed `DataFrame#bootstrap(n)` drawing only among the first `n` rows, and raising `IndexError`
+  when `n` was larger than the number of rows: it now draws among every row, by position. The drawn rows are still
+  numbered from 0, and a category vector stays a category vector with its categories, where it became an object
+  vector. Drawing rows from a data frame with no rows raises `ArgumentError`, and so does a number of rows that is
+  not a non-negative Integer: a negative one returned an empty data frame
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

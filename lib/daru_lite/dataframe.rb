@@ -299,17 +299,19 @@ module DaruLite
       each_vector { |vector| vector.delete_at_position(position) }
     end
 
-    # Creates a DataFrame with the random data, of n size.
+    # Draws n rows at random, with replacement, among all the rows. A row can be drawn several times, so
+    # the drawn rows are indexed from 0 to n - 1. Vectors keep their type.
     # If n not given, uses original number of rows.
     #
     # @return {DaruLite::DataFrame}
     def bootstrap(n = nil)
       n ||= nrows
-      DaruLite::DataFrame.new({}, order: @vectors).tap do |df_boot|
-        n.times do
-          df_boot.add_row(row[rand(n)])
-        end
-      end
+      raise ArgumentError, "The number of rows must be a non-negative Integer, got #{n.inspect}" unless
+        n.is_a?(Integer) && !n.negative?
+      raise ArgumentError, 'Cannot draw rows from a DataFrame with no rows' if n.positive? && nrows.zero?
+
+      positions = Array.new(n) { rand(nrows) }
+      DaruLite::Core::Query.df_at_positions(self, positions, DaruLite::Index.new(n))
     end
 
     # Return a nested hash using vector names as keys and an array constructed of
