@@ -151,6 +151,13 @@
   index differs from the dataframe's or the dataframe is empty: it stays a category vector with its categories, their
   order, `ordered`, `base_category` and `coding_scheme`; a row label the vector lacks gives `nil`, which is no
   category
+* [Breaking change] `DataFrame#merge` turned category vectors into plain vectors: it now keeps each vector's type,
+  and a category vector keeps its categories (unused ones included), their order, `ordered`, `base_category` and
+  `coding_scheme`. A numeric category vector is no longer numeric after a merge: `numeric_vectors`, `describe`,
+  `to_matrix` and `vector_sum` leave it out and `sum` on it raises
+* Fixed `DataFrame#merge` (vector names), `DataFrame.rows` from vectors (row names) and the CSV reader (headers)
+  recoding a repeated name to one already in use, e.g. `[:a, :a_1, :a]` to `[:a_1, :a_1, :a_2]`, which lost a vector
+  or a row: the recoding now skips names in use (`[:a_2, :a_1, :a_3]`)
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
