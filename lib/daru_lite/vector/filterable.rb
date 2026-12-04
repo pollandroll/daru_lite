@@ -73,15 +73,12 @@ module DaruLite
       def delete_if
         return to_enum(:delete_if) unless block_given?
 
-        kept_positions = @data.each_index.reject { |position| yield(@data[position]) }
+        values = to_a
+        kept_positions = values.each_index.reject { |position| yield(values[position]) }
 
-        @data = @data.values_at(*kept_positions)
         # #reorder keeps the index's class and name, with no position kept too
         @index = @index.reorder(kept_positions)
-
-        update_position_cache
-
-        self
+        reorder_values!(kept_positions)
       end
 
       # Keep an element if block returns true. Destructive.

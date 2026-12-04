@@ -28,6 +28,7 @@ module DaruLite
         raise SizeError, 'Vector length should match row length' if
           vector.size != @vectors.size
 
+        assert_row_settable!(vector)
         @data.each_with_index do |vec, pos|
           vec.set_at(positions, vector.at(pos))
         end

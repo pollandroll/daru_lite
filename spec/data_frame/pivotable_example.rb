@@ -17,6 +17,14 @@ shared_examples_for 'a pivotable DataFrame' do
       }, index: ['bar', 'foo']))
     end
 
+    it "creates row index from a category vector" do
+      df = DaruLite::DataFrame.new(
+        c: DaruLite::Vector.new(%w[a b a], type: :category),
+        x: DaruLite::Vector.new([1, 2, 3])
+      )
+      expect(df.pivot_table(index: [:c], values: :x)).to eq(DaruLite::DataFrame.new({ x: [2.0, 2.0] }, index: %w[a b]))
+    end
+
     it "creates row index as per (double) index argument and default aggregates to mean" do
       agg_mi = DaruLite::MultiIndex.from_tuples(
         [
