@@ -74,11 +74,11 @@ module DaruLite
       def delete_if
         return to_enum(:delete_if) unless block_given?
 
-        keep_e, keep_i = each_with_index.reject { |n, _i| yield(n) }.transpose
+        kept_positions = @data.each_index.reject { |position| yield(@data[position]) }
 
-        @data = keep_e || []
-        # With nothing kept there are no tuples left to rebuild a MultiIndex from: #reorder keeps its class
-        @index = keep_i ? DaruLite::Index.new(keep_i) : @index.reorder([])
+        @data = @data.values_at(*kept_positions)
+        # #reorder keeps the index's class and name, with no position kept too
+        @index = @index.reorder(kept_positions)
 
         update_position_cache
 

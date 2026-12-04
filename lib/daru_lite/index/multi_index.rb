@@ -208,10 +208,11 @@ module DaruLite
     # Takes a positional value and returns a new Index without the element at given position
     # @param position [Integer] positional value
     # @return [object] index object
+    # Goes through #reorder, which keeps the levels when the last element is deleted
     def delete_at(position)
-      indexes = to_a
-      indexes.delete_at(position)
-      self.class.from_tuples(indexes)
+      positions = (0...size).to_a
+      positions.delete_at(position)
+      reorder(positions)
     end
 
     def reorder(new_order)
@@ -375,8 +376,9 @@ module DaruLite
       MultiIndex.from_tuples(to_a & other.to_a)
     end
 
+    # An index emptied by #reorder or #delete_at keeps its levels, so emptiness is about the labels only
     def empty?
-      @labels.flatten.empty? && @levels.all?(&:empty?)
+      size.zero?
     end
 
     def include?(tuple)
@@ -441,6 +443,8 @@ module DaruLite
     # [nil, :foo, :one]
     #
     def sparse_tuples
+      return [] if empty?
+
       tuples = to_a
       [tuples.first] + tuples.each_cons(2).map do |prev, cur|
         left = cur.zip(prev).drop_while { |c, p| c == p }
@@ -448,8 +452,11 @@ module DaruLite
       end
     end
 
+    # Without a name, the vectors are named by level position
     def to_df
-      DaruLite::DataFrame.new(@name.zip(to_a.transpose).to_h)
+      names = @name || (0...width).to_a
+      # One vector per level, decoded from its labels: unlike transposing the tuples, this also works with no tuple
+      DaruLite::DataFrame.new(names.zip(labels.zip(levels).map { |codes, level| level.values_at(*codes) }).to_h)
     end
   end
 end
