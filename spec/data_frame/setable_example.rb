@@ -258,7 +258,7 @@ shared_examples_for 'a setable DataFrame' do
         DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
       end
 
-      it "assigns every column of the label, like pandas" do
+      it "assigns every column of the label" do
         cat_df[:a] = [9, 9]
 
         expect(cat_df.map_vectors(&:to_a)).to eq([[9, 9], [3, 4], [9, 9]])

@@ -1006,7 +1006,7 @@ describe DaruLite::DataFrame do
         )
       end
 
-      it "deletes every matching column, like pandas" do
+      it "deletes every matching column" do
         dup_df.delete_vector([:weighted_count, 'Wave'])
 
         expect(dup_df.ncols).to eq(2)
@@ -1021,7 +1021,7 @@ describe DaruLite::DataFrame do
         DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
       end
 
-      it "deletes every column of a repeated label, like pandas" do
+      it "deletes every column of a repeated label" do
         cat_df.delete_vector(:a)
 
         expect(cat_df.vectors).to be_a(DaruLite::CategoricalIndex)

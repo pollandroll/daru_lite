@@ -68,7 +68,7 @@ shared_examples_for 'a duplicatable DataFrame' do
         )
       end
 
-      it "copies every column of a repeated CategoricalIndex label, like pandas" do
+      it "copies every column of a repeated CategoricalIndex label" do
         copy = cat_df.dup([:a])
 
         expect(copy.vectors).to eq(DaruLite::CategoricalIndex.new([:a, :a]))

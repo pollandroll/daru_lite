@@ -129,7 +129,7 @@ shared_examples_for 'a fetchable DataFrame' do
         DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
       end
 
-      it "returns every column of the label, named after it, like pandas" do
+      it "returns every column of the label, named after it" do
         result = cat_df[:a]
 
         expect(result.vectors).to eq(DaruLite::CategoricalIndex.new([:a, :a]))
