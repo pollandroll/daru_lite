@@ -906,9 +906,9 @@ module DaruLite
     # base category and coding scheme. Missing values (nil or NaN) are stored, as they are no categories.
     # @raise [ArgumentError] when a value is neither a category nor a missing value
     # @api private
-    def build_like(values, index)
+    def build_like(values, index, name: @name)
       assert_categories!(values)
-      CategoryVector.new(values, index: index, name: @name, categories: categories, ordered: @ordered)
+      CategoryVector.new(values, index: index, name: name, categories: categories, ordered: @ordered)
                     .inherit_coding(self)
     end
 
