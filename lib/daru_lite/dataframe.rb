@@ -306,6 +306,8 @@ module DaruLite
     # @return {DaruLite::DataFrame}
     def bootstrap(n = nil)
       n ||= nrows
+      raise ArgumentError, "The number of rows must be a non-negative Integer, got #{n.inspect}" unless
+        n.is_a?(Integer) && !n.negative?
       raise ArgumentError, 'Cannot draw rows from a DataFrame with no rows' if n.positive? && nrows.zero?
 
       positions = Array.new(n) { rand(nrows) }

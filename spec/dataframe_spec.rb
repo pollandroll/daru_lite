@@ -1292,6 +1292,16 @@ describe DaruLite::DataFrame do
       end
     end
 
+    context "with a sample size that is not a non-negative Integer" do
+      it "raises ArgumentError for a negative size" do
+        expect { source.bootstrap(-1) }.to raise_error(ArgumentError, /non-negative Integer, got -1/)
+      end
+
+      it "raises ArgumentError for a Float" do
+        expect { source.bootstrap(2.5) }.to raise_error(ArgumentError, /non-negative Integer, got 2.5/)
+      end
+    end
+
     context "with a sample of 0 rows" do
       it "returns the vectors with no rows" do
         expect(source.bootstrap(0)).to eq(DaruLite::DataFrame.new({ a: [], b: [] }, order: %i[a b]))
