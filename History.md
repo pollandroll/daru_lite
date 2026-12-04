@@ -147,6 +147,10 @@
     nil or a wrong value
 * `Vector.new_with_size` and `Vector.[]` build an instance of the class they are called on, so a subclass's
   build that subclass, where they always built a `Vector`
+* [Breaking change] Fixed `DataFrame#[]=` and `DataFrame.new` turning a category vector into a plain vector when its
+  index differs from the dataframe's or the dataframe is empty: it stays a category vector with its categories, their
+  order, `ordered`, `base_category` and `coding_scheme`; a row label the vector lacks gives `nil`, which is no
+  category
 * [Breaking change] `DataFrame#merge` turned category vectors into plain vectors: it now keeps each vector's type,
   and a category vector keeps its categories (unused ones included), their order, `ordered`, `base_category` and
   `coding_scheme`. A numeric category vector is no longer numeric after a merge: `numeric_vectors`, `describe`,
