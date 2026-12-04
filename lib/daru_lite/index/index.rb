@@ -272,7 +272,7 @@ module DaruLite
 
     def reorder(new_order)
       from = to_a
-      self.class.new(new_order.map { |i| from[i] })
+      self.class.new(new_order.map { |i| from[i] }).tap { |index| index.name = name }
     end
 
     # Sorts a `Index`, according to its values. Defaults to ascending order

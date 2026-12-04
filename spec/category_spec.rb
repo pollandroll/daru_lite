@@ -559,6 +559,15 @@ describe DaruLite::Vector, "categorical" do
     its(:size) { is_expected.to eq 5 }
     its(:to_a) { is_expected.to eq [:c, :a, :a, 1, 1] }
     its(:'index.to_a') { is_expected.to eq [4, 0, 2, 1, 3] }
+
+    context "with a MultiIndex" do
+      let(:index) { DaruLite::MultiIndex.from_tuples([[:x, 1], [:x, 2], [:y, 1], [:y, 2], [:z, 1]]) }
+      let(:dv) { DaruLite::Vector.new [:a, 1, :a, 1, :c], type: :category, ordered: true, index: index }
+
+      its(:to_a) { is_expected.to eq [:c, :a, :a, 1, 1] }
+      its(:index) { is_expected.to be_a DaruLite::MultiIndex }
+      its(:'index.to_a') { is_expected.to eq [[:z, 1], [:x, 1], [:y, 1], [:x, 2], [:y, 2]] }
+    end
   end
 
   context "#sort" do

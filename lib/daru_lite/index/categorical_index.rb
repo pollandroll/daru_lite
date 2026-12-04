@@ -286,10 +286,9 @@ module DaruLite
       raise ArgumentError, UNSUPPORTED_RANGE_MSG
     end
 
-    # A positional (integer) range resolves to the positions it spans, mirroring
-    # pandas iloc / Vector#head / #tail. A non-integer label range is rejected
-    # because categories are unordered and may repeat (like pandas .loc on an
-    # unordered CategoricalIndex).
+    # A positional (integer) range resolves to the positions it spans, like
+    # Vector#head / #tail. A non-integer label range is rejected because
+    # categories are unordered and may repeat.
     # @raise [ArgumentError] when the range bounds are not integers
     def pos_from_range(rng)
       raise ArgumentError, UNSUPPORTED_RANGE_MSG unless rng.begin.is_a?(Integer) && rng.end.is_a?(Integer)

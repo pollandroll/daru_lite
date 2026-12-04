@@ -262,12 +262,10 @@ module DaruLite
     def delete_vector(vector)
       raise IndexError, "Vector #{vector} does not exist." unless @vectors.include?(vector)
 
-      # Delete the first matching column by position: a MultiIndex with duplicate tuples resolves a
-      # name to several positions, and removing every duplicate name would desync @vectors from @data.
-      # Reuse the index's own #delete_at, which preserves the index type.
-      position = vector_position(vector)
-      @data.delete_at(position)
-      @vectors = @vectors.delete_at(position)
+      # A repeated name deletes every column it labels. #reorder keeps the index type.
+      positions = vector_positions(vector)
+      @vectors = @vectors.reorder((0...@vectors.size).to_a - positions)
+      positions.sort.reverse_each { |position| @data.delete_at(position) }
 
       self
     end
@@ -577,12 +575,14 @@ module DaruLite
       # FIXME: fix this jugaad. need to make changes in Indexing itself.
       begin
         pos = @vectors[name]
+        # A partial MultiIndex key, a duplicated tuple or a repeated CategoricalIndex label
+        several = pos.is_a?(DaruLite::Index) || pos.is_a?(Array)
       rescue IndexError
         pos = name
       end
 
-      if pos.is_a?(DaruLite::Index)
-        assign_multiple_vectors name, pos, v
+      if several
+        assign_multiple_vectors name, v
       elsif pos == name &&
             (@vectors.include?(name) || (pos.is_a?(Integer) && pos < @data.size))
 
@@ -592,11 +592,10 @@ module DaruLite
       end
     end
 
-    # Assign +v+ to every column matching +name+ (a partial key, or a full MultiIndex tuple that is
-    # duplicated across several positions). For a MultiIndex, resolve to positions directly: a
-    # duplicated tuple re-looked-up by name would return a MultiIndex instead of an integer.
-    def assign_multiple_vectors(name, pos, v)
-      positions = @vectors.is_a?(MultiIndex) ? @vectors.positions_for(name.flatten) : pos.map { |p| @vectors[p] }
+    # Assign +v+ to every column matching +name+: a partial MultiIndex key, a duplicated
+    # tuple or a label a CategoricalIndex repeats
+    def assign_multiple_vectors(name, v)
+      positions = vector_positions(name)
       # Give all but the first match an independent copy so duplicate columns don't share one
       # Vector instance (a later cell mutation would otherwise leak across both).
       positions.each_with_index { |position, i| @data[position] = i.zero? ? v : v.dup }
@@ -714,10 +713,22 @@ module DaruLite
       vectors.all? { |vector| first_index == vector.index }
     end
 
-    # Resolve a column name to a single integer position. A MultiIndex with duplicate tuples
-    # maps a name to several positions; this uses the first match.
+    # Every position a column name labels: a partial MultiIndex key, a duplicated tuple or a label a
+    # CategoricalIndex repeats maps to several
+    # @raise [IndexError] when the name labels no column
+    def vector_positions(name)
+      Array(@vectors.pos(name))
+    end
+
+    # The single position of a column name; a name that labels several columns is ambiguous
     def vector_position(name)
-      @vectors.is_a?(MultiIndex) ? @vectors.positions_for(name).first : @vectors[name]
+      # Unlike #[], a name that is not a label is not read as a position
+      raise IndexError, "Specified vector #{name} does not exist" unless @vectors.include?(name)
+
+      positions = vector_positions(name)
+      raise ArgumentError, "The vector label #{name.inspect} is not unique" if positions.size > 1
+
+      positions.first
     end
 
     def coerce_name(potential_name)
