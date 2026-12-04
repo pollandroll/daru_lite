@@ -444,13 +444,13 @@ describe "Arel-like syntax" do
       context "when the block returns a value that is not a category" do
         let(:dv) { DaruLite::Vector.new %w[a b a c], type: :category, categories: %w[c b a] }
 
-        it "raises, like pandas, and leaves the vector unchanged" do
+        it "raises and leaves the vector unchanged" do
           expect { dv.apply_where(dv.eq('a')) { 'Z' } }
             .to raise_error(ArgumentError, 'Cannot set a value that is not a category ("Z"): add it with #add_category first')
           expect(dv.to_a).to eq(%w[a b a c])
         end
 
-        it "accepts a missing value, like pandas" do
+        it "accepts a missing value" do
           expect(dv.apply_where(dv.eq('a')) { nil }.to_a).to eq([nil, 'b', nil, 'c'])
           expect(dv.apply_where(dv.eq('a')) { Float::NAN }.to_a.first).to be_nan
         end
