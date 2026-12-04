@@ -330,6 +330,31 @@ shared_examples_for 'a sortable DataFrame' do
         df.each_vector { |vector| expect(vector.index).to eq(df.index) }
       end
     end
+
+    context "by a category vector" do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          c: DaruLite::Vector.new(['b', nil, 'a', 'c', Float::NAN, 'a'], type: :category, categories: ['c', nil, 'b', 'a', Float::NAN]),
+          x: DaruLite::Vector.new([1, 2, 3, 4, 5, 6])
+        )
+      end
+
+      it "sorts an unordered vector by category order, missing values first like in a non-category vector" do
+        df.sort!([:c])
+        expect(df[:x].to_a).to eq [2, 5, 4, 1, 3, 6]
+        expect(df[:c].to_a).to eq [nil, Float::NAN, 'c', 'b', 'a', 'a']
+      end
+
+      it "puts missing values first in descending order too" do
+        df.sort!([:c], ascending: false)
+        expect(df[:x].to_a).to eq [2, 5, 3, 6, 1, 4]
+      end
+
+      it "sorts an ordered vector the same way" do
+        df[:c].ordered = true
+        expect(df.sort([:c])[:x].to_a).to eq [2, 5, 4, 1, 3, 6]
+      end
+    end
   end
 
   describe "#sort" do

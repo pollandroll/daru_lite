@@ -1090,6 +1090,26 @@ describe DaruLite::DataFrame do
         expect(categorical_df.index.to_a).to eq [:one, :two]
       end
     end
+
+    context "when the data frame has a category vector" do
+      let(:category_df) do
+        DaruLite::DataFrame.new(
+          { x: DaruLite::Vector.new([1, 2, 3], index: %i[r s t]),
+            c: DaruLite::Vector.new(%w[a b c], type: :category, index: %i[r s t], categories: %w[c b a]) },
+          order: %i[x c]
+        )
+      end
+
+      before { category_df.delete_row :s }
+
+      it "deletes the row from every vector and keeps the categories" do
+        expect(category_df.index.to_a).to eq %i[r t]
+        expect(category_df[:x].to_a).to eq [1, 3]
+        expect(category_df[:c].to_a).to eq %w[a c]
+        expect(category_df[:c].categories).to eq %w[c b a]
+        expect(category_df.map(&:index)).to all(eq(category_df.index))
+      end
+    end
   end
 
   context "#rename_vectors!" do

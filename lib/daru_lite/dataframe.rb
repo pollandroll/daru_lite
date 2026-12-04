@@ -283,10 +283,10 @@ module DaruLite
 
       raise IndexError, "Index #{index} does not exist." unless @index.include? idx
 
-      @index = DaruLite::Index.new(@index.to_a - [idx])
       each_vector do |vector|
         vector.delete_at idx
       end
+      @index = DaruLite::Index.new(@index.to_a - [idx])
     end
 
     # Delete a row based on its position
@@ -650,10 +650,20 @@ module DaruLite
       raise SizeError, 'Vector length should match row length' if
         vector.size != @vectors.size
 
+      # A new row takes any value: a category vector adds it as a category
+      assert_row_settable!(vector) if @index.valid?(*indexes)
       @data.each_with_index do |vec, pos|
         vec.send(:set, indexes, vector.at(pos))
       end
       @index = @data[0].index
+    end
+
+    # A category vector refuses to change a value to one that is not a category: check every value first,
+    # so that a refused one leaves the row as it was
+    def assert_row_settable!(row)
+      @data.each_with_index do |vector, pos|
+        vector.assert_categories!([row.at(pos)]) if vector.category?
+      end
     end
 
     def create_empty_vectors(vectors, index)

@@ -1623,6 +1623,247 @@ describe DaruLite::Vector, "categorical" do
         [1, 2, 1, 4, 10, Float::NAN, 10, Float::NAN]) }
     end
   end
+
+  context '#index_of' do
+    let(:dv) { DaruLite::Vector.new %w[a b a], type: :category, index: %i[x y z], categories: %w[a b c] }
+
+    it 'returns the label of the first value equal to the element' do
+      expect(dv.index_of('a')).to eq :x
+      expect(dv.index_of('b')).to eq :y
+    end
+
+    it 'returns nil for a category no value uses or a value that is not a category' do
+      expect(dv.index_of('c')).to be_nil
+      expect(dv.index_of('d')).to be_nil
+    end
+  end
+
+  context '#each_with_index' do
+    let(:dv) { DaruLite::Vector.new %w[a b], type: :category, index: %i[x y] }
+
+    it { expect(dv.each_with_index.to_a).to eq [['a', :x], ['b', :y]] }
+  end
+
+  context '#in' do
+    let(:dv) { DaruLite::Vector.new %w[a b c], type: :category }
+
+    it { expect(dv.in(%w[a c]).to_a).to eq [true, false, true] }
+  end
+
+  context '#db_type' do
+    it { expect(DaruLite::Vector.new(%w[a b], type: :category).db_type).to eq 'VARCHAR (255)' }
+  end
+
+  context '#to_df' do
+    let(:dv) do
+      DaruLite::Vector.new %w[a b a], type: :category, name: :c, index: %i[x y z], categories: %w[b a c], ordered: true
+    end
+    subject { dv.to_df }
+
+    its(:'vectors.to_a') { is_expected.to eq [:c] }
+    its(:'index.to_a') { is_expected.to eq %i[x y z] }
+    its(:'c.to_a') { is_expected.to eq %w[a b a] }
+    its(:'c.categories') { is_expected.to eq %w[b a c] }
+    its(:'c.ordered?') { is_expected.to be true }
+  end
+
+  context '#uniq' do
+    let(:dv) do
+      DaruLite::Vector.new ['b', 'a', nil, 'b', 'a'], type: :category, name: :c, index: 11..15, categories: ['a', 'b', nil, 'z']
+    end
+    subject { dv.uniq }
+
+    its(:type) { is_expected.to eq :category }
+    its(:to_a) { is_expected.to eq ['b', 'a', nil] }
+    its(:'index.to_a') { is_expected.to eq [11, 12, 13] }
+    its(:categories) { is_expected.to eq ['a', 'b', nil, 'z'] }
+    its(:name) { is_expected.to eq :c }
+  end
+
+  context '#concat' do
+    let(:dv) { DaruLite::Vector.new %w[a b], type: :category, index: %i[x y], categories: %w[b a] }
+
+    context 'with a value that is a category' do
+      before { dv.concat 'b', :z }
+
+      it 'appends the value with the new label' do
+        expect(dv.to_a).to eq %w[a b b]
+        expect(dv.index.to_a).to eq %i[x y z]
+        expect(dv.categories).to eq %w[b a]
+        expect(dv.count('b')).to eq 2
+      end
+    end
+
+    context 'with a value that is not a category' do
+      before { dv.concat 'c', :z }
+
+      it 'adds the value as a category after the others' do
+        expect(dv.to_a).to eq %w[a b c]
+        expect(dv.categories).to eq %w[b a c]
+        expect(dv.positions('c')).to eq [2]
+      end
+    end
+
+    context 'with a label that already exists' do
+      it { expect { dv.concat 'a', :x }.to raise_error IndexError }
+    end
+  end
+
+  context '#set' do
+    let(:dv) { DaruLite::Vector.new %w[a b a], type: :category, index: %i[x y z] }
+
+    it 'changes the value at an existing label' do
+      dv.send(:set, [:y], 'a')
+      expect(dv.to_a).to eq %w[a a a]
+      expect(dv.count('b')).to eq 0
+    end
+
+    it 'refuses a value that is not a category at an existing label, like #[]=' do
+      expect { dv.send(:set, [:y], 'c') }
+        .to raise_error(ArgumentError, 'Cannot set a value that is not a category ("c"): add it with #add_category first')
+      expect(dv.to_a).to eq %w[a b a]
+    end
+
+    it 'appends the value, a new category included, at a new label' do
+      dv.send(:set, [:w], 'c')
+      expect(dv.to_a).to eq %w[a b a c]
+      expect(dv.index.to_a).to eq %i[x y z w]
+      expect(dv.categories).to eq %w[a b c]
+    end
+  end
+
+  context '#[]= with a missing value' do
+    let(:dv) { DaruLite::Vector.new %w[a b a], type: :category }
+
+    it 'stores it without making it a category of the contrast coding' do
+      dv[1] = nil
+      expect(dv.to_a).to eq ['a', nil, 'a']
+      expect(dv.contrast_code(full: true).vectors.to_a).to eq %w[_a _b]
+    end
+  end
+
+  context '#delete_at' do
+    let(:dv) { DaruLite::Vector.new %w[a b c], type: :category, index: %i[x y z], categories: %w[c b a], ordered: true }
+    before { dv.delete_at :y }
+    subject { dv }
+
+    its(:to_a) { is_expected.to eq %w[a c] }
+    its(:'index.to_a') { is_expected.to eq %i[x z] }
+    its(:categories) { is_expected.to eq %w[c b a] }
+    its(:ordered?) { is_expected.to be true }
+    it { expect(dv.count('b')).to eq 0 }
+    it { expect(dv.positions('c')).to eq [1] }
+  end
+
+  context '#delete_at_position' do
+    let(:index) { DaruLite::MultiIndex.from_tuples [[:a, 1], [:a, 2], [:b, 1]] }
+    let(:dv) { DaruLite::Vector.new %w[a b c], type: :category, index: index, categories: %w[c b a] }
+    before { dv.delete_at_position 0 }
+    subject { dv }
+
+    its(:to_a) { is_expected.to eq %w[b c] }
+    its(:index) { is_expected.to eq DaruLite::MultiIndex.from_tuples([[:a, 2], [:b, 1]]) }
+    its(:categories) { is_expected.to eq %w[c b a] }
+    it { expect(dv.positions('c')).to eq [1] }
+  end
+
+  context 'with missing values' do
+    let(:values) { ['x', nil, 'y', 'z', Float::NAN, 'x'] }
+    let(:dv) { DaruLite::Vector.new values, type: :category, name: :v }
+
+    it 'keeps them as values' do
+      expect(dv.to_a).to eq values
+      expect(dv.count_values(nil, Float::NAN)).to eq 2
+    end
+
+    it 'does not take one as the base category' do
+      expect(DaruLite::Vector.new([nil, 'x', 'y'], type: :category).base_category).to eq 'x'
+    end
+
+    context 'dummy coding' do
+      it 'has no column for a missing value and codes its rows 0' do
+        coded = dv.contrast_code
+        expect(coded.vectors.to_a).to eq %i[v_y v_z]
+        expect(coded[:v_y].to_a).to eq [0, 0, 1, 0, 0, 0]
+        expect(coded[:v_z].to_a).to eq [0, 0, 0, 1, 0, 0]
+      end
+
+      it 'has no column for a missing value in full coding' do
+        expect(dv.contrast_code(full: true).vectors.to_a).to eq %i[v_x v_y v_z]
+      end
+    end
+
+    context 'simple coding' do
+      before { dv.coding_scheme = :simple }
+
+      it 'counts the categories without the missing values and codes their rows 0' do
+        coded = dv.contrast_code
+        expect(coded.vectors.to_a).to eq %i[v_y v_z]
+        expect(coded[:v_y].to_a).to eq [-1 / 3.0, 0, 2 / 3.0, -1 / 3.0, 0, -1 / 3.0]
+        expect(coded[:v_z].to_a).to eq [-1 / 3.0, 0, -1 / 3.0, 2 / 3.0, 0, -1 / 3.0]
+      end
+    end
+
+    context 'helmert coding' do
+      before { dv.coding_scheme = :helmert }
+
+      it 'codes the other categories as without the missing values, and their rows 0' do
+        coded = dv.contrast_code
+        expect(coded.vectors.to_a).to eq %i[v_x v_y]
+        expect(coded[:v_x].to_a).to eq [2 / 3.0, 0, -1 / 3.0, -1 / 3.0, 0, 2 / 3.0]
+        expect(coded[:v_y].to_a).to eq [0, 0, 1 / 2.0, -1 / 2.0, 0, 0]
+      end
+    end
+
+    context 'deviation coding' do
+      before { dv.coding_scheme = :deviation }
+
+      it 'takes the last category that is not missing as the reference, and codes missing rows 0' do
+        coded = dv.contrast_code
+        expect(coded.vectors.to_a).to eq %i[v_x v_y]
+        expect(coded[:v_x].to_a).to eq [1, 0, 0, -1, 0, 1]
+        expect(coded[:v_y].to_a).to eq [0, 0, 1, -1, 0, 0]
+      end
+    end
+
+    context 'ordered' do
+      let(:dv) { DaruLite::Vector.new [nil, 'b', 'a', nil], type: :category, ordered: true, categories: [nil, 'b', 'a'] }
+
+      it 'skips them in #min and #max' do
+        expect(dv.min).to eq 'b'
+        expect(dv.max).to eq 'a'
+      end
+
+      it 'returns nil from #min and #max when every value is missing' do
+        all_missing = DaruLite::Vector.new [nil, nil], type: :category, ordered: true
+        expect(all_missing.min).to be_nil
+        expect(all_missing.max).to be_nil
+      end
+
+      it 'sorts them first, like a non-category vector, and the other values by category' do
+        dv.categories = ['b', nil, 'a']
+        sorted = dv.sort
+        expect(sorted.to_a).to eq [nil, nil, 'b', 'a']
+        expect(sorted.index.to_a).to eq [0, 3, 1, 2]
+        expect(sorted.categories).to eq ['b', nil, 'a']
+      end
+    end
+  end
+
+  context '#sort on an unordered vector' do
+    let(:dv) { DaruLite::Vector.new %w[b a c a], type: :category, categories: %w[c b a] }
+    subject { dv.sort }
+
+    its(:to_a) { is_expected.to eq %w[c b a a] }
+    its(:'index.to_a') { is_expected.to eq [2, 0, 1, 3] }
+    its(:ordered?) { is_expected.to be false }
+
+    context 'with the default categories, in order of appearance' do
+      let(:dv) { DaruLite::Vector.new %w[b a c a], type: :category }
+
+      its(:to_a) { is_expected.to eq %w[b a a c] }
+    end
+  end
 end
 
 describe DaruLite::DataFrame, "categorical" do
