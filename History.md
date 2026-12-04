@@ -147,6 +147,10 @@
     nil or a wrong value
 * `Vector.new_with_size` and `Vector.[]` build an instance of the class they are called on, so a subclass's
   build that subclass, where they always built a `Vector`
+* [Breaking change] Fixed `DataFrame#[]=` and `DataFrame.new` turning a category vector into a plain vector when its
+  index differs from the dataframe's or the dataframe is empty: it stays a category vector with its categories, their
+  order, `ordered`, `base_category` and `coding_scheme`; a row label the vector lacks gives `nil`, which is no
+  category
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
