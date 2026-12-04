@@ -1219,6 +1219,112 @@ describe DaruLite::DataFrame do
     end
   end
 
+  context "#bootstrap" do
+    let(:source) do
+      DaruLite::DataFrame.new(
+        [
+          DaruLite::Vector.new([10, 20, 30, 40, 50]),
+          DaruLite::Vector.new(%w[s m l m s], type: :category, categories: %w[s m l xl], ordered: true)
+        ],
+        order: %i[a b], index: %i[v w x y z]
+      )
+    end
+
+    # Draws the given row positions, in order, and checks each draw is taken among every row
+    def draw_positions(*positions)
+      allow(source).to receive(:rand).with(source.nrows).and_return(*positions)
+    end
+
+    context "with a sample smaller than the data frame" do
+      before { draw_positions(4, 0, 4) }
+
+      it "draws among every row and numbers the drawn rows from 0" do
+        expect(source.bootstrap(3)).to eq(DaruLite::DataFrame.new({ a: [50, 10, 50], b: %w[s s s] }, order: %i[a b]))
+      end
+    end
+
+    context "with a sample larger than the data frame" do
+      before { draw_positions(2, 2, 0, 1, 2, 4, 3) }
+
+      it "draws as many rows as asked" do
+        expect(source.bootstrap(7)).to eq(
+          DaruLite::DataFrame.new({ a: [30, 30, 10, 20, 30, 50, 40], b: %w[l l s m l s m] }, order: %i[a b])
+        )
+      end
+    end
+
+    context "without a sample size" do
+      before { draw_positions(1, 1, 3, 0, 2) }
+
+      it "draws as many rows as the data frame has" do
+        expect(source.bootstrap).to eq(
+          DaruLite::DataFrame.new({ a: [20, 20, 40, 10, 30], b: %w[m m m s l] }, order: %i[a b])
+        )
+      end
+    end
+
+    context "with a category vector" do
+      before { draw_positions(2, 0) }
+
+      let(:sample) { source.bootstrap(2)[:b] }
+
+      it "keeps it a category vector with its categories and their order" do
+        expect([sample.to_a, sample.type, sample.categories, sample.ordered?])
+          .to eq([%w[l s], :category, %w[s m l xl], true])
+      end
+    end
+
+    context "with a MultiIndex of vectors" do
+      let(:source) do
+        DaruLite::DataFrame.new(
+          [[1, 2, 3], [4, 5, 6]],
+          order: DaruLite::MultiIndex.from_tuples([%i[a x], %i[a y]]),
+          index: %i[p q r]
+        )
+      end
+
+      before { draw_positions(2, 0) }
+
+      it "keeps the vectors" do
+        expect(source.bootstrap(2)).to eq(
+          DaruLite::DataFrame.new([[3, 1], [6, 4]], order: DaruLite::MultiIndex.from_tuples([%i[a x], %i[a y]]))
+        )
+      end
+    end
+
+    context "with a sample of 0 rows" do
+      it "returns the vectors with no rows" do
+        expect(source.bootstrap(0)).to eq(DaruLite::DataFrame.new({ a: [], b: [] }, order: %i[a b]))
+      end
+    end
+
+    context "with a data frame that has no rows" do
+      let(:source) { DaruLite::DataFrame.new({ a: [] }) }
+
+      it "returns no rows when no row is asked" do
+        expect(source.bootstrap.nrows).to eq(0)
+      end
+
+      it "raises ArgumentError when rows are asked" do
+        expect { source.bootstrap(2) }.to raise_error(ArgumentError, /no rows/)
+      end
+    end
+
+    context "with random draws" do
+      around do |example|
+        previous_seed = srand(42)
+        example.run
+        srand(previous_seed)
+      end
+
+      let(:source) { DaruLite::DataFrame.new({ a: (0...100).to_a }) }
+
+      it "reaches rows beyond the sample size" do
+        expect(Array.new(200) { source.bootstrap(5)[:a].to_a }.flatten.max).to be > 90
+      end
+    end
+  end
+
   context "#add_vectors_by_split_recode" do
     before do
       @ds = DaruLite::DataFrame.new({
