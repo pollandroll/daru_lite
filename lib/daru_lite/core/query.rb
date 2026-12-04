@@ -74,6 +74,21 @@ module DaruLite
           build_like(dv, data, dv.index.dup)
         end
 
+        # A vector of the same kind as dv (named after dv unless +name+ is given) holding +data+ on +index+
+        def build_like(dv, data, index, name: dv.name)
+          # #category? rather than #type, which can scan the whole vector
+          return DaruLite::Vector.new(data, index: index, name: name) unless dv.category?
+
+          # Keep every category of the source, in its order, including those no value uses any more; missing
+          # values in +data+ that are not categories yet come after them
+          categories = dv.categories | data.select { |value| DaruLite.missing?(value) }
+          vector = DaruLite::Vector.new data, index: index, name: name, type: :category,
+                                              categories: categories, ordered: dv.ordered?
+          vector.base_category = dv.base_category
+          vector.coding_scheme = dv.coding_scheme
+          vector
+        end
+
         private
 
         def equal_value?(value, other)
@@ -88,21 +103,6 @@ module DaruLite
         # Vector#to_a decodes a category vector's codes and returns other vectors' Array without copying it
         def slice_vector(dv, positions, new_index)
           build_like(dv, dv.to_a.values_at(*positions), new_index)
-        end
-
-        # A vector of the same name and kind as dv. #category? rather than #type, which can scan the
-        # whole vector.
-        def build_like(dv, data, index)
-          return DaruLite::Vector.new(data, index: index, name: dv.name) unless dv.category?
-
-          # Keep every category of the source, in its order, including those no value uses any more; a missing
-          # value apply_where set comes after them
-          categories = dv.categories | data.select { |value| DaruLite.missing?(value) }
-          vector = DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
-                                              categories: categories, ordered: dv.ordered?
-          vector.base_category = dv.base_category
-          vector.coding_scheme = dv.coding_scheme
-          vector
         end
 
         # A category vector only takes values that are already categories, or missing values

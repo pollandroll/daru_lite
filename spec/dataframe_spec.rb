@@ -213,6 +213,31 @@ describe DaruLite::DataFrame do
         )
       end
 
+      context "with a category vector on another index" do
+        let(:category) do
+          DaruLite::Vector.new(%w[x y z], type: :category, categories: %w[w z y x], ordered: true, index: [2, 1, 0])
+        end
+        let(:numbers) { DaruLite::Vector.new([1, 2, 3], index: [0, 1, 2]) }
+        let(:aligned) do
+          { category?: true, to_a: %w[z y x], categories: %w[w z y x], ordered?: true, name: :c }
+        end
+
+        it "aligns it by label and keeps it a category vector" do
+          expect(DaruLite::DataFrame.new({ a: numbers, c: category })[:c]).to have_attributes(aligned)
+        end
+
+        it "aligns it by label and keeps it a category vector when built from an Array of Vectors" do
+          expect(DaruLite::DataFrame.new([numbers, category], order: [:a, :c])[:c]).to have_attributes(aligned)
+        end
+
+        it "gives nil after the categories where the vector has no such label" do
+          df = DaruLite::DataFrame.new({ a: DaruLite::Vector.new([1, 2, 3, 4], index: [0, 1, 2, 3]), c: category })
+
+          expect(df[:c]).to have_attributes(category?: true, to_a: ['z', 'y', 'x', nil],
+                                            categories: ['w', 'z', 'y', 'x', nil])
+        end
+      end
+
       it "adds nils in first vector when other vectors have many extra indexes" do
         df = DaruLite::DataFrame.new({
             b: DaruLite::Vector.new([11], index: [:one]),

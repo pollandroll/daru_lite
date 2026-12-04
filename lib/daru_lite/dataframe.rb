@@ -797,10 +797,10 @@ module DaruLite
       end
     end
 
-    # A copy of +vector+ aligned on @index by label, nil where the vector has no such label
+    # A copy of +vector+, of the same kind, aligned on @index by label, nil where the vector has no such label
     def reindex_vector(vector, name)
       values = @index.map { |idx| vector.index.include?(idx) ? vector[idx] : nil }
-      DaruLite::Vector.new(values, name: name, index: @index)
+      DaruLite::Core::Query.build_like(vector, values, @index, name: name)
     end
 
     def initialize_from_array_of_hashes(source, vectors, index, _opts)
