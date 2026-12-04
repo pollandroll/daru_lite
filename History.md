@@ -77,6 +77,11 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* [Breaking change] A label range (`Vector#[]`, `DataFrame#[]`, `DataFrame#row[]`, `Index#pos`, `#subset`) raises
+  `IndexError` for a bound that is not a label of an unsorted index, instead of slicing to the end or returning the
+  whole vector; on a sorted (ascending or descending) index, it slices from where the bound would sort. `Index#[]`
+  and `#slice` return `nil` for such a bound. An integer range whose bounds are both labels is read as labels, not
+  positions, as `Index#[]` already did; `Vector#head` and `#tail` stay positional
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

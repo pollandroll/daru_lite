@@ -41,6 +41,12 @@ shared_examples_for 'a fetchable DataFrame' do
           }, index: [:one, :two, :three, :four, :five]))
       end
 
+      it "raises for a range bound that is not a vector name of an unsorted order" do
+        unsorted = DaruLite::DataFrame.new({ a: [1], c: [2], b: [3] }, order: [:a, :c, :b])
+
+        expect { unsorted[:c..:foo] }.to raise_error(IndexError, /:foo/)
+      end
+
       it 'accepts axis parameter as a last argument' do
         expect(df[:a, :vector]).to eq df[:a]
         expect(df[:one, :row]).to eq DaruLite::Vector.new([1, 11, 11], name: :one, index: [:a, :b, :c])

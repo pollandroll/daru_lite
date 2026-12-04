@@ -54,6 +54,60 @@ shared_examples_for 'a fetchable Vector' do |dtype|
         expect { vector[:foo] }.to raise_error(IndexError)
         expect { vector[:obi, :foo] }.to raise_error(IndexError)
       end
+
+      context "with a range bound that is not a label of an unsorted index" do
+        it "raises for an unknown end" do
+          expect { vector[:anakin..:foo] }.to raise_error(IndexError, /:foo/)
+        end
+
+        it "raises for an unknown start" do
+          expect { vector[:foo..:obi] }.to raise_error(IndexError, /:foo/)
+          expect { vector[:foo..] }.to raise_error(IndexError, /:foo/)
+        end
+      end
+
+      context "with a range bound that is not a label of a sorted index" do
+        let(:vector) { DaruLite::Vector.new([1, 2, 3, 4], index: [:a, :b, :c, :d], dtype:) }
+
+        it "slices from where the bound would sort" do
+          expect(vector[:b..:zz]).to eq(DaruLite::Vector.new([2, 3, 4], index: [:b, :c, :d], dtype:))
+          expect(vector[:a..:bb]).to eq(DaruLite::Vector.new([1, 2], index: [:a, :b], dtype:))
+          expect(vector[:zz..:c]).to eq(DaruLite::Vector.new([], index: [], dtype:))
+        end
+      end
+
+      context "with integer labels that are not their positions" do
+        let(:vector) { DaruLite::Vector.new([:w, :x, :y, :z], index: [3, 2, 1, 0], dtype:) }
+
+        it "reads an integer range whose bounds are labels as labels" do
+          expect(vector[2..1]).to eq(DaruLite::Vector.new([:x, :y], index: [2, 1], dtype:))
+          expect(vector[1..2]).to eq(DaruLite::Vector.new([], index: [], dtype:))
+          expect(vector[1..]).to eq(DaruLite::Vector.new([:y, :z], index: [1, 0], dtype:))
+        end
+
+        it "reads an integer range whose bounds are not both labels as positions" do
+          expect(vector[1..5]).to eq(DaruLite::Vector.new([:x, :y, :z], index: [2, 1, 0], dtype:))
+        end
+
+        it "keeps #head, #tail and #last positional" do
+          expect(vector.head(2)).to eq(DaruLite::Vector.new([:w, :x], index: [3, 2], dtype:))
+          expect(vector.tail(2)).to eq(DaruLite::Vector.new([:y, :z], index: [1, 0], dtype:))
+          expect(vector.last).to eq(:z)
+        end
+      end
+
+      context "with integer labels a range does not hold" do
+        let(:vector) { DaruLite::Vector.new([:a, :b, :c], index: [10, 20, 30], dtype:) }
+
+        it "reads the range as positions" do
+          expect(vector[0..1]).to eq(DaruLite::Vector.new([:a, :b], index: [10, 20], dtype:))
+          expect(vector[5..9]).to eq(DaruLite::Vector.new([], index: [], dtype:))
+        end
+
+        it "reads a range of labels as labels" do
+          expect(vector[10..20]).to eq(DaruLite::Vector.new([:a, :b], index: [10, 20], dtype:))
+        end
+      end
     end
 
     describe DaruLite::MultiIndex do

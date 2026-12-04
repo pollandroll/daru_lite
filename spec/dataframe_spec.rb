@@ -852,6 +852,17 @@ describe DaruLite::DataFrame do
         expect(df.row[0]).to eq(DaruLite::Vector.new([1,11,11], index: [:a, :b, :c]))
         expect(df.row[3]).to eq(DaruLite::Vector.new([3,13,33], index: [:a, :b, :c]))
       end
+
+      it "raises for a Range bound that is not a label of an unsorted index" do
+        expect { @df.row[:two..:foo] }.to raise_error(IndexError, /:foo/)
+        expect { @df.row[:foo..:three] }.to raise_error(IndexError, /:foo/)
+      end
+
+      it "reads an integer Range whose bounds are labels as labels" do
+        df = DaruLite::DataFrame.new({ a: [1, 2, 3, 4] }, index: [3, 2, 1, 0])
+
+        expect(df.row[2..1]).to eq(DaruLite::DataFrame.new({ a: [2, 3] }, index: [2, 1]))
+      end
     end
 
     context DaruLite::MultiIndex do

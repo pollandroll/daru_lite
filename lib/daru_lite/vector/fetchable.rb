@@ -52,13 +52,13 @@ module DaruLite
       end
 
       def head(q = 10)
-        self[0..(q - 1)]
+        slice_positions(0..(q - 1))
       end
 
       def tail(q = 10)
         from = [size - q, 0].max
         to = size - 1
-        self[from..to]
+        slice_positions(from..to)
       end
 
       def last(q = 1)
@@ -161,6 +161,18 @@ module DaruLite
       end
 
       private
+
+      # #[] with a range of positions. A plain Index reads integer bounds that are its labels as labels, so it goes
+      # through #at, keeping what #[] returns: the value itself for a single position, the name otherwise. The other
+      # indexes read integer ranges as positions.
+      def slice_positions(range)
+        return self[range] unless @index.instance_of?(DaruLite::Index)
+
+        positions = size.times.to_a[range] || []
+        return at(*positions) if positions.size == 1
+
+        at(*positions).rename(@name)
+      end
 
       def split_value(key, v)
         if v.nil?
