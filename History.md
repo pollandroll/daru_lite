@@ -17,6 +17,9 @@
   returned empty or wrong rows, or raised `IndexError`, for a DataFrame whose index is not `0...n`
 * `DataFrame#get_sub_dataframe` with a single row keeps the index kind (a `MultiIndex` stays one) and the
   DataFrame's name, like it does for several rows, instead of transposing the row
+* Fixed `Vector#where`, `#apply_where` and `DataFrame#where` returning an unordered vector for an ordered
+  category vector, so `sort`, `min` and `max` raised on the result. The result also keeps the source's
+  `base_category` and `coding_scheme`
 * `DataFrame#keep_vector_if` keeps an empty `MultiIndex`, with its levels, when no vector is kept, like
   `Vector#delete_if`; it returned a plain `Index`. Adding a vector to that frame now follows the `MultiIndex`
   rules (a tuple name) instead of the plain `Index` ones. `MultiIndex#delete_at` returns an empty `MultiIndex`

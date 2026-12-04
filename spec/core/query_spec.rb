@@ -394,6 +394,44 @@ describe "Arel-like syntax" do
           its(:'index.to_a') { is_expected.to eq [0, 1, 4] }
           its(:categories) { is_expected.to eq ['a', 'x', 'c'] }
         end
+
+        context "ordered" do
+          let(:ordered_dv) { DaruLite::Vector.new %w[lo hi lo], type: :category, ordered: true, categories: %w[lo hi] }
+
+          it "keeps the vector ordered" do
+            filtered = ordered_dv.where(ordered_dv.eq('lo'))
+
+            expect(filtered).to be_ordered
+            expect(filtered.sort.to_a).to eq %w[lo lo]
+          end
+
+          it "keeps the vector ordered in a DataFrame" do
+            df = DaruLite::DataFrame.new({ v: [1, 2, 3] })
+            df[:c] = ordered_dv
+
+            expect(df.where(df[:v].gt(1))[:c]).to be_ordered
+          end
+
+          it "keeps an unordered vector unordered" do
+            unordered = DaruLite::Vector.new %w[lo hi lo], type: :category
+
+            expect(unordered.where(unordered.eq('lo'))).not_to be_ordered
+          end
+        end
+
+        context "base category and coding scheme" do
+          let(:coded_dv) do
+            DaruLite::Vector.new(%w[lo hi lo], type: :category, categories: %w[lo hi]).tap do |vector|
+              vector.base_category = 'hi'
+              vector.coding_scheme = :deviation
+            end
+          end
+
+          subject { coded_dv.where(coded_dv.eq('lo')) }
+
+          its(:base_category) { is_expected.to eq 'hi' }
+          its(:coding_scheme) { is_expected.to eq :deviation }
+        end
       end
 
       it "preserves name" do
@@ -404,6 +442,14 @@ describe "Arel-like syntax" do
   end
 
   describe "apply_where" do
+    context "with an ordered category vector" do
+      subject { dv.apply_where(dv.eq('lo')) { 'hi' } }
+
+      let(:dv) { DaruLite::Vector.new %w[lo hi lo], type: :category, ordered: true, categories: %w[lo hi] }
+
+      it { is_expected.to be_ordered }
+    end
+
     context "matches regexp with block input" do
       subject { dv.apply_where(dv.match /weeks/) { |x| "#{x.split.first.to_i * 7} days" } }
 
