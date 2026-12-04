@@ -569,11 +569,11 @@ module DaruLite
       dv
     end
 
-    # A vector of the same name and kind as this one, holding +values+ with +index+. A category vector
-    # also keeps its categories, their order, its base category and its coding scheme.
+    # A vector of the same kind as this one, named like it unless +name+ is given, holding +values+ with +index+.
+    # A category vector also keeps its categories, their order, its base category and its coding scheme.
     # @api private
-    def build_like(values, index)
-      DaruLite::Vector.new(values, index: index, name: @name)
+    def build_like(values, index, name: @name)
+      DaruLite::Vector.new(values, index: index, name: name)
     end
 
     # A vector like this one, as #build_like gives it, of the values at +positions+, labelled with +index+

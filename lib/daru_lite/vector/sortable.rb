@@ -91,7 +91,8 @@ module DaruLite
       end
 
       # Reorders the values only and keeps the index as is, for a caller that assigns the
-      # reordered index itself, as DataFrame#sort! does for all its vectors at once.
+      # reordered index itself, as DataFrame#sort! does for all its vectors at once. The order
+      # may leave positions out, which drops their values (DataFrame#keep_row_if).
       # @api private
       def reorder_values!(order)
         @data = @data.values_at(*order)
