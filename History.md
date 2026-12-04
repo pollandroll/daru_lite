@@ -77,6 +77,14 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* [Breaking change] `Vector#at`, `DataFrame#at`, `#row_at`, `Index#at` and the `set_at` methods read and check
+  their positions with the new public `Index#normalize_positions`, instead of three copies that differed:
+  - a negative position before the start raises `IndexError`: `Vector#at(-99)` and `DataFrame#at(-99)` returned
+    `nil`, and a category vector raised `TypeError`
+  - a range starting past the end gives an empty result, like one starting at the end: it raised `NoMethodError`,
+    and `MultiIndex#at` raised `ArgumentError`. A range running past the end is still cut at the end
+  - an unknown position type raises `ArgumentError` with "Unknown position type." everywhere (was "Unkown")
+  - the index of the result keeps its name, and `set_at` also accepts a range, like `at`
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

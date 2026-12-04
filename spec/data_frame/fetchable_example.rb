@@ -244,6 +244,33 @@ shared_examples_for 'a fetchable DataFrame' do
         its(:index) { is_expected.to eq idx }
         its(:'a.to_a') { is_expected.to eq ['a', 'b', 'c'] }
       end
+
+      context "negative position before the start" do
+        it { expect { df.at(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "negative positions before the start" do
+        it { expect { df.at(0, -4) }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "range past the end" do
+        subject { df.at 1..9 }
+
+        its(:'vectors.to_a') { is_expected.to eq [:a, :b] }
+        its(:index) { is_expected.to eq idx }
+      end
+
+      context "range starting past the end" do
+        subject { df.at 5..9 }
+
+        it { is_expected.to be_a DaruLite::DataFrame }
+        its(:shape) { is_expected.to eq [3, 0] }
+        its(:index) { is_expected.to eq idx }
+      end
+
+      context "unknown position type" do
+        it { expect { df.at :a }.to raise_error ArgumentError, 'Unknown position type.' }
+      end
     end
 
     context DaruLite::MultiIndex do
@@ -421,6 +448,40 @@ shared_examples_for 'a fetchable DataFrame' do
 
     context "single invalid position" do
       it { expect { df.row_at(3) }.to raise_error IndexError }
+    end
+
+    context "negative position before the start" do
+      it { expect { df.row_at(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    end
+
+    context "negative positions before the start" do
+      it { expect { df.row_at(0, -4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    end
+
+    context "range past the end" do
+      subject { df.row_at(1..9) }
+
+      its(:'index.to_a') { is_expected.to eq %i[r2 r3] }
+      its(:'a.to_a') { is_expected.to eq [2, 3] }
+      its(:'b.to_a') { is_expected.to eq %w[y x] }
+    end
+
+    context "range starting past the end" do
+      subject { df.row_at(5..9) }
+
+      it { is_expected.to be_a DaruLite::DataFrame }
+      its(:shape) { is_expected.to eq [0, 3] }
+      its(:'vectors.to_a') { is_expected.to eq %i[a b c] }
+    end
+
+    context "unknown position type" do
+      it { expect { df.row_at(:r1) }.to raise_error ArgumentError, 'Unknown position type.' }
+    end
+
+    context "with a named index" do
+      before { df.index.name = :rows }
+
+      it { expect(df.row_at(0, 1).index.name).to eq :rows }
     end
 
     context "row accessed by label" do

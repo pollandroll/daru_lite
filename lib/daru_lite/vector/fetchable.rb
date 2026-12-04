@@ -38,17 +38,10 @@ module DaruLite
       #   #   1   b
       #   #   2   c
       def at(*positions)
-        # to be used to form index
-        original_positions = positions
-        positions = coerce_positions(*positions)
-        validate_positions(*positions)
+        positions = @index.normalize_positions(*positions)
+        return @data[positions] if positions.is_a? Integer
 
-        if positions.is_a? Integer
-          @data[positions]
-        else
-          values = positions.map { |pos| @data[pos] }
-          DaruLite::Vector.new values, index: @index.at(*original_positions)
-        end
+        DaruLite::Vector.new positions.map { |pos| @data[pos] }, index: @index.reorder(positions)
       end
 
       def head(q = 10)

@@ -143,13 +143,24 @@ module DaruLite
     #   idx.at 0, 1
     #   # => #<DaruLite::Index(2): {a, b}>
     def at(*positions)
+      positions = normalize_positions(*positions)
+      positions.is_a?(Integer) ? key(positions) : reorder(positions)
+    end
+
+    # Turns the arguments of a positional lookup (#at) into positions of this index and checks them
+    # @param positions [Array<Integer>] one Integer, one Range, or several Integers
+    # @return [Integer, Array<Integer>] the position when given one Integer, otherwise the Array of positions.
+    #   A range is clamped to the index, so one starting at or past the end gives no positions
+    # @raise [IndexError] when a position is not in -size...size
+    # @raise [ArgumentError] when given one argument that is neither an Integer nor a Range
+    # @example
+    #   idx = DaruLite::Index.new [:a, :b, :c]
+    #   idx.normalize_positions 1..9
+    #   # => [1, 2]
+    def normalize_positions(*positions)
       positions = preprocess_positions(*positions)
       validate_positions(*positions)
-      if positions.is_a? Integer
-        key(positions)
-      else
-        self.class.new(positions.map { |v| key(v) })
-      end
+      positions
     end
 
     def inspect(threshold = 20)
@@ -271,8 +282,7 @@ module DaruLite
     end
 
     def reorder(new_order)
-      from = to_a
-      self.class.new(new_order.map { |i| from[i] }).tap { |index| index.name = name }
+      self.class.new(new_order.map { |i| key(i) }).tap { |index| index.name = name }
     end
 
     # Sorts a `Index`, according to its values. Defaults to ascending order
@@ -358,9 +368,9 @@ module DaruLite
         when Integer
           positions.first
         when Range
-          size.times.to_a[positions.first]
+          size.times.to_a[positions.first] || []
         else
-          raise ArgumentError, 'Unkown position type.'
+          raise ArgumentError, 'Unknown position type.'
         end
       else
         positions

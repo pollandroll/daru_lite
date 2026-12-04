@@ -33,6 +33,10 @@ shared_examples_for 'a setable DataFrame' do
       it { expect { df.row.set_at [2, 3], ['x', 'y'] }.to raise_error IndexError }
     end
 
+    context "negative position before the start" do
+      it { expect { df.row.set_at [-4], ['x', 'y'] }.to raise_error IndexError, '-4 is not a valid position.' }
+    end
+
     context "incorrect size" do
       it { expect { df.row.set_at [1], ['x', 'y', 'z'] }.to raise_error SizeError }
     end
@@ -73,6 +77,10 @@ shared_examples_for 'a setable DataFrame' do
 
     context "invalid positions" do
       it { expect { df.set_at [2, 3], ['x', 'y', 'z'] }.to raise_error IndexError }
+    end
+
+    context "negative position before the start" do
+      it { expect { df.set_at [-4], ['x', 'y', 'z'] }.to raise_error IndexError, '-4 is not a valid position.' }
     end
 
     context "incorrect size" do

@@ -1053,6 +1053,34 @@ describe DaruLite::Vector, "categorical" do
         its(:'index.to_a') { is_expected.to eq [1] }
       end
 
+      context "negative position before the start" do
+        it { expect { dv.at(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "negative positions before the start" do
+        it { expect { dv.at(0, -4) }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "range past the end" do
+        subject { dv.at 1..9 }
+
+        its(:type) { is_expected.to eq :category }
+        its(:to_a) { is_expected.to eq ['b', 'c'] }
+        its(:'index.to_a') { is_expected.to eq [0, :c] }
+      end
+
+      context "range starting past the end" do
+        subject { dv.at 5..9 }
+
+        it { is_expected.to be_a DaruLite::Vector }
+        its(:type) { is_expected.to eq :category }
+        it { is_expected.to be_empty }
+      end
+
+      context "unknown position type" do
+        it { expect { dv.at :c }.to raise_error ArgumentError, 'Unknown position type.' }
+      end
+
       context "preserves old categories" do
         let(:dv) do
           DaruLite::Vector.new [:a, :a, :b, :c, :b],
@@ -1250,6 +1278,10 @@ describe DaruLite::Vector, "categorical" do
 
       context "invalid positions" do
         it { expect { dv.set_at [2, 3], 'x' }.to raise_error IndexError }
+      end
+
+      context "negative position before the start" do
+        it { expect { dv.set_at [-4], 'x' }.to raise_error IndexError, '-4 is not a valid position.' }
       end
     end
 

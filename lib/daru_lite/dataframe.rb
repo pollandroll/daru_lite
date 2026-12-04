@@ -891,13 +891,6 @@ module DaruLite
       end
     end
 
-    # Raises IndexError when one of the positions is not a valid position
-    def validate_positions(*positions, size)
-      positions.each do |pos|
-        raise IndexError, "#{pos} is not a valid position." if pos >= size
-      end
-    end
-
     # Accepts hash, enumerable and vector and align it properly so it can be added
     def coerce_vector(vector)
       case vector

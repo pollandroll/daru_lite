@@ -24,17 +24,16 @@ module DaruLite
       #   #   2   3   c
       def row_at(*positions)
         original_positions = positions
-        positions = coerce_positions(*positions, nrows)
-        validate_positions(*positions, nrows)
+        positions = @index.normalize_positions(*positions)
 
         if positions.is_a? Integer
           row = get_rows_for([positions])
-          DaruLite::Vector.new(row, index: @vectors, name: @index.at(positions))
+          DaruLite::Vector.new(row, index: @vectors, name: @index.key(positions))
         else
           new_rows = get_rows_for(original_positions)
           DaruLite::DataFrame.new(
             new_rows,
-            index: @index.at(*original_positions),
+            index: @index.reorder(positions),
             order: @vectors,
             name: @name
           )
@@ -61,16 +60,14 @@ module DaruLite
           return row_at(*positions) if axis == :row
         end
 
-        original_positions = positions
-        positions = coerce_positions(*positions, ncols)
-        validate_positions(*positions, ncols)
+        positions = @vectors.normalize_positions(*positions)
 
         if positions.is_a? Integer
           @data[positions].dup
         else
           DaruLite::DataFrame.new positions.map { |pos| @data[pos].dup },
                                   index: @index,
-                                  order: @vectors.at(*original_positions),
+                                  order: @vectors.reorder(positions),
                                   name: @name
         end
       end
@@ -283,22 +280,6 @@ module DaruLite
       # have already done. Category vectors store codes, so they still go through #at to decode them.
       def get_row_at(position)
         @data.map { |vector| vector.category? ? vector.at(position) : vector.data[position] }
-      end
-
-      # coerce ranges, integers and array in appropriate ways
-      def coerce_positions(*positions, size)
-        if positions.size == 1
-          case positions.first
-          when Integer
-            positions.first
-          when Range
-            size.times.to_a[positions.first]
-          else
-            raise ArgumentError, 'Unknown position type.'
-          end
-        else
-          positions
-        end
       end
     end
   end

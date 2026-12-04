@@ -17,7 +17,7 @@ module DaruLite
       #   #   1   x   x
       #   #   2   3   c
       def set_row_at(positions, vector)
-        validate_positions(*positions, nrows)
+        positions = Array(@index.normalize_positions(*positions))
         vector =
           if vector.is_a? DaruLite::Vector
             vector.reindex @vectors
@@ -54,7 +54,7 @@ module DaruLite
           return set_row_at(positions, vector)
         end
 
-        validate_positions(*positions, ncols)
+        positions = Array(@vectors.normalize_positions(*positions))
         vector =
           if vector.is_a? DaruLite::Vector
             vector.reindex @index
