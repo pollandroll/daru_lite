@@ -77,6 +77,9 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* [Breaking change] Faster `DataFrame#keep_row_if`, `#reindex` and `#one_to_many`, which build their result in one
+  pass instead of adding or deleting one row at a time. `#keep_row_if` now keeps the index name and no longer raises
+  on a category vector, and `#reindex` keeps a category vector a category instead of turning it into a plain one
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

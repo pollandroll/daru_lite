@@ -160,19 +160,11 @@ module DaruLite
         block = sort_prepare_block vector_order, opts
 
         order = @index.size.times.sort(&block)
-        new_index = @index.reorder order
 
         # To reverse map mapping of categorical data to integers
         restore_categorical_vectors old
 
-        # Reorder only the values: the index is reordered once above and assigned to every vector below.
-        @data.each do |vector|
-          vector.reorder_values! order
-        end
-
-        self.index = new_index
-
-        self
+        reorder_rows_in_place!(order)
       end
 
       # Non-destructive version of #sort!
@@ -181,6 +173,14 @@ module DaruLite
       end
 
       private
+
+      # Keeps the rows at positions, in that order, moving each vector's values in place; the index is
+      # reordered once and assigned to every vector. A category vector keeps its categories.
+      def reorder_rows_in_place!(positions)
+        @data.each { |vector| vector.reorder_values!(positions) }
+        self.index = @index.reorder(positions)
+        self
+      end
 
       def convert_categorical_vectors(names)
         names.filter_map do |n|

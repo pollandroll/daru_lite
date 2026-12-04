@@ -53,7 +53,12 @@ module DaruLite
         # instead of once per vector.
         def df_where(data_frame, bool_array)
           positions = matching_positions(data_frame.nrows, bool_array)
-          new_index = data_frame.index.reorder(positions)
+          df_at_positions(data_frame, positions, data_frame.index.reorder(positions))
+        end
+
+        # The rows of data_frame at positions, under new_index, each vector built in one pass with the name
+        # and kind of its source vector. A position past the last row gives a row of nils.
+        def df_at_positions(data_frame, positions, new_index)
           vecs = data_frame.map { |vector| slice_vector(vector, positions, new_index) }
 
           DaruLite::DataFrame.new(vecs, order: data_frame.vectors, index: new_index, clone: false)

@@ -280,6 +280,99 @@ shared_examples_for 'a filterable DataFrame' do
       end
     end
 
+    context 'with a named index and missing values' do
+      let(:index) { DaruLite::Index.new(%i[one two three four five], name: 'label') }
+      let(:df) do
+        DaruLite::DataFrame.new(
+          { a: [1, 2, 3, 4, 5], b: ['x', nil, 'z', 'x', nil] }, order: %i[a b], index:, name: 'frame'
+        )
+      end
+
+      it 'returns the positions of the removed rows' do
+        expect(df.keep_row_if { |row| row[:a].odd? }).to eq([1, 3])
+      end
+
+      it 'returns an empty array and keeps every row when the block is always true' do
+        expect(df.keep_row_if { true }).to eq([])
+        expect(df.index.to_a).to eq(%i[one two three four five])
+        expect(df.index.name).to eq('label')
+      end
+
+      it 'yields every row before removing any' do
+        seen = []
+        df.keep_row_if { |row| seen << [row.name, row.to_a] && false }
+
+        expect(seen).to eq(
+          [[:one, [1, 'x']], [:two, [2, nil]], [:three, [3, 'z']], [:four, [4, 'x']], [:five, [5, nil]]]
+        )
+      end
+
+      it 'changes the frame and its vectors in place' do
+        vector = df[:a]
+        df.keep_row_if { |row| row[:a].odd? }
+
+        expect(df[:a]).to equal(vector)
+        expect(vector.to_a).to eq([1, 3, 5])
+      end
+
+      context 'when some rows are removed' do
+        before { df.keep_row_if { |row| row[:a].odd? } }
+
+        it 'keeps the frame name and vector names' do
+          expect(df.name).to eq('frame')
+          expect(df.vectors.to_a).to eq(%i[a b])
+          expect(df.map(&:name)).to eq(%i[a b])
+        end
+
+        it 'keeps the index type and name' do
+          expect(df.index).to be_a(DaruLite::Index)
+          expect(df.index.to_a).to eq(%i[one three five])
+          expect(df.index.name).to eq('label')
+          expect(df.map(&:index)).to all(eq(df.index))
+        end
+
+        it 'keeps the values, missing ones included' do
+          expect(df[:a].to_a).to eq([1, 3, 5])
+          expect(df[:b].to_a).to eq(['x', 'z', nil])
+        end
+
+        it 'leaves a frame that can take a new row' do
+          df.add_row([6, 'w'], :six)
+
+          expect(df.index.to_a).to eq(%i[one three five six])
+          expect(df[:a].to_a).to eq([1, 3, 5, 6])
+        end
+      end
+
+      context 'when every row is removed' do
+        before { df.keep_row_if { false } }
+
+        it 'leaves an empty frame with the same vectors and index name' do
+          expect(df.index.to_a).to eq([])
+          expect(df.index.name).to eq('label')
+          expect(df.vectors.to_a).to eq(%i[a b])
+          expect(df.map(&:to_a)).to eq([[], []])
+        end
+      end
+    end
+
+    context 'with a category vector' do
+      let(:df) do
+        DaruLite::DataFrame.new({ a: [1, 2, 3, 4, 5] }).tap do |df|
+          df[:k] = DaruLite::Vector.new(%w[p q p q r], type: :category, categories: %w[r q p s])
+        end
+      end
+
+      before { df.keep_row_if { |row| row[:a].odd? } }
+
+      it 'keeps it a category, with all its categories' do
+        expect(df[:k]).to be_category
+        expect(df[:k].to_a).to eq(%w[p p r])
+        expect(df[:k].categories).to eq(%w[r q p s])
+        expect(df[:k].index.to_a).to eq([0, 2, 4])
+      end
+    end
+
     # context DaruLite::MultiIndex do
     #   subject { df.keep_row_if { |row| row.name != 'No answer' } }
 

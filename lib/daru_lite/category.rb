@@ -512,7 +512,8 @@ module DaruLite
 
     # Like #reorder!, which already leaves the index as is, but keeps the categories and their order,
     # which #reorder! rebuilds from the values: DataFrame#sort! must not change them. Moves the codes
-    # and recomputes each category's positions instead of decoding and re-encoding every value.
+    # and recomputes each category's positions instead of decoding and re-encoding every value. The
+    # order may leave positions out, which drops their values and keeps every category.
     # @api private
     def reorder_values!(order)
       @array = @array.values_at(*order)
