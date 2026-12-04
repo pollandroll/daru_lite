@@ -334,7 +334,7 @@ shared_examples_for 'a sortable DataFrame' do
     context "by a category vector" do
       let(:df) do
         DaruLite::DataFrame.new(
-          c: DaruLite::Vector.new(['b', nil, 'a', 'c', Float::NAN, 'a'], type: :category, categories: ['c', nil, 'b', 'a', Float::NAN]),
+          c: DaruLite::Vector.new(['b', nil, 'a', 'c', Float::NAN, 'a'], type: :category, categories: ['c', 'b', 'a']),
           x: DaruLite::Vector.new([1, 2, 3, 4, 5, 6])
         )
       end

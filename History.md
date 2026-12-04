@@ -91,14 +91,22 @@
   `IndexError` for an unknown label, and its `#delete_at_position` counts a negative position from the end and
   raises `IndexError` out of range. `#index_of`, `#uniq` and `#sort!` no longer pick the wrong row after `#[]=`
 * `DataFrame#delete_at_position` raises `IndexError` for a position before the first row, which it ignored
-* [Breaking change] A missing value (`nil` or NaN) in a category vector is still stored, but is no longer one of
-  `#contrast_code`'s categories: it has no variable, is never the default base category nor the reference of
-  deviation coding, and its rows are coded 0 in every scheme. `#min` and `#max` skip it, `#lt`, `#lteq`, `#mt` and
-  `#mteq` are false for it on either side, and `#sort` and `DataFrame#sort` put it first, like in a non-category
-  vector. Comparing with a missing value or a value that is not a category raises `ArgumentError`, and with a
-  category vector of another size `SizeError`. `#[]=` and `#set_at` accept a missing value. `#base_category=`
-  refuses one, and when `#rename_categories` or `#replace_values` turns the base category into one, the first
-  category that is not missing becomes the base category
+* [Breaking change] A missing value (`nil` or NaN) in a category vector is still stored, but is no longer a
+  category: `#categories` leaves it out, and `Vector.new`'s `:categories`, `#categories=`, `#add_category` and
+  `#rename_categories` raise `ArgumentError` when given one, while a vector holding one no longer needs it listed in
+  `:categories`. `#replace_values` can still replace values with one. `#frequencies` and `#describe` leave it out,
+  and `:fraction` and `:percentage` divide by the number of values that are not missing. In `#contrast_code` it has
+  no variable, is never the default base category nor the reference of deviation coding, and its rows are coded 0
+  in every scheme. `#lt`, `#lteq`, `#mt` and `#mteq` are false for it on either side, and `#sort` and
+  `DataFrame#sort` put it first, like in a non-category vector. Comparing with a missing value or a value that is
+  not a category raises `ArgumentError`, and with a category vector of another size `SizeError`. `#[]=` and
+  `#set_at` accept a missing value. `#base_category=` refuses one, and when `#replace_values` turns the base
+  category into one, the first category becomes the base category
+* [Breaking change] `#min` and `#max` of an ordered category vector return the smallest and largest value present,
+  or `nil` when there is none: they returned the first and last category, even one no value uses
+* `DataFrame#uniq` keeps a category vector one, with its categories, order, base category and coding scheme, and
+  returns a data frame when a single row is left, where it returned that row. `Vector#dup` keeps a category
+  vector's base category and coding scheme
 * `Vector#sort` on an unordered category vector sorts by category order, as `DataFrame#sort` already did, instead of
   raising `ArgumentError`
 * Category vectors and `CategoricalIndex` now share their category-code storage through the
@@ -110,16 +118,19 @@
   vector inherits from `Vector` now works on its values or raises:
   - Now work, where they raised `NoMethodError` or read every value as nil: `#<`, `#<=`, `#>`, `#>=` (like `#lt`,
     `#lteq`, `#mt`, `#mteq`), `#data` (a copy of the values), `#map!`, `#recode` and `#recode!` (which map the
-    categories, used or not, keep their order, and merge those mapped to the same value), `#delete_if`, `#keep_if`,
-    `#lag`, `#clone_structure` and `#detach_index` (whose values stay a category vector), `#splitted`,
-    `#split_by_separator`, `#split_by_separator_freq`, `#match`, `#any?`, `#all?`, `#verify`, `#value_counts`,
-    `#ranked` (by category order), `#index_of_max`, `#index_of_min` (by category order, like pandas `idxmax`),
-    `#max_index`, `#sorted_data`, `#minmax`, `#rolling_count`, `#jackknife` and `Marshal`
-  - `#count` takes a block, so `#proportion` no longer divides the size by the non-missing size; `#proportions` and
-    `#mode` leave missing values out; `#rolling_fillna` leaves a missing value with no value before it missing,
-    where it raised `ArgumentError` for 0; `#reorder!` moves the index with the values and keeps the categories and
-    their order, so `#reorder` and `#sort_by_index` no longer give values the wrong labels
-  - `#dup`, `#[]`, `#at`, `#uniq` and so `#head`, `#tail`, `#last`, `#get_sub_vector`, `#reindex`, `#factors` and
+    categories, used or not, keep their order, merge those mapped to the same value, make the values of one
+    mapped to nil missing and leave missing values as they are), `#delete_if`, `#keep_if`, `#lag`,
+    `#clone_structure` and `#detach_index` (whose values stay a category vector), `#splitted`, `#split_by_separator`,
+    `#split_by_separator_freq`, `#match`, `#any?`, `#all?`, `#verify`, `#ranked` (by category order),
+    `#index_of_max`, `#index_of_min` (by category order, like pandas `idxmax`), `#max_index`, `#sorted_data`,
+    `#minmax`, `#rolling_count`, `#jackknife` and `Marshal`
+  - `#value_counts` and `#proportions` count each category as `#frequencies` does, with 0 for a category no value
+    uses and missing values left out, and `#mode` returns the most frequent categories among the values present
+  - `#count` takes a block, so `#proportion` no longer divides the size by the non-missing size; `#rolling_fillna`
+    leaves a missing value with no value before it missing, where it raised `ArgumentError` for 0; `#reorder!`
+    moves the index with the values and keeps the categories and their order, so `#reorder` and `#sort_by_index`
+    no longer give values the wrong labels
+  - `#[]`, `#at`, `#uniq` and so `#head`, `#tail`, `#last`, `#get_sub_vector`, `#reindex`, `#factors` and
     `#replace_nils` keep the base category and the coding scheme, where they reset them to the defaults
   - Now raise `TypeError`, naming the method: arithmetic (`#+`, `#-`, `#*`, `#/`, `#%`, `#**`, `#abs`, `#add`,
     `#exp`, `#round`, `#sqrt`, and `#divide_or_zero` with a divisor other than zero, nil or NaN), the numeric

@@ -1,7 +1,8 @@
 module DaruLite
   # Storage shared by DaruLite::CategoryVector and DaruLite::CategoricalIndex:
   # each value is stored as the integer code of its category in @array, and @cat_hash maps
-  # every category, in code order, to the positions where it occurs.
+  # every category, in code order, to the positions where it occurs. A category vector also keeps its
+  # missing values (nil and NaN) in @cat_hash, though they are no categories.
   module CategoricalCodes
     # Returns an enumerator over the values, in the order they occur
     # @return [Enumerator] when no block is given
@@ -61,9 +62,9 @@ module DaruLite
       @array = map_cat_int.values_at(*data)
     end
 
-    # The categories in code order, for decoding: the category coded n is category_list[n]
+    # The values in code order, for decoding: the value coded n is category_list[n]
     def category_list
-      categories
+      @cat_hash.keys
     end
 
     def cat_from_int(code)

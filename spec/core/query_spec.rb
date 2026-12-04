@@ -236,11 +236,11 @@ describe "Arel-like syntax" do
         context "with missing values" do
           let(:dv) do
             DaruLite::Vector.new ['lo', 'hi', nil, Float::NAN], type: :category, ordered: true,
-                                                                categories: ['lo', nil, 'hi', Float::NAN]
+                                                                categories: ['lo', 'hi']
           end
           let(:comp) do
             DaruLite::Vector.new [nil, 'lo', 'lo', 'hi'], type: :category, ordered: true,
-                                                          categories: ['lo', nil, 'hi', Float::NAN]
+                                                          categories: ['lo', 'hi']
           end
 
           it "never orders a missing value before or after a category" do

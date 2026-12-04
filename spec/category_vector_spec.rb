@@ -218,6 +218,16 @@ describe DaruLite::CategoryVector do
     its(:ordered?) { is_expected.to eq true }
     its(:categories) { is_expected.to eq [:a, :b, :c, 1] }
     its(:name) { is_expected.to eq 'daru' }
+
+    context 'with a base category and a coding scheme' do
+      before do
+        dv.base_category = :c
+        dv.coding_scheme = :helmert
+      end
+
+      its(:base_category) { is_expected.to eq :c }
+      its(:coding_scheme) { is_expected.to eq :helmert }
+    end
   end
 
   context "#add_category" do
@@ -1682,14 +1692,14 @@ describe DaruLite::CategoryVector do
 
   context '#uniq' do
     let(:dv) do
-      DaruLite::Vector.new ['b', 'a', nil, 'b', 'a'], type: :category, name: :c, index: 11..15, categories: ['a', 'b', nil, 'z']
+      DaruLite::Vector.new ['b', 'a', nil, 'b', 'a'], type: :category, name: :c, index: 11..15, categories: ['a', 'b', 'z']
     end
     subject { dv.uniq }
 
     its(:type) { is_expected.to eq :category }
     its(:to_a) { is_expected.to eq ['b', 'a', nil] }
     its(:'index.to_a') { is_expected.to eq [11, 12, 13] }
-    its(:categories) { is_expected.to eq ['a', 'b', nil, 'z'] }
+    its(:categories) { is_expected.to eq ['a', 'b', 'z'] }
     its(:name) { is_expected.to eq :c }
   end
 
@@ -1850,12 +1860,6 @@ describe DaruLite::CategoryVector do
       expect(dv.base_category).to eq 'a'
     end
 
-    it 'moves to the first category that is not missing when #rename_categories makes it missing' do
-      dv.rename_categories 'a' => nil
-      expect(dv.base_category).to eq 'b'
-      expect(dv.contrast_code.vectors.to_a).to eq %w[_c]
-    end
-
     it 'moves to the first category that is not missing when #replace_values makes it missing' do
       dv.replace_values 'a', nil
       expect(dv.base_category).to eq 'b'
@@ -1923,7 +1927,7 @@ describe DaruLite::CategoryVector do
     end
 
     context 'ordered' do
-      let(:dv) { DaruLite::Vector.new [nil, 'b', 'a', nil], type: :category, ordered: true, categories: [nil, 'b', 'a'] }
+      let(:dv) { DaruLite::Vector.new [nil, 'b', 'a', nil], type: :category, ordered: true, categories: ['b', 'a'] }
 
       it 'skips them in #min and #max' do
         expect(dv.min).to eq 'b'
@@ -1937,12 +1941,82 @@ describe DaruLite::CategoryVector do
       end
 
       it 'sorts them first, like a non-category vector, and the other values by category' do
-        dv.categories = ['b', nil, 'a']
+        dv.categories = ['a', 'b']
         sorted = dv.sort
-        expect(sorted.to_a).to eq [nil, nil, 'b', 'a']
-        expect(sorted.index.to_a).to eq [0, 3, 1, 2]
-        expect(sorted.categories).to eq ['b', nil, 'a']
+        expect(sorted.to_a).to eq [nil, nil, 'a', 'b']
+        expect(sorted.index.to_a).to eq [0, 3, 2, 1]
+        expect(sorted.categories).to eq ['a', 'b']
       end
+    end
+  end
+
+  context 'missing values are not categories' do
+    let(:dv) { DaruLite::Vector.new ['lo', 'hi', nil, Float::NAN, 'lo'], type: :category, name: :v }
+
+    it 'leaves them out of #categories' do
+      expect(dv.categories).to eq %w[lo hi]
+      expect(dv.to_a).to eq ['lo', 'hi', nil, Float::NAN, 'lo']
+    end
+
+    it 'takes values with a missing value without listing it in :categories' do
+      vector = DaruLite::Vector.new ['lo', 'hi', nil], type: :category, categories: %w[hi lo], ordered: true
+      expect(vector.to_a).to eq ['lo', 'hi', nil]
+      expect(vector.categories).to eq %w[hi lo]
+      expect(vector.count_values(nil)).to eq 1
+    end
+
+    it 'refuses a missing value in :categories, #categories= and #add_category' do
+      expect { DaruLite::Vector.new ['lo', nil], type: :category, categories: ['lo', nil] }
+        .to raise_error(ArgumentError, 'A missing value (nil) cannot be a category')
+      expect { dv.categories = ['hi', 'lo', Float::NAN] }.to raise_error ArgumentError
+      expect { dv.add_category nil }.to raise_error ArgumentError
+      expect(dv.categories).to eq %w[lo hi]
+    end
+
+    it 'keeps them as values when the categories are reordered' do
+      dv.categories = %w[hi lo]
+      expect(dv.to_a).to eq ['lo', 'hi', nil, Float::NAN, 'lo']
+      expect(dv.positions(nil)).to eq [2]
+    end
+
+    it 'leaves them out of #frequencies' do
+      expect(dv.frequencies.to_h).to eq('lo' => 2, 'hi' => 1)
+      expect(dv.frequencies(:fraction).to_h).to eq('lo' => 2 / 3.0, 'hi' => 1 / 3.0)
+    end
+
+    it 'leaves them out of #describe' do
+      described = dv.describe
+      expect(described[:categories]).to eq 2
+      expect(described[:min_freq]).to eq 1
+      expect(described[:min_category]).to eq 'hi'
+    end
+
+    it 'refuses to rename a category to one' do
+      expect { dv.rename_categories 'lo' => nil }.to raise_error ArgumentError
+      expect(dv.to_a).to eq ['lo', 'hi', nil, Float::NAN, 'lo']
+      expect(dv.categories).to eq %w[lo hi]
+    end
+
+    it 'lets #replace_values replace a category with one' do
+      dv.replace_values 'lo', nil
+      expect(dv.to_a).to eq ['lo', 'hi', nil, Float::NAN, 'lo'].map { |value| value == 'lo' ? nil : value }
+      expect(dv.categories).to eq %w[hi]
+      expect(dv.base_category).to eq 'hi'
+    end
+  end
+
+  context '#min and #max with categories no value uses' do
+    let(:dv) { DaruLite::Vector.new %w[b c b], type: :category, categories: %w[a b c d], ordered: true }
+
+    it 'return the smallest and largest values present' do
+      expect(dv.min).to eq 'b'
+      expect(dv.max).to eq 'c'
+    end
+
+    it 'return nil when there is no value' do
+      empty = DaruLite::Vector.new [nil], type: :category, categories: %w[a b], ordered: true
+      expect(empty.min).to be_nil
+      expect(empty.max).to be_nil
     end
   end
 
@@ -1965,7 +2039,7 @@ describe DaruLite::CategoryVector do
     let(:dv) do
       DaruLite::Vector.new(
         [:b, :a, nil, :b, :c], type: :category, name: :x, index: %i[p q r s t],
-                               categories: [:c, :b, :a, :d, nil], ordered: true
+                               categories: [:c, :b, :a, :d], ordered: true
       ).tap do |vector|
         vector.base_category = :a
         vector.coding_scheme = :deviation
@@ -1975,7 +2049,7 @@ describe DaruLite::CategoryVector do
     shared_examples 'a category vector like dv' do
       it { is_expected.to be_an_instance_of described_class }
       its(:name) { is_expected.to eq :x }
-      its(:categories) { is_expected.to eq [:c, :b, :a, :d, nil] }
+      its(:categories) { is_expected.to eq [:c, :b, :a, :d] }
       its(:ordered?) { is_expected.to be true }
       its(:base_category) { is_expected.to eq :a }
       its(:coding_scheme) { is_expected.to eq :deviation }
@@ -1990,7 +2064,7 @@ describe DaruLite::CategoryVector do
         jackknife keep_if labels labels= lag last match max_by method_missing min_by name name= nm_dtype numeric?
         object? only_numerics proportion recode recode! reindex rename reorder replace_nils replace_nils! reset_index!
         rolling_fillna sample_with_replacement sample_without_replacement sort_by_index split_by_separator
-        split_by_separator_freq splitted summary tail to_df to_h to_json to_matrix to_s value_counts verify where
+        split_by_separator_freq splitted summary tail to_df to_h to_json to_matrix to_s verify where
       ]
       # Leave out the methods of Object and of the modules other libraries add to it
       vector_methods = DaruLite::Vector.public_instance_methods.select do |method|
@@ -2041,7 +2115,7 @@ describe DaruLite::CategoryVector do
     end
 
     context '#minmax' do
-      it { expect(dv.minmax).to eq %i[c d] }
+      it { expect(dv.minmax).to eq %i[c a] }
       it { expect { dv.tap { |vector| vector.ordered = false }.minmax }.to raise_error ArgumentError }
     end
 
@@ -2061,10 +2135,21 @@ describe DaruLite::CategoryVector do
       it { expect(dv.any? { |value| value == :c }).to be true }
       it { expect(dv.all? { |value| value == :c }).to be false }
       it { expect(dv.verify { |value| value == :b }).to eq(1 => :a, 2 => nil, 4 => :c) }
-      it { expect(dv.value_counts.to_h).to eq(b: 2, a: 1, nil => 1, c: 1) }
-      it { expect(dv.proportions).to eq(b: 0.5, a: 0.25, c: 0.25) }
+      it { expect(dv.value_counts.to_h).to eq(c: 1, b: 2, a: 1, d: 0) }
+      it { expect(dv.value_counts.to_h).to eq dv.frequencies.to_h }
+      it { expect(dv.proportions).to eq(c: 0.25, b: 0.5, a: 0.25, d: 0.0) }
       it { expect(dv.mode).to eq :b }
       it { expect(DaruLite::Vector.new([nil, nil, :a], type: :category).mode).to eq :a }
+      it { expect(DaruLite::Vector.new([nil, nil], type: :category).mode).to be_nil }
+      it { expect(DaruLite::Vector.new([:a, :b, nil, nil], type: :category).mode.to_a).to eq %i[a b] }
+
+      context 'with a NaN' do
+        let(:with_nan) { DaruLite::Vector.new [:a, Float::NAN, :a, :b], type: :category }
+
+        it { expect(with_nan.value_counts.to_h).to eq(a: 2, b: 1) }
+        it { expect(with_nan.proportions).to eq(a: 2 / 3.0, b: 1 / 3.0) }
+        it { expect(with_nan.mode).to eq :a }
+      end
       it { expect(dv.sorted_data).to eq [nil, :c, :b, :b, :a] }
       it { expect(dv.sorted_data { |a, b| b.to_s <=> a.to_s }).to eq [:c, :b, :b, :a, nil] }
       it { expect(dv.jackknife(b_share: ->(v) { v.count { |value| value == :b }.to_f })[:b_share].size).to eq 5 }
@@ -2092,8 +2177,8 @@ describe DaruLite::CategoryVector do
       it { expect(dv.index_of_min(3)).to eq %i[t p s] }
       it { expect(dv.index_of_max { |a, b| a.to_s <=> b.to_s }).to eq :t }
       it { expect(dv.tap { |vector| vector.ordered = false }.index_of_max).to eq :q }
-      it { expect(dv.max_index.to_h).to eq(nil => :d) }
-      it { expect(dv.tap { |vector| vector.categories = [:d, :c, :b, :a, nil] }.max_index.to_h).to eq(q: :a) }
+      it { expect(dv.max_index.to_h).to eq(q: :a) }
+      it { expect(dv.tap { |vector| vector.categories = [:a, :b, :c, :d] }.max_index.to_h).to eq(t: :c) }
     end
 
     context '#lag' do
@@ -2138,7 +2223,7 @@ describe DaruLite::CategoryVector do
 
       it { is_expected.to be dv }
       its(:to_a) { is_expected.to eq ['b', 'a', nil, 'b', 'c'] }
-      its(:categories) { is_expected.to eq ['c', 'b', 'a', 'd', nil] }
+      its(:categories) { is_expected.to eq ['c', 'b', 'a', 'd'] }
       its(:base_category) { is_expected.to eq 'a' }
       its(:coding_scheme) { is_expected.to eq :deviation }
       its(:ordered?) { is_expected.to be true }
@@ -2147,8 +2232,15 @@ describe DaruLite::CategoryVector do
         subject { dv.map! { |value| value == :a ? :b : value } }
 
         its(:to_a) { is_expected.to eq [:b, :b, nil, :b, :c] }
-        its(:categories) { is_expected.to eq [:c, :b, :d, nil] }
+        its(:categories) { is_expected.to eq [:c, :b, :d] }
         its(:base_category) { is_expected.to eq :b }
+      end
+
+      context 'mapping a category to nil' do
+        subject { dv.map! { |value| value == :c ? nil : value } }
+
+        its(:to_a) { is_expected.to eq [:b, :a, nil, :b, nil] }
+        its(:categories) { is_expected.to eq %i[b a d] }
       end
     end
 
@@ -2163,7 +2255,7 @@ describe DaruLite::CategoryVector do
     end
 
     context '#recode!' do
-      it { expect(dv.recode!(&:to_s).to_a).to eq ['b', 'a', '', 'b', 'c'] }
+      it { expect(dv.recode!(&:to_s).to_a).to eq ['b', 'a', nil, 'b', 'c'] }
     end
 
     context '#detach_index' do
@@ -2173,7 +2265,7 @@ describe DaruLite::CategoryVector do
       its(:'index.to_a') { is_expected.to eq [0, 1, 2, 3, 4] }
       it { expect(subject[:index].to_a).to eq %i[p q r s t] }
       it { expect(subject[:values].to_a).to eq [:b, :a, nil, :b, :c] }
-      it { expect(subject[:values].categories).to eq [:c, :b, :a, :d, nil] }
+      it { expect(subject[:values].categories).to eq [:c, :b, :a, :d] }
     end
 
     context '#rolling_fillna' do

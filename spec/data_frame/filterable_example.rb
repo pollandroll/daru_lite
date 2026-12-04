@@ -39,6 +39,34 @@ shared_examples_for 'a filterable DataFrame' do
       its(:'c.to_a') { is_expected.to eq %w[a b] }
       its(:'index.to_a') { is_expected.to eq [0, 1] }
     end
+
+    context 'on a frame with a category vector' do
+      let(:category) do
+        DaruLite::Vector.new(%w[a a b], type: :category, categories: %w[b a z], ordered: true).tap do |vector|
+          vector.base_category = 'a'
+          vector.coding_scheme = :deviation
+        end
+      end
+      let(:df) { DaruLite::DataFrame.new(c: category, x: DaruLite::Vector.new([1, 1, 2])) }
+
+      it 'keeps the vector a category one, with its categories, order, base category and coding scheme' do
+        uniq = df.uniq
+        expect(uniq[:c].to_a).to eq %w[a b]
+        expect(uniq[:c].type).to eq :category
+        expect(uniq[:c].categories).to eq %w[b a z]
+        expect(uniq[:c].ordered?).to be true
+        expect(uniq[:c].base_category).to eq 'a'
+        expect(uniq[:c].coding_scheme).to eq :deviation
+        expect(uniq.index.to_a).to eq [0, 2]
+      end
+
+      it 'returns a data frame when a single row is left' do
+        single = DaruLite::DataFrame.new(c: DaruLite::Vector.new(%w[a a], type: :category)).uniq
+        expect(single).to be_a DaruLite::DataFrame
+        expect(single[:c].type).to eq :category
+        expect(single[:c].to_a).to eq %w[a]
+      end
+    end
   end
 
   describe "#filter" do
