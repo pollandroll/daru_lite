@@ -7,30 +7,30 @@ module DaruLite
           # Sample variance with denominator (N-1)
           def variance_sample(m = nil)
             m ||= mean
-            sum_of_squares(m).quo(size - count_values(*DaruLite::MISSING_VALUES) - 1)
+            sum_of_squares(m).quo(non_missing_size - 1)
           end
 
           # Population variance with denominator (N)
           def variance_population(m = nil)
             m ||= mean
-            sum_of_squares(m).quo(size - count_values(*DaruLite::MISSING_VALUES)).to_f
+            sum_of_squares(m).quo(non_missing_size).to_f
           end
 
           # Sample covariance with denominator (N-1)
           def covariance_sample(other)
             size == other.size or raise ArgumentError, 'size of both the vectors must be equal'
-            covariance_sum(other) / (size - count_values(*DaruLite::MISSING_VALUES) - 1)
+            covariance_sum(other) / (non_missing_size - 1)
           end
 
           # Population covariance with denominator (N)
           def covariance_population(other)
             size == other.size or raise ArgumentError, 'size of both the vectors must be equal'
-            covariance_sum(other) / (size - count_values(*DaruLite::MISSING_VALUES))
+            covariance_sum(other) / non_missing_size
           end
 
           def sum_of_squares(m = nil)
             m ||= mean
-            reject_values(*DaruLite::MISSING_VALUES).data.inject(0) do |memo, val|
+            non_missing_data.inject(0) do |memo, val|
               memo + ((val - m)**2)
             end
           end
@@ -48,22 +48,22 @@ module DaruLite
           # Calculate skewness using (sigma(xi - mean)^3)/((N)*std_dev_sample^3)
           def skew(m = nil)
             m ||= mean
-            th  = reject_values(*DaruLite::MISSING_VALUES).data.inject(0) { |memo, val| memo + ((val - m)**3) }
-            th.quo((size - indexes(*DaruLite::MISSING_VALUES).size) * (standard_deviation_sample(m)**3))
+            th  = non_missing_data.inject(0) { |memo, val| memo + ((val - m)**3) }
+            th.quo(non_missing_size * (standard_deviation_sample(m)**3))
           end
 
           def kurtosis(m = nil)
             m ||= mean
-            fo  = reject_values(*DaruLite::MISSING_VALUES).data.inject(0) { |a, x| a + ((x - m)**4) }
-            fo.quo((size - indexes(*DaruLite::MISSING_VALUES).size) * (standard_deviation_sample(m)**4)) - 3
+            fo  = non_missing_data.inject(0) { |a, x| a + ((x - m)**4) }
+            fo.quo(non_missing_size * (standard_deviation_sample(m)**4)) - 3
           end
 
           def average_deviation_population(m = nil)
             must_be_numeric!
             m ||= mean
-            reject_values(*DaruLite::MISSING_VALUES).data.inject(0) do |memo, val|
+            non_missing_data.inject(0) do |memo, val|
               (val - m).abs + memo
-            end.quo(size - count_values(*DaruLite::MISSING_VALUES))
+            end.quo(non_missing_size)
           end
 
           alias sdp standard_deviation_population

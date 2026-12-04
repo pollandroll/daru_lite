@@ -64,13 +64,14 @@ module DaruLite
           slice_vector(dv, positions, dv.index.reorder(positions))
         end
 
+        # Walks positions rather than labels, so it works for every kind of index, a CategoricalIndex
+        # that repeats a label included.
         def vector_apply_where(dv, bool_array)
-          labels    = dv.index.to_a
-          new_index = matching_positions(dv.size, bool_array).map { |i| labels[i] }
-          all_index = dv.index
-          all_data  = all_index.map { |idx| new_index.include?(idx) ? yield(dv[idx]) : dv[idx] }
+          data = dv.to_a.dup
+          matching_positions(dv.size, bool_array).each { |i| data[i] = yield(data[i]) }
+          assert_known_categories(dv, data) if dv.category?
 
-          build_like(dv, all_data, dv.index.class.new(all_index))
+          build_like(dv, data, dv.index.dup)
         end
 
         private
@@ -94,11 +95,23 @@ module DaruLite
         def build_like(dv, data, index)
           return DaruLite::Vector.new(data, index: index, name: dv.name) unless dv.category?
 
+          # Keep every category of the source, in its order, including those no value uses any more; a missing
+          # value apply_where set comes after them
+          categories = dv.categories | data.select { |value| DaruLite.missing?(value) }
           vector = DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
-                                              categories: dv.categories, ordered: dv.ordered?
+                                              categories: categories, ordered: dv.ordered?
           vector.base_category = dv.base_category
           vector.coding_scheme = dv.coding_scheme
           vector
+        end
+
+        # A category vector only takes values that are already categories, or missing values
+        def assert_known_categories(dv, data)
+          unknown = data.uniq.reject { |value| DaruLite.missing?(value) } - dv.categories
+          return if unknown.empty?
+
+          raise ArgumentError, "Cannot set a value that is not a category (#{unknown.map(&:inspect).join(', ')}): " \
+                               'add it with #add_category first'
         end
       end
     end

@@ -29,7 +29,7 @@ module DaruLite
       #   #   skew: 0.0000
       #   #   kurtosis: -2.3333
       def summary(indent_level = 0)
-        non_missing = size - count_values(*DaruLite::MISSING_VALUES)
+        non_missing = non_missing_size
         summary = ('  =' * indent_level) + "= #{name}" \
                                            "\n  n :#{size}" \
                                            "\n  non-missing:#{non_missing}"

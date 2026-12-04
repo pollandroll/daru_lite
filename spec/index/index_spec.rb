@@ -288,6 +288,17 @@ describe DaruLite::Index do
     end
   end
 
+  describe "#subset_slice" do
+    let(:idx) { described_class.new [:a, :b, :c, :d] }
+
+    it { expect(idx.subset_slice(:b, :c).to_a).to eq [:b, :c] }
+    it { expect(idx.subset_slice(1, 2).to_a).to eq [:b, :c] }
+
+    context "without an end" do
+      it { expect(idx.subset_slice(:b).to_a).to eq [:b, :c, :d] }
+    end
+  end
+
   context "#at" do
     let(:idx) { described_class.new [:a, :b, 1 ] }
 
@@ -407,6 +418,15 @@ describe DaruLite::Index do
     let(:index) { described_class.new([:a, :b, 1, 2]) }
 
     it { is_expected.to eq(described_class.new([:a, 1, 2])) }
+  end
+
+  describe '#reorder' do
+    subject { index.reorder([2, 0]) }
+
+    let(:index) { described_class.new([:a, :b, :c], name: :letters) }
+
+    it { is_expected.to eq(described_class.new([:c, :a])) }
+    its(:name) { is_expected.to eq(:letters) }
   end
 
   describe '#add' do

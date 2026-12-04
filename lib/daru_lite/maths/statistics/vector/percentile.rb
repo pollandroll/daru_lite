@@ -34,7 +34,7 @@ module DaruLite
 
             sorted = reject_values(*DaruLite::MISSING_VALUES).to_a.sort
 
-            v = ((size - count_values(*DaruLite::MISSING_VALUES)) * q).quo(100)
+            v = (non_missing_size * q).quo(100)
             if v.to_i == v
               (sorted[(v - 0.5).to_i].to_f + sorted[[(v + 0.5).to_i, sorted.size - 1].min]).quo(2)
             else
@@ -44,7 +44,7 @@ module DaruLite
 
           def linear_percentile(q)
             sorted = reject_values(*DaruLite::MISSING_VALUES).to_a.sort
-            index = (q / 100.0) * ((size - count_values(*DaruLite::MISSING_VALUES)) + 1)
+            index = (q / 100.0) * (non_missing_size + 1)
 
             k = index.truncate
             d = index % 1

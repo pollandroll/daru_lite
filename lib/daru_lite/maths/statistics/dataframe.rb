@@ -122,9 +122,8 @@ module DaruLite
         #   #   five       0.25                0.25
         #   #   six        0.2                 0.2
         def percent_change(periods = 1)
-          df_numeric = only_numerics.vectors.to_a
-          df = DaruLite::DataFrame.new({}, order: @order, index: @index, name: @name)
-          df_numeric.each do |vec|
+          df = DaruLite::DataFrame.new({}, index: @index, name: @name)
+          numeric_vectors.each do |vec|
             df[vec] = self[vec].percent_change periods
           end
           df
@@ -145,7 +144,7 @@ module DaruLite
             end
           end
 
-          DaruLite::DataFrame.rows(mat_rows, index: numeric_vectors, order: numeric_vectors)
+          DaruLite::DataFrame.rows(mat_rows, index: vectors, order: vectors)
         end
 
         alias cov covariance
@@ -156,7 +155,8 @@ module DaruLite
           deviation_products = standard_deviation.transpose * standard_deviation
           corr_arry = cov.to_matrix.combine(deviation_products) { |covariance, product| covariance / product }.to_a
 
-          DaruLite::DataFrame.rows(corr_arry, index: numeric_vectors, order: numeric_vectors)
+          names = numeric_vectors
+          DaruLite::DataFrame.rows(corr_arry, index: names, order: names)
         end
 
         alias corr correlation
@@ -164,12 +164,10 @@ module DaruLite
         private
 
         def apply_method_to_numerics(method, *)
-          numerics = @data.each_with_index
-                          .map { |v, position| [@vectors.to_a[position], v] }
-                          .select { |_n, v| v.numeric? }
-          computed = numerics.map { |_n, v| v.send(method, *) }
+          numerics = each_vector_with_index.select { |v, _n| v.numeric? }
+          computed = numerics.map { |v, _n| v.send(method, *) }
 
-          DaruLite::DataFrame.new(computed, index: @index, order: numerics.map(&:first), clone: false)
+          DaruLite::DataFrame.new(computed, index: @index, order: numerics.map(&:last), clone: false)
         end
 
         def vector_cov(v1a, v2a)

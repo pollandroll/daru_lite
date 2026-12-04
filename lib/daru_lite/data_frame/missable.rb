@@ -53,7 +53,7 @@ module DaruLite
       # treated as 'missing'. The default missing value is *nil*.
       def missing_values_rows(missing_values = [nil])
         number_of_missing = each_row.map do |row|
-          row.indexes(*missing_values).size
+          row.count_values(*missing_values)
         end
 
         DaruLite::Vector.new number_of_missing, index: @index, name: "#{@name}_missing_rows"

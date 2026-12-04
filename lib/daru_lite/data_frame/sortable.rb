@@ -182,15 +182,9 @@ module DaruLite
 
       private
 
-      # Resolve a sort-key name to a single integer position. A MultiIndex with duplicate tuples
-      # maps a name to several positions; sorting by such a key uses the first match.
-      def sort_vector_position(name)
-        @vectors.is_a?(MultiIndex) ? @vectors.positions_for(name).first : @vectors[name]
-      end
-
       def convert_categorical_vectors(names)
         names.filter_map do |n|
-          position = sort_vector_position(n)
+          position = vector_position(n)
           vector = @data[position]
           next unless vector.category?
 
@@ -255,7 +249,7 @@ module DaruLite
         handle_nils = sort_coerce_boolean opts, :handle_nils, false, vector_order.size
 
         by_blocks = vector_order.map { |v| (opts[:by] || {})[v] }
-        vector_locs = vector_order.map { |v| sort_vector_position(v) }
+        vector_locs = vector_order.map { |v| vector_position(v) }
 
         lambda do |index1, index2|
           # Build left and right array to compare two rows

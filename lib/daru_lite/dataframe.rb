@@ -142,9 +142,6 @@ module DaruLite
     # The name of the DataFrame
     attr_reader :name
 
-    # The number of rows present in the DataFrame
-    attr_reader :size
-
     # DataFrame basically consists of an Array of Vector objects.
     # These objects are indexed by row and column by vectors and index Index objects.
     #
@@ -249,9 +246,7 @@ module DaruLite
         initialize_from_hash source, vectors, index, opts
       end
 
-      set_size
       validate
-      update
     end
 
     # Access a row or set/create a row. Refer #[] and #[]= docs for details.
@@ -267,12 +262,10 @@ module DaruLite
     def delete_vector(vector)
       raise IndexError, "Vector #{vector} does not exist." unless @vectors.include?(vector)
 
-      # Delete the first matching column by position: a MultiIndex with duplicate tuples resolves a
-      # name to several positions, and removing every duplicate name would desync @vectors from @data.
-      # Reuse the index's own #delete_at, which preserves the index type.
-      position = @vectors.is_a?(MultiIndex) ? @vectors.positions_for(vector).first : @vectors[vector]
-      @data.delete_at(position)
-      @vectors = @vectors.delete_at(position)
+      # A repeated name deletes every column it labels. #reorder keeps the index type.
+      positions = vector_positions(vector)
+      @vectors = @vectors.reorder((0...@vectors.size).to_a - positions)
+      positions.sort.reverse_each { |position| @data.delete_at(position) }
 
       self
     end
@@ -294,8 +287,6 @@ module DaruLite
       each_vector do |vector|
         vector.delete_at idx
       end
-
-      set_size
     end
 
     # Delete a row based on its position
@@ -306,8 +297,6 @@ module DaruLite
 
       @index = @index.delete_at(position)
       each_vector { |vector| vector.delete_at_position(position) }
-
-      set_size
     end
 
     # Creates a DataFrame with the random data, of n size.
@@ -320,7 +309,6 @@ module DaruLite
         n.times do
           df_boot.add_row(row[rand(n)])
         end
-        df_boot.update
       end
     end
 
@@ -361,6 +349,7 @@ module DaruLite
     def nrows
       @index.size
     end
+    alias size nrows
 
     # The number of vectors
     def ncols
@@ -466,7 +455,7 @@ module DaruLite
 
     def ==(other)
       self.class == other.class   &&
-        @size    == other.size    &&
+        size     == other.size    &&
         @index   == other.index   &&
         @vectors == other.vectors &&
         # Compare columns by position: name-based access is ambiguous (and recurses infinitely)
@@ -586,12 +575,14 @@ module DaruLite
       # FIXME: fix this jugaad. need to make changes in Indexing itself.
       begin
         pos = @vectors[name]
+        # A partial MultiIndex key, a duplicated tuple or a repeated CategoricalIndex label
+        several = pos.is_a?(DaruLite::Index) || pos.is_a?(Array)
       rescue IndexError
         pos = name
       end
 
-      if pos.is_a?(DaruLite::Index)
-        assign_multiple_vectors name, pos, v
+      if several
+        assign_multiple_vectors name, v
       elsif pos == name &&
             (@vectors.include?(name) || (pos.is_a?(Integer) && pos < @data.size))
 
@@ -601,11 +592,10 @@ module DaruLite
       end
     end
 
-    # Assign +v+ to every column matching +name+ (a partial key, or a full MultiIndex tuple that is
-    # duplicated across several positions). For a MultiIndex, resolve to positions directly: a
-    # duplicated tuple re-looked-up by name would return a MultiIndex instead of an integer.
-    def assign_multiple_vectors(name, pos, v)
-      positions = @vectors.is_a?(MultiIndex) ? @vectors.positions_for(name.flatten) : pos.map { |p| @vectors[p] }
+    # Assign +v+ to every column matching +name+: a partial MultiIndex key, a duplicated
+    # tuple or a label a CategoricalIndex repeats
+    def assign_multiple_vectors(name, v)
+      positions = vector_positions(name)
       # Give all but the first match an independent copy so duplicate columns don't share one
       # Vector instance (a later cell mutation would otherwise leak across both).
       positions.each_with_index { |position, i| @data[position] = i.zero? ? v : v.dup }
@@ -621,7 +611,6 @@ module DaruLite
 
       @index = vec.index
       assign_or_add_vector name, vec
-      set_size
 
       @data.map! { |v| v.empty? ? v.reindex(@index) : v }
     end
@@ -640,23 +629,19 @@ module DaruLite
       # so that index-by-index assignment is avoided when possible.
       return vector.dup if vector.index == @index
 
-      DaruLite::Vector.new([], name: coerce_name(name), index: @index).tap do |v|
-        @index.each do |idx|
-          v[idx] = vector.index.include?(idx) ? vector[idx] : nil
-        end
-      end
+      reindex_vector(vector, coerce_name(name))
     end
 
     def prepare_enum_for_insert(name, enum)
-      if @size != enum.size
-        raise "Specified vector of length #{enum.size} cannot be inserted in DataFrame of size #{@size}"
+      if size != enum.size
+        raise "Specified vector of length #{enum.size} cannot be inserted in DataFrame of size #{size}"
       end
 
       DaruLite::Vector.new(enum, name: coerce_name(name), index: @index)
     end
 
     def prepare_value_for_insert(name, value)
-      DaruLite::Vector.new(Array(value) * @size, name: coerce_name(name), index: @index)
+      DaruLite::Vector.new(Array(value) * size, name: coerce_name(name), index: @index)
     end
 
     def insert_or_modify_row(indexes, vector)
@@ -669,8 +654,6 @@ module DaruLite
         vec.send(:set, indexes, vector.at(pos))
       end
       @index = @data[0].index
-
-      set_size
     end
 
     def create_empty_vectors(vectors, index)
@@ -695,17 +678,13 @@ module DaruLite
 
     def validate_vector_sizes
       @data.each do |vector|
-        raise IndexError, 'Expected vectors with equal length' if vector.size != @size
+        raise IndexError, 'Expected vectors with equal length' if vector.size != size
       end
     end
 
     def validate
       validate_labels
       validate_vector_sizes
-    end
-
-    def set_size
-      @size = @index.size
     end
 
     def named_index_for(index)
@@ -722,17 +701,34 @@ module DaruLite
       vectors = source.keys if vectors.nil?
 
       @vectors =
-        if vectors.is_a?(Index) || vectors.is_a?(MultiIndex)
+        if vectors.is_a?(Index)
           vectors
         else
           DaruLite::Index.new((vectors + (source.keys - vectors)).uniq)
         end
     end
 
-    def all_vectors_have_equal_indexes?(source)
-      idx = source.values[0].index
+    def vectors_share_index?(vectors)
+      first_index = vectors.first.index
+      vectors.all? { |vector| first_index == vector.index }
+    end
 
-      source.values.all? { |vector| idx == vector.index }
+    # Every position a column name labels: a partial MultiIndex key, a duplicated tuple or a label a
+    # CategoricalIndex repeats maps to several
+    # @raise [IndexError] when the name labels no column
+    def vector_positions(name)
+      Array(@vectors.pos(name))
+    end
+
+    # The single position of a column name; a name that labels several columns is ambiguous
+    def vector_position(name)
+      # Unlike #[], a name that is not a label is not read as a position
+      raise IndexError, "Specified vector #{name} does not exist" unless @vectors.include?(name)
+
+      positions = vector_positions(name)
+      raise ArgumentError, "The vector label #{name.inspect} is not unique" if positions.size > 1
+
+      positions.first
     end
 
     def coerce_name(potential_name)
@@ -774,13 +770,12 @@ module DaruLite
       # MultiIndex tuples would collapse into a single hash entry and corrupt the columns.
       @vectors = Index.coerce(vectors)
 
-      first_index = source.first.index
-      vectors_have_same_index = source.all? { |vector| first_index == vector.index }
+      vectors_have_same_index = vectors_share_index?(source)
 
       clone = opts[:clone] != false
       clone = true unless index || vectors_have_same_index
 
-      @index = deduce_index_from_vectors(index, source, first_index, vectors_have_same_index)
+      @index = deduce_index_from_vectors(index, source, vectors_have_same_index)
 
       @data =
         if !clone
@@ -788,24 +783,24 @@ module DaruLite
         elsif vectors_have_same_index
           source.map(&:dup)
         else
-          source.map.with_index { |vector, position| reindex_vector(vector, @vectors.to_a[position]) }
+          source.zip(@vectors.to_a).map { |vector, name| reindex_vector(vector, name) }
         end
     end
 
-    def deduce_index_from_vectors(index, source, first_index, vectors_have_same_index)
+    def deduce_index_from_vectors(index, source, vectors_have_same_index)
       if index
         Index.coerce(index)
       elsif vectors_have_same_index
-        first_index.dup
+        source.first.index.dup
       else
         DaruLite::Index.new(source.map { |vector| vector.index.to_a }.flatten.uniq.sort)
       end
     end
 
+    # A copy of +vector+ aligned on @index by label, nil where the vector has no such label
     def reindex_vector(vector, name)
-      DaruLite::Vector.new([], name: name, index: @index).tap do |new_vector|
-        @index.each { |idx| new_vector[idx] = vector.index.include?(idx) ? vector[idx] : nil }
-      end
+      values = @index.map { |idx| vector.index.include?(idx) ? vector[idx] : nil }
+      DaruLite::Vector.new(values, name: name, index: @index)
     end
 
     def initialize_from_array_of_hashes(source, vectors, index, _opts)
@@ -835,12 +830,12 @@ module DaruLite
     end
 
     def initialize_from_hash_with_vectors(source, index, opts)
-      vectors_have_same_index = all_vectors_have_equal_indexes?(source)
+      vectors_have_same_index = vectors_share_index?(source.values)
 
       clone = opts[:clone] != false
       clone = true unless index || vectors_have_same_index
 
-      @index = deduce_index index, source, vectors_have_same_index
+      @index = deduce_index_from_vectors(index, source.values, vectors_have_same_index)
 
       # MultiIndex#to_a is costly: compute the column labels once.
       names = @vectors.to_a
@@ -874,17 +869,6 @@ module DaruLite
       raise ArgumentError, ":order includes vectors not present in the source: #{missing.map(&:inspect).join(', ')}"
     end
 
-    def deduce_index(index, source, vectors_have_same_index)
-      if !index.nil?
-        Index.coerce index
-      elsif vectors_have_same_index
-        source.values[0].index.dup
-      else
-        all_indexes = source.values.map { |v| v.index.to_a }.flatten.uniq.sort # sort only if missing indexes detected
-        DaruLite::Index.new all_indexes
-      end
-    end
-
     # Each copy is named after its column label, so that extraction (df[:b], df[:a, :one]) returns
     # a vector named after its column whatever the source vector was called.
     def clone_vectors(columns, names, vectors_have_same_index)
@@ -894,11 +878,7 @@ module DaruLite
         if vectors_have_same_index
           column.dup.tap { |copy| copy.name = coerce_name(name) }
         else
-          DaruLite::Vector.new([], name: coerce_name(name), index: @index).tap do |v|
-            @index.each do |idx|
-              v[idx] = column.index.include?(idx) ? column[idx] : nil
-            end
-          end
+          reindex_vector(column, coerce_name(name))
         end
       end
     end

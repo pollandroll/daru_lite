@@ -177,17 +177,9 @@ module DaruLite
       end
     end
 
-    def subset_slice(*args)
-      start = args[0]
-      en = args[1]
-
-      if start.is_a?(Integer) && en.is_a?(Integer)
-        Index.new @keys[start..en]
-      else
-        start_idx = @relation_hash[start]
-        en_idx    = @relation_hash[en]
-        Index.new @keys[start_idx..en_idx]
-      end
+    # Without +en+, slices from +start+ to the end of the index
+    def subset_slice(start, en = nil)
+      Index.new preprocess_range(start..en)
     end
 
     # Produce new index from the set union of two indexes.
@@ -280,7 +272,7 @@ module DaruLite
 
     def reorder(new_order)
       from = to_a
-      self.class.new(new_order.map { |i| from[i] })
+      self.class.new(new_order.map { |i| from[i] }).tap { |index| index.name = name }
     end
 
     # Sorts a `Index`, according to its values. Defaults to ascending order
