@@ -33,6 +33,10 @@
   `CategoricalIndex` became a plain `Index` without its name when some values were kept
 * Fixed `DataFrame#map!` returning `nil` and leaving the data frame unchanged when given an unknown axis: it now
   raises `ArgumentError`, like `#map`, `#each` and `#collect`
+* Fixed `Index#is_values` and `#sort` raising `NoMethodError` on a `CategoricalIndex` or a `MultiIndex`. `#sort`
+  now keeps the index's name
+* `CategoricalIndex#sort` sorts by category like pandas: numbers first, then the other values, each sorted, and
+  `nil` and NaN last in either direction, so an index of mixed types no longer raises
 * [Breaking change] A vector label repeated by a `CategoricalIndex`, by duplicate `MultiIndex` tuples or by a
   partial `MultiIndex` key now behaves like pandas:
   - `DataFrame#delete_vector` deletes every vector with that label: it deleted only the first, or raised
@@ -77,11 +81,76 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* Fixed DataFrame operations on a category vector, which read values a category vector does not store:
+  `#group_by`, `#pivot_table`, `#uniq` and `Vector#to_df` read them all as nil, and `#add_row`, `#row[]=`,
+  `#delete_row`, `#keep_row_if`, `#set_index` and `#create_sql` raised `NoMethodError`. `Vector#index_of`, `#uniq`,
+  `#concat`, `#delete_at`, `#delete_at_position`, `#each_with_index`, `#in` and `#db_type` work on a category vector,
+  and `#to_df` keeps it one. A new row adds a value that is not a category as the last category; changing an
+  existing row to such a value raises `ArgumentError`, like `Vector#[]=`, before any vector of the row changes.
+  A category vector's `#delete_at` deletes every value of a label a `CategoricalIndex` repeats and raises
+  `IndexError` for an unknown label, and its `#delete_at_position` counts a negative position from the end and
+  raises `IndexError` out of range. `#index_of`, `#uniq` and `#sort!` no longer pick the wrong row after `#[]=`
+* `DataFrame#delete_at_position` raises `IndexError` for a position before the first row, which it ignored
+* [Breaking change] A missing value (`nil` or NaN) in a category vector is still stored, but is no longer a
+  category: `#categories` leaves it out, and `Vector.new`'s `:categories`, `#categories=`, `#add_category` and
+  `#rename_categories` raise `ArgumentError` when given one, while a vector holding one no longer needs it listed in
+  `:categories`. `#replace_values` can still replace values with one. `#frequencies` and `#describe` leave it out,
+  and `:fraction` and `:percentage` divide by the number of values that are not missing. In `#contrast_code` it has
+  no variable, is never the default base category nor the reference of deviation coding, and its rows are coded 0
+  in every scheme. `#lt`, `#lteq`, `#mt` and `#mteq` are false for it on either side, and `#sort` and
+  `DataFrame#sort` put it first, like in a non-category vector. Comparing with a missing value or a value that is
+  not a category raises `ArgumentError`, and with a category vector of another size `SizeError`. `#[]=` and
+  `#set_at` accept a missing value. `#base_category=` refuses one, and when `#replace_values` turns the base
+  category into one, the first category becomes the base category
+* [Breaking change] `#min` and `#max` of an ordered category vector return the smallest and largest value present,
+  or `nil` when there is none: they returned the first and last category, even one no value uses
+* `DataFrame#uniq` keeps a category vector one, with its categories, order, base category and coding scheme, and
+  returns a data frame when a single row is left, where it returned that row. `Vector#dup` keeps a category
+  vector's base category and coding scheme
+* `Vector#sort` on an unordered category vector sorts by category order, as `DataFrame#sort` already did, instead of
+  raising `ArgumentError`
+* Category vectors and `CategoricalIndex` now share their category-code storage through the
+  `DaruLite::Categorical` module, and the contrast coding schemes share one builder. No behaviour change
+* [Breaking change] A category vector is now a `DaruLite::CategoryVector`, a subclass of `Vector`, instead of a
+  `Vector` extended with the `DaruLite::Category` module, which is removed. `Vector.new(data, type: :category)`,
+  `Vector#to_category` and `DataFrame#to_category` still build one and `is_a?(DaruLite::Vector)` is still true, but
+  `#class` returns `DaruLite::CategoryVector` and `instance_of?(DaruLite::Vector)` is false. `.new` on a subclass of
+  `Vector` that is not a `CategoryVector` raises `ArgumentError` for `type: :category`, where it built an instance
+  of that subclass extended with `DaruLite::Category`. Every method a category vector inherits from `Vector` now
+  works on its values or raises:
+  - Now work, where they raised `NoMethodError` or read every value as nil: `#<`, `#<=`, `#>`, `#>=` (like `#lt`,
+    `#lteq`, `#mt`, `#mteq`), `#data` (a copy of the values), `#map!`, `#recode` and `#recode!` (which map the
+    categories, used or not, keep their order, merge those mapped to the same value, make the values of one
+    mapped to nil missing and leave missing values as they are), `#delete_if`, `#keep_if`, `#lag`,
+    `#clone_structure` and `#detach_index` (whose values stay a category vector), `#splitted`, `#split_by_separator`,
+    `#split_by_separator_freq`, `#match`, `#any?`, `#all?`, `#verify`, `#ranked` (by category order),
+    `#index_of_max`, `#index_of_min` and `#max_index` (by category order, whether the vector is ordered or not,
+    like pandas `idxmax`), `#sorted_data`, `#rolling_count`, `#jackknife` and `Marshal`
+  - `#minmax` without a block returns `[#min, #max]`, so it raises `ArgumentError` on an unordered vector like
+    `#min` and `#max`, where it compared the values with `<=>`; with a block it still compares them with the block
+  - `#value_counts` and `#proportions` count each category as `#frequencies` does, with 0 for a category no value
+    uses, or for every one when all the values are missing, and missing values left out, and `#mode` returns the
+    most frequent categories among the values present
+  - `#count` takes a block, so `#proportion` no longer divides the size by the non-missing size; `#rolling_fillna`
+    leaves a missing value with no value before it missing, where it raised `ArgumentError` for 0; `#reorder!`
+    moves the index with the values and keeps the categories and their order, so `#reorder` and `#sort_by_index`
+    no longer give values the wrong labels
+  - `#[]`, `#at`, `#uniq` and so `#head`, `#tail`, `#last`, `#get_sub_vector`, `#reindex`, `#factors` and
+    `#replace_nils` keep the base category and the coding scheme, where they reset them to the defaults
+  - Now raise `TypeError`, naming the method: arithmetic (`#+`, `#-`, `#*`, `#/`, `#%`, `#**`, `#abs`, `#add`,
+    `#exp`, `#round`, `#sqrt`, and `#divide_or_zero` with a divisor other than zero, nil or NaN), the numeric
+    statistics (`#mean`, `#sum`, `#product`, `#range`, `#median`, `#percentile`, the variances, deviations and
+    covariances, `#skew`, `#kurtosis`, `#coefficient_of_variation`, `#standard_error`), `#center`, `#standardize`,
+    `#dichotomize`, `#box_cox_transformation`, the time series methods (`#cumsum`, `#diff`, `#percent_change`,
+    `#ema`, `#emv`, `#emsd`, `#macd`, `#acf`, `#acvf`, `#rolling` and every `#rolling_*` but `#rolling_count`),
+    `#cut`, `#numeric_summary` and `#object_summary`. They raised `NoMethodError` or another error, or returned
+    nil or a wrong value
+* `Vector.new_with_size` and `Vector.[]` build an instance of the class they are called on, so a subclass's
+  build that subclass, where they always built a `Vector`
 * [Breaking change] `DataFrame#merge` turned category vectors into plain vectors: it now keeps each vector's type,
   and a category vector keeps its categories (unused ones included), their order, `ordered`, `base_category` and
   `coding_scheme`. A numeric category vector is no longer numeric after a merge: `numeric_vectors`, `describe`,
-  `to_matrix` and `vector_sum` leave it out and `sum` on it raises. `Vector#dup` on a category vector now also keeps
-  `base_category` and `coding_scheme`
+  `to_matrix` and `vector_sum` leave it out and `sum` on it raises
 * Fixed `DataFrame#merge` (vector names), `DataFrame.rows` from vectors (row names) and the CSV reader (headers)
   recoding a repeated name to one already in use, e.g. `[:a, :a_1, :a]` to `[:a_1, :a_1, :a_2]`, which lost a vector
   or a row: the recoding now skips names in use (`[:a_2, :a_1, :a_3]`)
