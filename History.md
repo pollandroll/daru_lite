@@ -16,7 +16,9 @@
 * [Breaking change] A vector label repeated by a `CategoricalIndex` or by duplicate `MultiIndex` tuples now behaves
   like pandas: `DataFrame#delete_vector` deletes every vector with that label (it deleted only the first, or raised
   `TypeError` for a `CategoricalIndex`), and `#sort` by that label raises `ArgumentError` because it is ambiguous
-  (it sorted by the first vector, or raised `TypeError`)
+  (it sorted by the first vector, or raised `TypeError`). `#[]`, `#[]=` and `#dup(names)` act on every vector with
+  that label (they raised `TypeError`, and `#[]` named the vectors by position), `MultiIndex#pos` of a duplicated
+  tuple returns its positions, and `#sort` by an unknown label raises `IndexError` instead of `TypeError`
 * Fixed `Vector#map!` and `#recode!` leaving the vector's missing-value positions and type out of date
 * Fixed `Vector#mean`, `#sum`, `#product` and `#max_index` counting a NaN computed by arithmetic, which is not the
   `Float::NAN` object, as a value

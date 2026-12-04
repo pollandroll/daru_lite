@@ -543,6 +543,13 @@ describe DaruLite::MultiIndex do
       it { is_expected.to eq [1, 3] }
     end
 
+    context "a duplicated tuple" do
+      let(:idx) { described_class.from_tuples([[:p, :a], [:p, :b], [:p, :a]]) }
+
+      it { expect(idx.pos([:p, :a])).to eq [0, 2] }
+      it { expect(idx.pos(:p, :a)).to eq [0, 2] }
+    end
+
     # TODO: Add specs for IndexError
   end
 

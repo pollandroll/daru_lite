@@ -159,6 +159,8 @@ module DaruLite
       end
       res = self[*indexes]
       return res if res.is_a? Integer
+      # A partial key or a duplicated tuple: re-looking its tuples up would return them again, not positions
+      return positions_for(indexes.flatten) if res.is_a?(MultiIndex) && !indexes.first.is_a?(Range)
 
       res.map { |i| self[i] }
     end

@@ -123,6 +123,26 @@ shared_examples_for 'a fetchable DataFrame' do
         expect(result.map_vectors(&:to_a)).to eq([[1, 2], [3, 4]])
       end
     end
+
+    context "with a CategoricalIndex that repeats a label" do
+      let(:cat_df) do
+        DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
+      end
+
+      it "returns every column of the label, named after it, like pandas" do
+        result = cat_df[:a]
+
+        expect(result.vectors).to eq(DaruLite::CategoricalIndex.new([:a, :a]))
+        expect(result.map_vectors(&:to_a)).to eq([[1, 2], [5, 6]])
+      end
+
+      it "returns every column of each label when given several" do
+        result = cat_df[:a, :b]
+
+        expect(result.vectors).to eq(DaruLite::CategoricalIndex.new([:a, :a, :b]))
+        expect(result.map_vectors(&:to_a)).to eq([[1, 2], [5, 6], [3, 4]])
+      end
+    end
   end
 
   describe "#at" do

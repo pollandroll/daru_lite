@@ -10,18 +10,17 @@ module DaruLite
       def dup(vectors_to_dup = nil)
         # The vectors are copied here, so clone: false avoids copying each one a second time, and
         # they share one copy of the row index, as after #where or #sort!.
-        # No argument: copy by position so a MultiIndex with duplicate tuples (which cannot be
-        # re-looked-up unambiguously by name) is preserved intact.
         index = @index.dup
         if vectors_to_dup.nil?
           vectors = @data.map { |vector| copy_vector(vector, index) }
           return DaruLite::DataFrame.new(vectors, order: @vectors.dup, index: index, name: @name, clone: false)
         end
 
-        src = vectors_to_dup.map { |vec| copy_vector(@data[@vectors.pos(vec)], index) }
-        new_order = DaruLite::Index.new(vectors_to_dup)
+        # Like pandas, a name that labels several columns copies all of them
+        positions = vectors_to_dup.flat_map { |vec| vector_positions(vec) }
+        src = @data.values_at(*positions).map { |vector| copy_vector(vector, index) }
 
-        DaruLite::DataFrame.new src, order: new_order, index: index, name: @name, clone: false
+        DaruLite::DataFrame.new src, order: @vectors.reorder(positions), index: index, name: @name, clone: false
       end
 
       # Only clone the structure of the DataFrame.

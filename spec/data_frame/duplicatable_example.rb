@@ -56,6 +56,39 @@ shared_examples_for 'a duplicatable DataFrame' do
         end
       end
     end
+
+    context "with vector names that label several columns" do
+      let(:cat_df) do
+        DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
+      end
+
+      let(:mi_df) do
+        DaruLite::DataFrame.new(
+          [[1, 2], [3, 4], [5, 6]], order: DaruLite::MultiIndex.from_tuples([[:p, :a], [:p, :b], [:p, :a]])
+        )
+      end
+
+      it "copies every column of a repeated CategoricalIndex label, like pandas" do
+        copy = cat_df.dup([:a])
+
+        expect(copy.vectors).to eq(DaruLite::CategoricalIndex.new([:a, :a]))
+        expect(copy.map_vectors(&:to_a)).to eq([[1, 2], [5, 6]])
+      end
+
+      it "copies every column of a duplicated MultiIndex tuple" do
+        copy = mi_df.dup([[:p, :a]])
+
+        expect(copy.vectors.to_a).to eq([[:p, :a], [:p, :a]])
+        expect(copy.map_vectors(&:to_a)).to eq([[1, 2], [5, 6]])
+      end
+
+      it "still copies a unique MultiIndex tuple" do
+        copy = mi_df.dup([[:p, :b]])
+
+        expect(copy.vectors.to_a).to eq([[:p, :b]])
+        expect(copy.map_vectors(&:to_a)).to eq([[3, 4]])
+      end
+    end
   end
 
   describe "#clone_structure" do

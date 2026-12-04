@@ -252,6 +252,25 @@ shared_examples_for 'a setable DataFrame' do
         end
       end
     end
+
+    context "with a CategoricalIndex that repeats a label" do
+      let(:cat_df) do
+        DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
+      end
+
+      it "assigns every column of the label, like pandas" do
+        cat_df[:a] = [9, 9]
+
+        expect(cat_df.map_vectors(&:to_a)).to eq([[9, 9], [3, 4], [9, 9]])
+        expect(cat_df.vectors).to eq(DaruLite::CategoricalIndex.new([:a, :b, :a]))
+      end
+
+      it "gives each column its own vector" do
+        cat_df[:a] = [9, 9]
+
+        expect(cat_df.data[0]).not_to equal(cat_df.data[2])
+      end
+    end
   end
 
   describe "#add_row" do
