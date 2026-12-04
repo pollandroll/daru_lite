@@ -393,6 +393,15 @@ shared_examples_for 'an iterable DataFrame' do
       expect(ds1.merge(ds3)).to eq(exp)
     end
 
+    it "recodes a repeated name to one that is not already in use" do
+      df1 = DaruLite::DataFrame.new({ a: [1, 2], a_1: [3, 4] }, order: [:a, :a_1])
+      df2 = DaruLite::DataFrame.new({ a: [5, 6] })
+      merged = df1.merge(df2)
+
+      expect(merged.vectors.to_a).to eq [:a_2, :a_1, :a_3]
+      expect(merged.map(&:to_a)).to eq [[1, 2], [3, 4], [5, 6]]
+    end
+
     context "preserves type of vector names" do
       let(:df1) { DaruLite::DataFrame.new({'a'=> [1, 2, 3]}) }
       let(:df2) { DaruLite::DataFrame.new({:b=> [4, 5, 6]}) }
