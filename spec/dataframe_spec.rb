@@ -858,6 +858,15 @@ describe DaruLite::DataFrame do
         expect { @df.row[:foo..:three] }.to raise_error(IndexError, /:foo/)
       end
 
+      it "returns a DataFrame for a Range that covers a single row" do
+        expect(@df.row[:two..:two]).to eq(
+          DaruLite::DataFrame.new({ b: [12], a: [2], c: [22] }, order: [:a, :b, :c], index: [:two])
+        )
+
+        sorted = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: ['a', 'b', 'c'])
+        expect(sorted.row['a'..'ab']).to eq(DaruLite::DataFrame.new({ a: [1] }, index: ['a']))
+      end
+
       it "reads an integer Range whose bounds are labels as labels" do
         df = DaruLite::DataFrame.new({ a: [1, 2, 3, 4] }, index: [3, 2, 1, 0])
 

@@ -110,7 +110,8 @@ module DaruLite
     #   x.pos :a, 1
     #   # => [0, 1]
     def pos(*indexes)
-      indexes = preprocess_range(indexes.first) if indexes.first.is_a? Range
+      # A range gives an Array, even of a single position
+      return preprocess_range(indexes.first).map { |index| @relation_hash[index] } if indexes.first.is_a? Range
 
       if indexes.size == 1
         numeric_pos indexes.first
@@ -343,7 +344,7 @@ module DaruLite
     def label_bound_position(label, side)
       return @relation_hash[label] if include?(label)
 
-      order = sort_order || raise(unknown_label_error(label))
+      order = label_sort_direction || raise(unknown_label_error(label))
       # The first position whose label sorts after +label+, or level with it for a start bound
       after = @keys.bsearch_index do |key|
         comparison = (key <=> label) || raise(unknown_label_error(label))
@@ -354,10 +355,10 @@ module DaruLite
     end
 
     # 1 when the labels are in ascending order, -1 when descending, nil otherwise
-    def sort_order
-      return @sort_order if defined?(@sort_order)
+    def label_sort_direction
+      return @label_sort_direction if defined?(@label_sort_direction)
 
-      @sort_order = [1, -1].find do |order|
+      @label_sort_direction = [1, -1].find do |order|
         @keys.each_cons(2).all? { |a, b| (a <=> b) == -order }
       end
     end

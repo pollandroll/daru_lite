@@ -52,13 +52,11 @@ module DaruLite
       end
 
       def head(q = 10)
-        slice_positions(0..(q - 1))
+        slice_positions(0, q.negative? ? size + q : q)
       end
 
       def tail(q = 10)
-        from = [size - q, 0].max
-        to = size - 1
-        slice_positions(from..to)
+        slice_positions([size - q, 0].max, q)
       end
 
       def last(q = 1)
@@ -162,14 +160,12 @@ module DaruLite
 
       private
 
-      # #[] with a range of positions. A plain Index reads integer bounds that are its labels as labels, so it goes
-      # through #at, keeping what #[] returns: the value itself for a single position, the name otherwise. The other
-      # indexes read integer ranges as positions.
-      def slice_positions(range)
-        return self[range] unless @index.instance_of?(DaruLite::Index)
-
-        positions = size.times.to_a[range] || []
-        return at(*positions) if positions.size == 1
+      # Up to +count+ values from position +from+. The other indexes read an integer range as positions; a plain Index
+      # reads it as labels when its bounds are labels, so it goes through #at, which gives a single value as itself.
+      def slice_positions(from, count)
+        positions = from...(from + count.clamp(0, [size - from, 0].max))
+        return self[positions] unless @index.instance_of?(DaruLite::Index)
+        return at(positions.begin) if positions.one?
 
         at(*positions).rename(@name)
       end

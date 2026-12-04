@@ -84,8 +84,13 @@
 * [Breaking change] A label range (`Vector#[]`, `DataFrame#[]`, `DataFrame#row[]`, `Index#pos`, `#subset`) raises
   `IndexError` for a bound that is not a label of an unsorted index, instead of slicing to the end or returning the
   whole vector; on a sorted (ascending or descending) index, it slices from where the bound would sort. `Index#[]`
-  and `#slice` return `nil` for such a bound. An integer range whose bounds are both labels is read as labels, not
-  positions, as `Index#[]` already did; `Vector#head` and `#tail` stay positional
+  and `#slice` return `nil` for such a bound. Except in `Index#[]`, which reads labels only, an integer range is read
+  as labels when both its bounds are labels (it was always read as positions) and as positions otherwise: on an
+  integer index, an integer bound that is not a label is not placed by sort order. `Vector#head` and `#tail` stay
+  positional
+* [Breaking change] A range given to `Vector#[]`, `DataFrame#row[]` or `Index#pos` returns a vector, a dataframe or
+  an Array even when it covers a single label, e.g. `v[:a..:a]`, instead of the value or the row itself
+* [Breaking change] `Vector#head(0)` returns an empty vector instead of the whole vector
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

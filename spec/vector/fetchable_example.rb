@@ -36,6 +36,15 @@ shared_examples_for 'a fetchable Vector' do |dtype|
         )
       end
 
+      it "returns a vector for a Range that covers a single label" do
+        expect(vector[:obi..:obi]).to eq(
+          DaruLite::Vector.new([3], index: [:obi], name: :yoga, dtype:)
+        )
+        expect(vector[2..2]).to eq(
+          DaruLite::Vector.new([3], index: [:obi], name: :yoga, dtype:)
+        )
+      end
+
       it "returns a vector when specified numeric Range" do
         expect(vector[3..4]).to eq(
           DaruLite::Vector.new([4,5], name: :yoga, index: [:padme, :r2d2], dtype:)
@@ -68,6 +77,10 @@ shared_examples_for 'a fetchable Vector' do |dtype|
 
       context "with a range bound that is not a label of a sorted index" do
         let(:vector) { DaruLite::Vector.new([1, 2, 3, 4], index: [:a, :b, :c, :d], dtype:) }
+
+        it "returns a vector when the bounds cover a single label" do
+          expect(vector[:aa..:bb]).to eq(DaruLite::Vector.new([2], index: [:b], dtype:))
+        end
 
         it "slices from where the bound would sort" do
           expect(vector[:b..:zz]).to eq(DaruLite::Vector.new([2, 3, 4], index: [:b, :c, :d], dtype:))
@@ -469,6 +482,10 @@ shared_examples_for 'a fetchable Vector' do |dtype|
     it 'does not fail on too large num' do
       expect(vector.head(3000)).to eq vector
     end
+
+    it 'takes nothing for 0' do
+      expect(vector.head(0)).to eq DaruLite::Vector.new([], dtype:)
+    end
   end
 
   describe '#tail' do
@@ -484,6 +501,10 @@ shared_examples_for 'a fetchable Vector' do |dtype|
 
     it 'does not fail on too large num' do
       expect(vector.tail(3000)).to eq vector
+    end
+
+    it 'takes nothing for 0' do
+      expect(vector.tail(0)).to eq DaruLite::Vector.new([], dtype:)
     end
   end
 

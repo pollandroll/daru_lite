@@ -329,6 +329,11 @@ describe DaruLite::Index do
       it { is_expected.to eq [1, 2, 3] }
     end
 
+    context "range that covers a single label" do
+      it { expect(idx.pos :b..:b).to eq [1] }
+      it { expect(described_class.new(['a', 'b']).pos('a'..'ab')).to eq [0] }
+    end
+
     context "range with an unknown label" do
       let(:idx) { described_class.new [:a, :c, :b, :d] }
 
