@@ -214,7 +214,8 @@ module DaruLite
 
       def access_vector(*names)
         if names.first.is_a?(Range)
-          dup(@vectors.subset(names.first))
+          # Positions, not the labels in the range: a label repeated outside it would add its other columns
+          dup_vectors_at(vector_positions(names.first))
         elsif @vectors.is_a?(MultiIndex)
           access_vector_multi_index(*names)
         else
@@ -234,22 +235,16 @@ module DaruLite
         DaruLite::DataFrame.new(new_vectors, index: @index, order: pos)
       end
 
+      # A label a CategoricalIndex repeats selects every column it names
       def access_vector_single_index(*names)
-        if names.count < 2
-          begin
-            pos = @vectors.pos(names.first)
-          rescue IndexError
-            raise IndexError, "Specified vector #{names.first} does not exist"
-          end
-          return @data[pos] if pos.is_a?(Numeric)
-
-          names = pos
+        positions = names.flat_map do |name|
+          vector_positions(name)
+        rescue IndexError
+          raise IndexError, "Specified vector #{name} does not exist"
         end
+        return @data[positions.first] if names.size == 1 && positions.size == 1
 
-        new_vectors = names.map { |name| [name, @data[@vectors.pos(name)]] }.to_h
-
-        order = names.is_a?(Array) ? DaruLite::Index.new(names) : names
-        DaruLite::DataFrame.new(new_vectors, order: order, index: @index, name: @name)
+        dup_vectors_at(positions)
       end
 
       def access_row(*indexes)
