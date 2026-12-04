@@ -95,11 +95,9 @@ module DaruLite
         def build_like(dv, data, index)
           return DaruLite::Vector.new(data, index: index, name: dv.name) unless dv.category?
 
-          # Keep every category of the source, in its order, including those no value uses any more; a missing
-          # value apply_where set comes after them
-          categories = dv.categories | data.select { |value| DaruLite.missing?(value) }
+          # Keep every category of the source, in its order, including those no value uses any more
           vector = DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
-                                              categories: categories, ordered: dv.ordered?
+                                              categories: dv.categories, ordered: dv.ordered?
           # A vector with only missing values has no base category
           vector.base_category = dv.base_category unless dv.base_category.nil?
           vector.coding_scheme = dv.coding_scheme

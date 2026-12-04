@@ -28,11 +28,7 @@ module DaruLite
       @type = :category
       initialize_core_attributes data
 
-      if opts[:categories]
-        validate_categories(opts[:categories])
-        add_extra_categories(opts[:categories] - categories)
-        order_with opts[:categories]
-      end
+      self.categories = opts[:categories] if opts[:categories]
 
       # Specify if the categories are ordered or not.
       # By default its unordered
@@ -42,7 +38,7 @@ module DaruLite
       @coding_scheme = :dummy
 
       # Base category which won't be present in the coding
-      @base_category = non_missing_categories.first
+      @base_category = categories.first
 
       # Stores the name of the vector
       @name = opts[:name]
@@ -85,12 +81,15 @@ module DaruLite
     #   #   3   1
     #   #   4   c
     def dup
-      DaruLite::Vector.new to_a.dup,
-                           name: @name,
-                           index: @index.dup,
-                           type: :category,
-                           categories: categories,
-                           ordered: ordered?
+      copy = DaruLite::Vector.new to_a.dup,
+                                  name: @name,
+                                  index: @index.dup,
+                                  type: :category,
+                                  categories: categories,
+                                  ordered: ordered?
+      copy.base_category = base_category unless base_category.nil?
+      copy.coding_scheme = coding_scheme
+      copy
     end
 
     # Returns the index label of the first value equal to +element+
@@ -173,6 +172,7 @@ module DaruLite
     #   dv.categories
     #   # => [:a, :b, :c, 1]
     def add_category(*new_categories)
+      assert_no_missing_category! new_categories
       new_categories -= categories
       add_extra_categories new_categories
     end
@@ -188,13 +188,16 @@ module DaruLite
     #   # => 5
     def count(category = UNDEFINED)
       return @cat_hash.values.sum(&:size) if category == UNDEFINED # count all
+      # A missing value is no category, but counting it still works, as #count_values does
       raise ArgumentError, "Invalid category #{category}" unless
-        categories.include?(category)
+        categories.include?(category) || DaruLite.missing?(category)
 
-      @cat_hash[category].size
+      @cat_hash.fetch(category, []).size
     end
 
     # Returns a vector storing count/frequency of each category
+    # @note Missing values (nil and NaN) are not categories: they are not counted, nor in the total
+    #   that :fraction and :percentage divide by
     # @return [DaruLite::Vector] Return a vector whose indexes are categories
     #   and corresponding values are its count
     # @example
@@ -206,15 +209,16 @@ module DaruLite
     #   #   c   1
     #   #   1   2
     def frequencies(type = :count)
-      counts = @cat_hash.values.map(&:size)
+      counts = category_counts
+      total = counts.sum.to_f
       values =
         case type
         when :count
           counts
         when :fraction
-          counts.map { |c| c / size.to_f }
+          counts.map { |c| c / total }
         when :percentage
-          counts.map { |c| c / size.to_f * 100 }
+          counts.map { |c| c / total * 100 }
         else
           raise ArgumentError, 'Type should be either :count, :fraction or ' \
                                ":percentage. #{type} not supported."
@@ -357,6 +361,7 @@ module DaruLite
     end
 
     # Returns all the categories with the inherent order
+    # @note A missing value (nil or NaN) is never a category, even when the vector holds one
     # @return [Array] categories of the vector with the order
     # @example
     #   dv = DaruLite::Vector.new [:a, 1, :a, 1, :c],
@@ -365,13 +370,13 @@ module DaruLite
     #   dv.categories
     #   # => [:a, :b, :c, 1]
     def categories
-      @cat_hash.keys
+      @cat_hash.keys.reject { |category| DaruLite.missing?(category) }
     end
 
     alias order categories
 
     # Sets order of the categories.
-    # @note If extra categories are specified, they get added too.
+    # @note If extra categories are specified, they get added too. A missing value (nil or NaN) cannot be one.
     # @param [Array] cat_with_order categories specifying their order
     # @example
     #   dv = DaruLite::Vector.new [:a, 1, :a, 1, :c], type: :category
@@ -379,6 +384,7 @@ module DaruLite
     #   dv.categories
     #   # => [:a, :b, :c, 1]
     def categories=(cat_with_order)
+      assert_no_missing_category! cat_with_order
       validate_categories(cat_with_order)
       add_extra_categories(cat_with_order - categories)
       order_with cat_with_order
@@ -387,7 +393,8 @@ module DaruLite
     # Rename categories.
     # @note The order of categories after renaming is preserved but new categories
     #   are added at the end in the order. Also the base-category is reassigned
-    #   to new value if it is renamed
+    #   to new value if it is renamed. A category cannot be renamed to a missing value (nil or NaN):
+    #   use #replace_values to replace its values with one
     # @param [Hash] old_to_new a hash mapping categories whose name to be changed
     #   to their new names
     # @example
@@ -401,15 +408,8 @@ module DaruLite
     #   #   3   1
     #   #   4   c
     def rename_categories(old_to_new)
-      old_categories = categories
-      data = to_a.map do |cat|
-        old_to_new.include?(cat) ? old_to_new[cat] : cat
-      end
-
-      initialize_core_attributes data
-      self.categories = (old_categories - old_to_new.keys) | old_to_new.values
-      reset_base_category old_to_new[base_category] if old_to_new.include? base_category
-      self
+      assert_no_missing_category! old_to_new.values
+      recode_categories old_to_new
     end
 
     # Removes the unused categories
@@ -444,7 +444,8 @@ module DaruLite
 
     # Returns the minimum category acording to the order specified.
     # @note This operation will only work if vector is ordered.
-    #   To set the vector ordered do `vector.ordered = true`. Missing values (nil and NaN) are skipped.
+    #   To set the vector ordered do `vector.ordered = true`. Only the values present count, so missing
+    #   values (nil and NaN) and the categories no value uses are skipped; nil when there is no value.
     # @return [object] the minimum category acording to the order
     # @example
     #   dv = DaruLite::Vector.new ['second', 'second', 'third', 'first'],
@@ -453,12 +454,13 @@ module DaruLite
     #   # => 'first'
     def min
       assert_ordered :min
-      categories.find { |category| !DaruLite.missing?(category) }
+      categories.find { |category| !@cat_hash[category].empty? }
     end
 
     # Returns the maximum category acording to the order specified.
     # @note This operation will only work if vector is ordered.
-    #   To set the vector ordered do `vector.ordered = true`. Missing values (nil and NaN) are skipped.
+    #   To set the vector ordered do `vector.ordered = true`. Only the values present count, so missing
+    #   values (nil and NaN) and the categories no value uses are skipped; nil when there is no value.
     # @return [object] the maximum category acording to the order
     # @example
     #   dv = DaruLite::Vector.new ['second', 'second', 'third', 'first'],
@@ -467,7 +469,7 @@ module DaruLite
     #   # => 'third'
     def max
       assert_ordered :max
-      categories.reverse_each.find { |category| !DaruLite.missing?(category) }
+      categories.reverse_each.find { |category| !@cat_hash[category].empty? }
     end
 
     # Sorts the vector in the order of its categories, whether it is ordered or not. The default categories
@@ -687,13 +689,14 @@ module DaruLite
     #   #     min_freq            1
     #   # min_category            c
     def describe
+      counts = categories.zip(category_counts)
       DaruLite::Vector.new(
         size: size,
-        categories: categories.size,
-        max_freq: @cat_hash.values.map(&:size).max,
-        max_category: @cat_hash.keys.max_by { |cat| @cat_hash[cat].size },
-        min_freq: @cat_hash.values.map(&:size).min,
-        min_category: @cat_hash.keys.min_by { |cat| @cat_hash[cat].size }
+        categories: counts.size,
+        max_freq: counts.map(&:last).max,
+        max_category: counts.max_by(&:last)&.first,
+        min_freq: counts.map(&:last).min,
+        min_category: counts.min_by(&:last)&.first
       )
     end
 
@@ -782,11 +785,11 @@ module DaruLite
     def replace_values(old_values, new_value)
       old_values = [old_values] unless old_values.is_a? Array
       rename_hash = old_values.to_h { |v| [v, new_value] }
-      rename_categories rename_hash
+      recode_categories rename_hash
     end
 
     def positions(*values)
-      values &= categories
+      values &= @cat_hash.keys
       values.flat_map { |v| @cat_hash[v] }.sort
     end
 
@@ -832,7 +835,7 @@ module DaruLite
     # For each category code, its position among the categories that are not missing, nil for a missing one
     def non_missing_ranks
       rank = -1
-      categories.map { |category| DaruLite.missing?(category) ? nil : rank += 1 }
+      @cat_hash.keys.map { |category| DaruLite.missing?(category) ? nil : rank += 1 }
     end
 
     # The position of +category+ among the categories that are not missing, as #non_missing_codes gives it
@@ -845,18 +848,39 @@ module DaruLite
     end
 
     # Keeps +category+ as the base category, unless it is missing or no longer a category: then the first
-    # category that is not missing takes its place
+    # category takes its place
     def reset_base_category(category)
       @base_category =
         if DaruLite.missing?(category) || !categories.include?(category)
-          non_missing_categories.first
+          categories.first
         else
           category
         end
     end
 
-    def non_missing_categories
-      categories.reject { |category| DaruLite.missing?(category) }
+    # Maps the values as +old_to_new+ says, keeping the order of the categories and adding the new ones after
+    def recode_categories(old_to_new)
+      old_categories = categories
+      data = to_a.map do |cat|
+        old_to_new.include?(cat) ? old_to_new[cat] : cat
+      end
+
+      initialize_core_attributes data
+      self.categories = (old_categories - old_to_new.keys) | old_to_new.values.reject { |cat| DaruLite.missing?(cat) }
+      reset_base_category old_to_new[base_category] if old_to_new.include? base_category
+      self
+    end
+
+    # The number of values of each category, in the order of #categories
+    def category_counts
+      categories.map { |category| @cat_hash[category].size }
+    end
+
+    def assert_no_missing_category!(new_categories)
+      missing = new_categories.select { |category| DaruLite.missing?(category) }
+      return if missing.empty?
+
+      raise ArgumentError, "A missing value (#{missing.first.inspect}) cannot be a category"
     end
 
     def validate_categories(input_categories)
@@ -894,16 +918,16 @@ module DaruLite
     end
 
     def dummy_coding(full)
-      categories = non_missing_categories
-      categories.delete(base_category) unless full
+      coded = categories
+      coded.delete(base_category) unless full
 
-      df = categories.map do |category|
+      df = coded.map do |category|
         dummy_code @cat_hash[category]
       end
 
       DaruLite::DataFrame.new df,
                               index: @index,
-                              order: create_names(categories)
+                              order: create_names(coded)
     end
 
     def dummy_code(positions)
@@ -913,19 +937,19 @@ module DaruLite
     end
 
     def simple_coding(full)
-      categories = non_missing_categories
-      n = categories.size.to_f
-      categories.delete(base_category) unless full
+      coded = categories
+      n = coded.size.to_f
+      coded.delete(base_category) unless full
       # A missing value's rows are coded 0, the others -1/n but in their own category's column
       base_code = non_missing_codes.map { |code| code.nil? ? 0 : -1 / n }
 
-      df = categories.map do |category|
+      df = coded.map do |category|
         simple_code base_code, n, @cat_hash[category]
       end
 
       DaruLite::DataFrame.new df,
                               index: @index,
-                              order: create_names(categories)
+                              order: create_names(coded)
     end
 
     def simple_code(base_code, n, positions)
@@ -935,12 +959,11 @@ module DaruLite
     end
 
     def helmert_coding(*)
-      categories = non_missing_categories
       coded = categories[0..-2]
       codes = non_missing_codes
 
       df = coded.each_index.map do |index|
-        helmert_code codes, (categories.size - index).to_f, index
+        helmert_code codes, (coded.size + 1 - index).to_f, index
       end
 
       DaruLite::DataFrame.new df,
@@ -957,16 +980,16 @@ module DaruLite
     end
 
     def deviation_coding(*)
-      categories = non_missing_categories[0..-2]
+      coded = categories[0..-2]
       codes = non_missing_codes
 
-      df = categories.each_index.map do |index|
-        deviation_code codes, index, categories.size
+      df = coded.each_index.map do |index|
+        deviation_code codes, index, coded.size
       end
 
       DaruLite::DataFrame.new df,
                               index: @index,
-                              order: create_names(categories)
+                              order: create_names(coded)
     end
 
     def deviation_code(codes, index, last)
@@ -1030,10 +1053,12 @@ module DaruLite
       positions.insert(positions.bsearch_index { |other| other > pos } || positions.size, pos)
     end
 
+    # Missing values, which are no categories, keep their positions after the categories
     def order_with(new)
       raise ArgumentError, 'The contents of new and old order must be the same.' if new.to_set != categories.to_set
 
-      @cat_hash = new.map { |cat| [cat, @cat_hash[cat]] }.to_h
+      missing = @cat_hash.select { |cat, _| DaruLite.missing?(cat) }
+      @cat_hash = new.to_h { |cat| [cat, @cat_hash[cat]] }.merge(missing)
 
       map_cat_int = @cat_hash.keys.each_with_index.to_a.to_h
       @array = Array.new(size)
