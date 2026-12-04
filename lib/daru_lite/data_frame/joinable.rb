@@ -31,6 +31,8 @@ module DaruLite
 
       # Merge vectors from two DataFrames. In case of name collision,
       # the vectors names are changed to x_1, x_2 ....
+      # Rows are paired by position; the result keeps the index only when both DataFrames share it.
+      # Each vector keeps its type, so category vectors stay categorical.
       #
       # @return {DaruLite::DataFrame}
       def merge(other_df)
@@ -39,11 +41,13 @@ module DaruLite
                 "Number of rows must be equal in this: #{nrows} and other: #{other_df.nrows}"
         end
 
-        new_fields = (@vectors.to_a + other_df.vectors.to_a)
-        new_fields = ArrayHelper.recode_repeated(new_fields)
-        DataFrame.new(@data.map(&:to_a) + other_df.data.map(&:to_a), order: new_fields).tap do |df_new|
-          df_new.index = @index if @index == other_df.index
+        new_fields = ArrayHelper.recode_repeated(@vectors.to_a + other_df.vectors.to_a)
+        new_index = @index == other_df.index ? @index.dup : Index.new(nrows)
+        vectors = (@data + other_df.data).zip(new_fields).map do |vector, name|
+          copy_vector(vector, new_index).rename(name).tap { |copy| copy.index = new_index }
         end
+
+        DataFrame.new(vectors, order: new_fields, index: new_index, clone: false)
       end
 
       # Join 2 DataFrames with SQL style joins. Currently supports inner, left

@@ -206,6 +206,16 @@ describe DaruLite::Vector, "categorical" do
     its(:ordered?) { is_expected.to eq true }
     its(:categories) { is_expected.to eq [:a, :b, :c, 1] }
     its(:name) { is_expected.to eq 'daru' }
+
+    context "with a base category and a coding scheme" do
+      before do
+        dv.base_category = :c
+        dv.coding_scheme = :deviation
+      end
+
+      its(:base_category) { is_expected.to eq :c }
+      its(:coding_scheme) { is_expected.to eq :deviation }
+    end
   end
 
   context "#add_category" do

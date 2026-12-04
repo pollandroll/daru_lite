@@ -86,12 +86,15 @@ module DaruLite
     #   #   3   1
     #   #   4   c
     def dup
-      DaruLite::Vector.new to_a.dup,
+      DaruLite::Vector.new(to_a,
                            name: @name,
                            index: @index.dup,
                            type: :category,
                            categories: categories,
-                           ordered: ordered?
+                           ordered: ordered?).tap do |vector|
+        vector.base_category = base_category
+        vector.coding_scheme = coding_scheme
+      end
     end
 
     # Associates a category to the vector.

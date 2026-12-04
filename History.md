@@ -77,6 +77,9 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* [Breaking change] `DataFrame#merge` turned category vectors into plain vectors: it now keeps each vector's type,
+  and a category vector keeps its categories (unused ones included), their order, `ordered`, `base_category` and
+  `coding_scheme`. `Vector#dup` on a category vector now also keeps `base_category` and `coding_scheme`
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
