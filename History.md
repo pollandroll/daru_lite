@@ -147,6 +147,20 @@
     nil or a wrong value
 * `Vector.new_with_size` and `Vector.[]` build an instance of the class they are called on, so a subclass's
   build that subclass, where they always built a `Vector`
+* [Breaking change] Fixed `DataFrame#[]=` and `DataFrame.new` turning a category vector into a plain vector when its
+  index differs from the dataframe's or the dataframe is empty: it stays a category vector with its categories, their
+  order, `ordered`, `base_category` and `coding_scheme`; a row label the vector lacks gives `nil`, which is no
+  category
+* [Breaking change] `DataFrame#merge` turned category vectors into plain vectors: it now keeps each vector's type,
+  and a category vector keeps its categories (unused ones included), their order, `ordered`, `base_category` and
+  `coding_scheme`. A numeric category vector is no longer numeric after a merge: `numeric_vectors`, `describe`,
+  `to_matrix` and `vector_sum` leave it out and `sum` on it raises
+* Fixed `DataFrame#merge` (vector names), `DataFrame.rows` from vectors (row names) and the CSV reader (headers)
+  recoding a repeated name to one already in use, e.g. `[:a, :a_1, :a]` to `[:a_1, :a_1, :a_2]`, which lost a vector
+  or a row: the recoding now skips names in use (`[:a_2, :a_1, :a_3]`)
+* [Breaking change] Faster `DataFrame#keep_row_if`, `#reindex` and `#one_to_many`, which build their result in one
+  pass instead of adding or deleting one row at a time. `#keep_row_if` now keeps the index name and no longer raises
+  on a category vector, and `#reindex` keeps a category vector a category instead of turning it into a plain one
 * [Breaking change] Fixed `DataFrame#bootstrap(n)` drawing only among the first `n` rows, and raising `IndexError`
   when `n` was larger than the number of rows: it now draws among every row, by position. The drawn rows are still
   numbered from 0, and a category vector stays a category vector with its categories, where it became an object

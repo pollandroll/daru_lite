@@ -609,7 +609,13 @@ module DaruLite
     end
 
     def insert_vector_in_empty(name, vector)
-      vec = Vector.coerce(vector.to_a, name: coerce_name(name))
+      name = coerce_name(name)
+      vec =
+        if vector.is_a?(DaruLite::Vector)
+          vector.build_like(vector.to_a, DaruLite::Index.new(vector.size), name: name)
+        else
+          Vector.coerce(vector.to_a, name: name)
+        end
 
       @index = vec.index
       assign_or_add_vector name, vec
@@ -810,10 +816,10 @@ module DaruLite
       end
     end
 
-    # A copy of +vector+ aligned on @index by label, nil where the vector has no such label
+    # A copy of +vector+, of the same kind, aligned on @index by label, nil where the vector has no such label
     def reindex_vector(vector, name)
       values = @index.map { |idx| vector.index.include?(idx) ? vector[idx] : nil }
-      DaruLite::Vector.new(values, name: name, index: @index)
+      vector.build_like(values, @index, name: name)
     end
 
     def initialize_from_array_of_hashes(source, vectors, index, _opts)
