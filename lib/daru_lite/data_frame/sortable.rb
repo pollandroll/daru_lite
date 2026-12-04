@@ -189,7 +189,8 @@ module DaruLite
           next unless vector.category?
 
           old = [position, vector]
-          @data[position] = DaruLite::Vector.new(vector.to_ints)
+          # Missing values sort as nil, like in a non-category vector, whatever their category's position
+          @data[position] = DaruLite::Vector.new(vector.non_missing_codes)
           old
         end
       end

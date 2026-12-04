@@ -18,11 +18,11 @@ module DaruLite
       end
 
       def any?(&)
-        @data.any?(&)
+        to_a.any?(&)
       end
 
       def all?(&)
-        @data.all?(&)
+        to_a.all?(&)
       end
 
       # Returns an array of either none or integer values, indicating the
@@ -38,7 +38,7 @@ module DaruLite
       #
       #   # => [false, true, true]
       def match(regexp)
-        @data.map { |value| !!(value =~ regexp) }
+        to_a.map { |value| !!(value =~ regexp) }
       end
     end
   end
