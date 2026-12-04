@@ -20,6 +20,17 @@
 * Fixed `Vector#where`, `#apply_where` and `DataFrame#where` returning an unordered vector for an ordered
   category vector, so `sort`, `min` and `max` raised on the result. The result also keeps the source's
   `base_category` and `coding_scheme`
+* `DataFrame#keep_vector_if` keeps an empty `MultiIndex`, with its levels, when no vector is kept, like
+  `Vector#delete_if`; it returned a plain `Index`. Adding a vector to that frame now follows the `MultiIndex`
+  rules (a tuple name) instead of the plain `Index` ones. `MultiIndex#delete_at` returns an empty `MultiIndex`
+  when it deletes the last element, so `DataFrame#delete_vector`, `#keep_row_if` and
+  `Vector#delete_at_position` no longer raise `ArgumentError` when they empty a `MultiIndex`
+* `MultiIndex#empty?` is true for an index with no labels, even when it keeps its levels, and such an index can
+  be inspected. `MultiIndex#to_df` names the vectors by level position when the index has no name, and gives a frame
+  with no rows for an empty index; both raised `NoMethodError`
+* `DataFrame#keep_vector_if` keeps the level names of a `MultiIndex` of vectors, like pandas
+* `Vector#delete_if` and `#keep_if` keep the index type and name, like pandas: a `MultiIndex` or a
+  `CategoricalIndex` became a plain `Index` without its name when some values were kept
 * Fixed `Index#is_values` and `#sort` raising `NoMethodError` on a `CategoricalIndex` or a `MultiIndex`. `#sort`
   now keeps the index's name
 * `CategoricalIndex#sort` sorts by category like pandas: numbers first, then the other values, each sorted, and

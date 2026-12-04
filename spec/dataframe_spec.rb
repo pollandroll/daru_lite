@@ -1006,6 +1006,14 @@ describe DaruLite::DataFrame do
         )
       end
 
+      it "keeps an empty MultiIndex when the last column is deleted" do
+        df = DaruLite::DataFrame.new([[1, 2]], order: DaruLite::MultiIndex.from_tuples([[:a, :x]]))
+        df.delete_vector([:a, :x])
+
+        expect(df.vectors).to be_a(DaruLite::MultiIndex)
+        expect(df.ncols).to eq(0)
+      end
+
       it "deletes every matching column" do
         dup_df.delete_vector([:weighted_count, 'Wave'])
 
