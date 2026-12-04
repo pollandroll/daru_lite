@@ -33,6 +33,10 @@
   `CategoricalIndex` became a plain `Index` without its name when some values were kept
 * Fixed `DataFrame#map!` returning `nil` and leaving the data frame unchanged when given an unknown axis: it now
   raises `ArgumentError`, like `#map`, `#each` and `#collect`
+* Fixed `Index#is_values` and `#sort` raising `NoMethodError` on a `CategoricalIndex` or a `MultiIndex`. `#sort`
+  now keeps the index's name
+* `CategoricalIndex#sort` sorts by category like pandas: numbers first, then the other values, each sorted, and
+  `nil` and NaN last in either direction, so an index of mixed types no longer raises
 * [Breaking change] A vector label repeated by a `CategoricalIndex`, by duplicate `MultiIndex` tuples or by a
   partial `MultiIndex` key now behaves like pandas:
   - `DataFrame#delete_vector` deletes every vector with that label: it deleted only the first, or raised

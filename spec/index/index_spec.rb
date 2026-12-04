@@ -95,6 +95,12 @@ describe DaruLite::Index do
     let(:asc) { index.sort }
     let(:desc) { index.sort(ascending: false) }
 
+    it 'keeps the name' do
+      index = DaruLite::Index.new [3, 1, 2], name: 'x'
+
+      expect(index.sort.name).to eq 'x'
+    end
+
     context 'string index' do
       let(:index) { DaruLite::Index.new ['mic', 'amp', 'guitar', 'speaker'] }
       specify { expect(asc).to eq DaruLite::Index.new ['amp', 'guitar', 'mic',
