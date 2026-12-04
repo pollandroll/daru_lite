@@ -110,7 +110,7 @@
 * `Vector#sort` on an unordered category vector sorts by category order, as `DataFrame#sort` already did, instead of
   raising `ArgumentError`
 * Category vectors and `CategoricalIndex` now share their category-code storage through the
-  `DaruLite::CategoricalCodes` module, and the contrast coding schemes share one builder. No behaviour change
+  `DaruLite::Categorical` module, and the contrast coding schemes share one builder. No behaviour change
 * [Breaking change] A category vector is now a `DaruLite::CategoryVector`, a subclass of `Vector`, instead of a
   `Vector` extended with the `DaruLite::Category` module, which is removed. `Vector.new(data, type: :category)`,
   `Vector#to_category` and `DataFrame#to_category` still build one and `is_a?(DaruLite::Vector)` is still true, but

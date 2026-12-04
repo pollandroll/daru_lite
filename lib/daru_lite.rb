@@ -63,7 +63,7 @@ require 'daru_lite/version'
 
 require 'open-uri'
 
-require 'daru_lite/categorical_codes'
+require 'daru_lite/categorical'
 require 'daru_lite/index/index'
 require 'daru_lite/index/multi_index'
 require 'daru_lite/index/categorical_index'

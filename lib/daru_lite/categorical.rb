@@ -3,7 +3,7 @@ module DaruLite
   # each value is stored as the integer code of its category in @array, and @cat_hash maps
   # every category, in code order, to the positions where it occurs. A category vector also keeps its
   # missing values (nil and NaN) in @cat_hash, though they are no categories.
-  module CategoricalCodes
+  module Categorical
     # Returns an enumerator over the values, in the order they occur
     # @return [Enumerator] when no block is given
     # @example

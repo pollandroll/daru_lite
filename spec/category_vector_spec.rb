@@ -2116,7 +2116,7 @@ describe DaruLite::CategoryVector do
         owner == Enumerable || owner.name.start_with?('DaruLite::')
       end
       overridden = vector_methods.select do |method|
-        [described_class, DaruLite::CategoricalCodes].include?(described_class.instance_method(method).owner)
+        [described_class, DaruLite::Categorical].include?(described_class.instance_method(method).owner)
       end
       enumerable = Enumerable.public_instance_methods
 

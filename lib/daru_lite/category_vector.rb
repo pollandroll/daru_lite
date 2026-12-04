@@ -2,7 +2,7 @@ module DaruLite
   # A vector of categorical data: each value is stored as the integer code of its category. Build one with
   # DaruLite::Vector.new(data, type: :category) or Vector#to_category.
   class CategoryVector < Vector # rubocop:disable Metrics/ClassLength
-    include CategoricalCodes
+    include Categorical
 
     UNDEFINED = Object.new.freeze
 

@@ -1,6 +1,6 @@
 module DaruLite
   class CategoricalIndex < Index
-    include CategoricalCodes
+    include Categorical
 
     UNSUPPORTED_RANGE_MSG =
       'CategoricalIndex does not support label-range slicing: ' \
@@ -247,7 +247,7 @@ module DaruLite
       size.times.to_a[rng] || []
     end
 
-    # Overrides CategoricalCodes#category_list: the index never changes, so decoding reads the
+    # Overrides Categorical#category_list: the index never changes, so decoding reads the
     # list built once in #initialize instead of rebuilding it on every call
     attr_reader :category_list
   end
