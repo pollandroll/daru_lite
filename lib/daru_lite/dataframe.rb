@@ -263,9 +263,9 @@ module DaruLite
       raise IndexError, "Vector #{vector} does not exist." unless @vectors.include?(vector)
 
       # Like pandas, a repeated name deletes every column it labels. #reorder keeps the index type.
-      kept = (0...@vectors.size).to_a - vector_positions(vector)
-      @data = @data.values_at(*kept)
-      @vectors = @vectors.reorder(kept)
+      positions = vector_positions(vector)
+      @vectors = @vectors.reorder((0...@vectors.size).to_a - positions)
+      positions.sort.reverse_each { |position| @data.delete_at(position) }
 
       self
     end
@@ -722,6 +722,9 @@ module DaruLite
 
     # The single position of a column name; like pandas, a name that labels several columns is ambiguous
     def vector_position(name)
+      # Unlike #[], a name that is not a label is not read as a position
+      raise IndexError, "Specified vector #{name} does not exist" unless @vectors.include?(name)
+
       positions = vector_positions(name)
       raise ArgumentError, "The vector label #{name.inspect} is not unique" if positions.size > 1
 

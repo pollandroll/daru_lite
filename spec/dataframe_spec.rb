@@ -1035,6 +1035,14 @@ describe DaruLite::DataFrame do
         expect(cat_df.vectors.to_a).to eq([:a, :a])
         expect(cat_df.data.map(&:to_a)).to eq([[1, 2], [5, 6]])
       end
+
+      it "deletes from the data array in place" do
+        data = cat_df.data
+        cat_df.delete_vector(:a)
+
+        expect(data).to equal(cat_df.data)
+        expect(data.map(&:to_a)).to eq([[3, 4]])
+      end
     end
   end
 

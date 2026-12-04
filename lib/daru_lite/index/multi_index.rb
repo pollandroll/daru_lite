@@ -152,17 +152,21 @@ module DaruLite
     #   idx.pos :a
     #   # => [0, 1]
     def pos(*indexes)
-      if indexes.first.is_a? Integer
-        return indexes.first if indexes.size == 1
+      first = indexes.first
+      if first.is_a? Integer
+        return first if indexes.size == 1
 
         return indexes
       end
+      return preprocess_positions(first) || [] if first.is_a?(Range)
+      # Several tuples: the positions of each in turn, a duplicated one giving several
+      return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
+
       res = self[*indexes]
       return res if res.is_a? Integer
-      # A partial key or a duplicated tuple: re-looking its tuples up would return them again, not positions
-      return positions_for(indexes.flatten) if res.is_a?(MultiIndex) && !indexes.first.is_a?(Range)
 
-      res.map { |i| self[i] }
+      # A partial key or a duplicated tuple: re-looking its tuples up would return them again, not positions
+      positions_for(indexes.flatten)
     end
 
     def subset(*indexes)

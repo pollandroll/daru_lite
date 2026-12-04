@@ -13,12 +13,20 @@
   than `:array` still raises `ArgumentError`
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
-* [Breaking change] A vector label repeated by a `CategoricalIndex` or by duplicate `MultiIndex` tuples now behaves
-  like pandas: `DataFrame#delete_vector` deletes every vector with that label (it deleted only the first, or raised
-  `TypeError` for a `CategoricalIndex`), and `#sort` by that label raises `ArgumentError` because it is ambiguous
-  (it sorted by the first vector, or raised `TypeError`). `#[]`, `#[]=` and `#dup(names)` act on every vector with
-  that label (they raised `TypeError`, and `#[]` named the vectors by position), `MultiIndex#pos` of a duplicated
-  tuple returns its positions, and `#sort` by an unknown label raises `IndexError` instead of `TypeError`
+* [Breaking change] A vector label repeated by a `CategoricalIndex`, by duplicate `MultiIndex` tuples or by a
+  partial `MultiIndex` key now behaves like pandas:
+  - `DataFrame#delete_vector` deletes every vector with that label: it deleted only the first, or raised
+    `TypeError` for a `CategoricalIndex`. `delete_vector([:a])` on `[[:a, :one], [:a, :two], [:b, :one]]` now
+    leaves `[[:b, :one]]`
+  - `#sort` by that label raises `ArgumentError` because it is ambiguous: it sorted by the first vector, or raised
+    `TypeError`. `#sort` by a name that is not a label raises `IndexError`, an integer included: it raised
+    `TypeError`
+  - `#[]`, `#[]=` and `#dup(names)` act on every vector with that label: they raised `TypeError`, and `#[]`
+    named the vectors by position. A name given twice selects its vectors once, and a positional range selects
+    the vectors at those positions only
+  - `#[]` and `#dup(names)` name the vectors of the result after their labels when given positions:
+    `df[0, 1].vectors` on `[:a, :b]` is now `[:a, :b]`, not `[0, 1]`
+  - `MultiIndex#pos` returns every position of a duplicated tuple, also among several tuples
 * Fixed `Vector#apply_where` raising `IndexError` on a vector with a `MultiIndex`, and applying the block to the
   wrong values when a `CategoricalIndex` repeats a label
 * `Vector#apply_where` on a category vector names the offending value when the block returns a value that is not a

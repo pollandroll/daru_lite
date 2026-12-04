@@ -393,6 +393,14 @@ shared_examples_for 'a sortable DataFrame' do
       end
     end
 
+    context "with an integer that is a position, not a label" do
+      let(:df) { DaruLite::DataFrame.new({ a: [2, 1, 3], b: [1, 3, 2] }, order: [:a, :b]) }
+
+      it "raises instead of sorting by that position" do
+        expect { df.sort([1]) }.to raise_error(IndexError, 'Specified vector 1 does not exist')
+      end
+    end
+
     context DaruLite::CategoricalIndex do
       let(:idx) { DaruLite::CategoricalIndex.new [:a, 1, :a, 1, :c] }
       let(:df) do

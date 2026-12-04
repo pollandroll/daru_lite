@@ -82,6 +82,13 @@ shared_examples_for 'a duplicatable DataFrame' do
         expect(copy.map_vectors(&:to_a)).to eq([[1, 2], [5, 6]])
       end
 
+      it "copies a column once when its name is repeated" do
+        copy = DaruLite::DataFrame.new([[1, 2], [3, 4]], order: [:a, :b]).dup([:a, :a])
+
+        expect(copy.vectors.to_a).to eq([:a])
+        expect(copy.map_vectors(&:to_a)).to eq([[1, 2]])
+      end
+
       it "still copies a unique MultiIndex tuple" do
         copy = mi_df.dup([[:p, :b]])
 

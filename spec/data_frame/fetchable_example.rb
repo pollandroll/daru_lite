@@ -142,6 +142,39 @@ shared_examples_for 'a fetchable DataFrame' do
         expect(result.vectors).to eq(DaruLite::CategoricalIndex.new([:a, :a, :b]))
         expect(result.map_vectors(&:to_a)).to eq([[1, 2], [5, 6], [3, 4]])
       end
+
+      it "selects a positional range by position, not by the labels it holds" do
+        result = cat_df[0..1]
+
+        expect(result.vectors).to eq(DaruLite::CategoricalIndex.new([:a, :b]))
+        expect(result.map_vectors(&:to_a)).to eq([[1, 2], [3, 4]])
+      end
+    end
+
+    context "with a duplicated MultiIndex tuple and a positional range" do
+      let(:mi_df) do
+        DaruLite::DataFrame.new(
+          [[1, 2], [3, 4], [5, 6]], order: DaruLite::MultiIndex.from_tuples([[:p, :a], [:p, :b], [:p, :a]])
+        )
+      end
+
+      it "selects the columns in the range only" do
+        result = mi_df[0..1]
+
+        expect(result.vectors.to_a).to eq([[:p, :a], [:p, :b]])
+        expect(result.map_vectors(&:to_a)).to eq([[1, 2], [3, 4]])
+      end
+    end
+
+    context "when a name is repeated on a plain Index" do
+      let(:df) { DaruLite::DataFrame.new([[1, 2], [3, 4]], order: [:a, :b]) }
+
+      it "returns its column once" do
+        result = df[:a, :a]
+
+        expect(result.vectors.to_a).to eq([:a])
+        expect(result.map_vectors(&:to_a)).to eq([[1, 2]])
+      end
     end
   end
 

@@ -548,6 +548,8 @@ describe DaruLite::MultiIndex do
 
       it { expect(idx.pos([:p, :a])).to eq [0, 2] }
       it { expect(idx.pos(:p, :a)).to eq [0, 2] }
+      it { expect(idx.pos([:p, :a], [:p, :b])).to eq [0, 2, 1] }
+      it { expect(idx.pos(0..1)).to eq [0, 1] }
     end
 
     # TODO: Add specs for IndexError

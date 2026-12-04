@@ -214,7 +214,8 @@ module DaruLite
 
       def access_vector(*names)
         if names.first.is_a?(Range)
-          dup(@vectors.subset(names.first))
+          # Positions, not the labels in the range: a label repeated outside it would add its other columns
+          dup_vectors_at(vector_positions(names.first))
         elsif @vectors.is_a?(MultiIndex)
           access_vector_multi_index(*names)
         else
@@ -243,8 +244,7 @@ module DaruLite
         end
         return @data[positions.first] if names.size == 1 && positions.size == 1
 
-        order = @vectors.reorder(positions)
-        DaruLite::DataFrame.new(@data.values_at(*positions), order: order, index: @index, name: @name)
+        dup_vectors_at(positions)
       end
 
       def access_row(*indexes)
