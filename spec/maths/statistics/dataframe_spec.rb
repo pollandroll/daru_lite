@@ -146,6 +146,47 @@ describe DaruLite::DataFrame do
         expect_correct_vector_in_delta v, ans[i], 0.01
       end
     end
+
+    context "with missing values" do
+      it "pairs the values of the rows where both are present when the missing values are in different rows" do
+        df = DaruLite::DataFrame.new({ a: [1.0, nil, 3.0, 4.0], b: [2.0, 3.0, nil, 5.0] })
+        cov = df.cov
+
+        expect(cov[:a][:b]).to be_within(1e-10).of(4.5)
+        expect(cov[:b][:a]).to be_within(1e-10).of(4.5)
+        expect(cov[:a][:a]).to be_within(1e-10).of(7.0 / 3)
+        expect(cov[:b][:b]).to be_within(1e-10).of(7.0 / 3)
+      end
+
+      it "pairs the values of the rows where both are present when the vectors miss a different number of values" do
+        df = DaruLite::DataFrame.new({ a: [1.0, nil, 3.0, 4.0, 6.0], b: [2.0, 3.0, nil, nil, 5.0] })
+        cov = df.cov
+
+        expect(cov[:a][:b]).to be_within(1e-10).of(7.5)
+        expect(cov[:a][:a]).to be_within(1e-10).of(13.0 / 3)
+        expect(cov[:b][:b]).to be_within(1e-10).of(7.0 / 3)
+      end
+
+      it "treats NaN as a missing value" do
+        df = DaruLite::DataFrame.new({ a: [1.0, Float::NAN, 3.0, 4.0], b: [2.0, 3.0, Float::NAN, 5.0] })
+        cov = df.cov
+
+        expect(cov[:a][:b]).to be_within(1e-10).of(4.5)
+        expect(cov[:a][:a]).to be_within(1e-10).of(7.0 / 3)
+      end
+
+      it "returns NaN for a pair of vectors with fewer than two rows where both are present" do
+        df = DaruLite::DataFrame.new({ a: [1.0, nil, 3.0], b: [nil, 3.0, 4.0], c: [5.0, nil, nil] })
+        cov = df.cov
+
+        expect(cov[:a][:b]).to be_nan
+        expect(cov[:b][:a]).to be_nan
+        expect(cov[:a][:a]).to be_within(1e-10).of(2.0)
+        expect(cov[:b][:b]).to be_within(1e-10).of(0.5)
+        expect(cov[:c][:c]).to be_nan
+        expect(cov[:a][:c]).to be_nan
+      end
+    end
   end
 
   context "#corr" do
@@ -156,6 +197,36 @@ describe DaruLite::DataFrame do
         f: [1,1,1]
         }, index: [:d, :e, :f]
       ))
+    end
+
+    context "with missing values" do
+      it "correlates the values of the rows where both are present when the missing values are in different rows" do
+        df = DaruLite::DataFrame.new({ a: [1.0, nil, 3.0, 4.0, 2.0], b: [2.0, 3.0, nil, 5.0, 7.0] })
+        corr = df.corr
+
+        # Rows where both are present: (1, 2), (4, 5) and (2, 7)
+        expect(corr[:a][:b]).to be_within(1e-10).of(0.43355498476206)
+        expect(corr[:b][:a]).to be_within(1e-10).of(0.43355498476206)
+        expect(corr[:a][:a]).to eq(1.0)
+        expect(corr[:b][:b]).to eq(1.0)
+      end
+
+      it "correlates the values of the rows where both are present when the vectors miss a different number of values" do
+        df = DaruLite::DataFrame.new({ a: [1.0, nil, 3.0, 4.0, 6.0, 2.0], b: [2.0, 3.0, nil, nil, 5.0, 7.0] })
+
+        # Rows where both are present: (1, 2), (6, 5) and (2, 7)
+        expect(df.corr[:a][:b]).to be_within(1e-10).of(0.30037570459305535)
+      end
+
+      it "returns NaN for a pair of vectors with fewer than two rows where both are present" do
+        df = DaruLite::DataFrame.new({ a: [1.0, nil, 3.0], b: [nil, 3.0, 4.0], c: [5.0, nil, nil] })
+        corr = df.corr
+
+        expect(corr[:a][:b]).to be_nan
+        expect(corr[:a][:a]).to eq(1.0)
+        expect(corr[:c][:c]).to be_nan
+        expect(corr[:a][:c]).to be_nan
+      end
     end
   end
 

@@ -77,6 +77,10 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* [Breaking change] Fixed `DataFrame#cov` and `#corr` pairing values from different rows when vectors have missing
+  values (nil or NaN) in different rows, which gave wrong results, or raised `IndexError` when the vectors missed a
+  different number of values. Each pair of vectors now uses only the rows where both values are present, and gives
+  NaN when fewer than two rows have both. `#corr` also computes each pair's standard deviations on those rows
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

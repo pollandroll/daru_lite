@@ -130,33 +130,26 @@ module DaruLite
         end
 
         # Calculate sample variance-covariance between the numeric vectors.
+        #
+        # Each pair of vectors uses only the rows where both values are present (neither nil nor NaN), so the
+        # variance of a vector uses all its present values. A pair with fewer than two such rows gives NaN.
         def covariance
-          cache = Hash.new do |h, (col, row)|
-            value = vector_cov(self[row], self[col])
-            h[[col, row]] = value
-            h[[row, col]] = value
+          pairwise_matrix do |deviations1, deviations2|
+            dot_product(deviations1, deviations2) / (deviations1.size - 1)
           end
-          vectors = numeric_vectors
-
-          mat_rows = vectors.collect do |row|
-            vectors.collect do |col|
-              row == col ? self[row].variance : cache[[col, row]]
-            end
-          end
-
-          DaruLite::DataFrame.rows(mat_rows, index: vectors, order: vectors)
         end
 
         alias cov covariance
 
         # Calculate the correlation between the numeric vectors.
+        #
+        # Each pair of vectors uses only the rows where both values are present (neither nil nor NaN). A pair
+        # with fewer than two such rows, or a vector whose present values are all equal, gives NaN.
         def correlation
-          standard_deviation = std.to_matrix
-          deviation_products = standard_deviation.transpose * standard_deviation
-          corr_arry = cov.to_matrix.combine(deviation_products) { |covariance, product| covariance / product }.to_a
-
-          names = numeric_vectors
-          DaruLite::DataFrame.rows(corr_arry, index: names, order: names)
+          pairwise_matrix do |deviations1, deviations2|
+            dot_product(deviations1, deviations2) /
+              Math.sqrt(dot_product(deviations1, deviations1) * dot_product(deviations2, deviations2))
+          end
         end
 
         alias corr correlation
@@ -170,18 +163,33 @@ module DaruLite
           DaruLite::DataFrame.new(computed, index: @index, order: numerics.map(&:last), clone: false)
         end
 
-        def vector_cov(v1a, v2a)
-          sum_of_squares(v1a, v2a) / (v1a.size - 1)
+        # Build the symmetric matrix of the block's statistic over every pair of numeric vectors. The block
+        # gets the deviations from their means of both vectors' values in the rows where both are present.
+        def pairwise_matrix
+          cache = Hash.new do |h, (row, col)|
+            pair = complete_pair_deviations(self[row], self[col])
+            h[[row, col]] = h[[col, row]] = pair ? yield(*pair) : Float::NAN
+          end
+          vectors = numeric_vectors
+          mat_rows = vectors.map { |row| vectors.map { |col| cache[[row, col]] } }
+
+          DaruLite::DataFrame.rows(mat_rows, index: vectors, order: vectors)
         end
 
-        def sum_of_squares(v1, v2)
-          v1a = v1.reject_values(*DaruLite::MISSING_VALUES)
-          v2a = v2.reject_values(*DaruLite::MISSING_VALUES)
-          v1a.reset_index!
-          v2a.reset_index!
-          m1 = v1a.mean
-          m2 = v2a.mean
-          v1a.size.times.inject(0) { |ac, i| ac + ((v1a[i] - m1) * (v2a[i] - m2)) }
+        # The deviations from their means of the values of +v1+ and +v2+ in the rows where both are present,
+        # or nil when fewer than two rows have both.
+        def complete_pair_deviations(v1, v2)
+          pairs = v1.data.zip(v2.data).reject { |x, y| DaruLite.missing?(x) || DaruLite.missing?(y) }
+          pairs.transpose.map { |values| deviations(values) } if pairs.size >= 2
+        end
+
+        def deviations(values)
+          mean = values.sum.fdiv(values.size)
+          values.map { |value| value - mean }
+        end
+
+        def dot_product(values1, values2)
+          values1.zip(values2).sum { |value1, value2| value1 * value2 }
         end
 
         def compute_stats(method)
