@@ -798,4 +798,24 @@ describe DaruLite::MultiIndex do
 
     it { is_expected.to eq(expected_index) }
   end
+
+  describe '#reorder' do
+    let(:index) do
+      DaruLite::MultiIndex.from_tuples([[:a, :one], [:a, :two], [:b, :one]]).tap { |i| i.name = %i[l1 l2] }
+    end
+
+    context 'with positions' do
+      subject { index.reorder([2, 0]) }
+
+      it { is_expected.to eq(DaruLite::MultiIndex.from_tuples([[:b, :one], [:a, :one]])) }
+      its(:name) { is_expected.to eq(%i[l1 l2]) }
+    end
+
+    context 'with no positions' do
+      subject { index.reorder([]) }
+
+      its(:size) { is_expected.to eq(0) }
+      its(:name) { is_expected.to eq(%i[l1 l2]) }
+    end
+  end
 end
