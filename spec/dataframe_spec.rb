@@ -1110,6 +1110,44 @@ describe DaruLite::DataFrame do
         expect(category_df.map(&:index)).to all(eq(category_df.index))
       end
     end
+
+    context "when a CategoricalIndex repeats the label" do
+      let(:category_df) do
+        DaruLite::DataFrame.new(
+          { c: DaruLite::Vector.new(%w[a b c], type: :category, index: DaruLite::CategoricalIndex.new(%i[r s r])) },
+          index: DaruLite::CategoricalIndex.new(%i[r s r])
+        )
+      end
+
+      it "deletes every row with that label from a category vector" do
+        category_df.delete_row :r
+        expect(category_df[:c].to_a).to eq %w[b]
+        expect(category_df.index.to_a).to eq %i[s]
+      end
+    end
+  end
+
+  context "#delete_at_position" do
+    let(:category_df) do
+      DaruLite::DataFrame.new(
+        { x: DaruLite::Vector.new([1, 2, 3]),
+          c: DaruLite::Vector.new(%w[a b c], type: :category) },
+        order: %i[x c]
+      )
+    end
+
+    it "deletes the row at a negative position from every vector, a category one included" do
+      category_df.delete_at_position(-1)
+      expect(category_df.map(&:size)).to eq [2, 2]
+      expect(category_df[:c].to_a).to eq %w[a b]
+      expect(category_df.index.to_a).to eq [0, 1]
+    end
+
+    it "raises IndexError for a position before the first row and leaves the frame as it was" do
+      expect { category_df.delete_at_position(-4) }.to raise_error IndexError
+      expect(category_df.map(&:size)).to eq [3, 3]
+      expect(category_df.index.to_a).to eq [0, 1, 2]
+    end
   end
 
   context "#rename_vectors!" do

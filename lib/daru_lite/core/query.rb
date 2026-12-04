@@ -100,7 +100,8 @@ module DaruLite
           categories = dv.categories | data.select { |value| DaruLite.missing?(value) }
           vector = DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
                                               categories: categories, ordered: dv.ordered?
-          vector.base_category = dv.base_category
+          # A vector with only missing values has no base category
+          vector.base_category = dv.base_category unless dv.base_category.nil?
           vector.coding_scheme = dv.coding_scheme
           vector
         end

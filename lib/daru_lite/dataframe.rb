@@ -293,7 +293,7 @@ module DaruLite
     # More robust than #delete_row when working with a CategoricalIndex or when the
     # Index includes integers
     def delete_at_position(position)
-      raise IndexError, "Position #{position} does not exist." unless position < size
+      raise IndexError, "Position #{position} does not exist." unless position.between?(-size, size - 1)
 
       @index = @index.delete_at(position)
       each_vector { |vector| vector.delete_at_position(position) }

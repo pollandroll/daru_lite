@@ -261,6 +261,11 @@ describe "Arel-like syntax" do
             expect { dv.gt('zz') }.to raise_error(ArgumentError, 'Cannot compare with a value that is not a category: "zz"')
           end
 
+          it "raises SizeError when compared with a vector of another size" do
+            expect { dv.gt(comp.at(0..2)) }.to raise_error(SizeError)
+            expect { comp.at(0..2).lteq(dv) }.to raise_error(SizeError)
+          end
+
           it "keeps #eq and #not_eq on the values themselves" do
             expect(dv.eq('lo').to_a).to eq [true, false, false, false]
             expect(dv.not_eq('lo').to_a).to eq [false, true, true, true]

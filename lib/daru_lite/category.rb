@@ -2,8 +2,7 @@ module DaruLite
   module Category # rubocop:disable Metrics/ModuleLength
     UNDEFINED = Object.new.freeze
 
-    attr_accessor :base_category
-    attr_reader :coding_scheme
+    attr_reader :base_category, :coding_scheme
 
     # Initializes a vector to store categorical data.
     # @note Base category is set to the first category encountered in the vector.
@@ -141,20 +140,27 @@ module DaruLite
     alias push concat
     alias << concat
 
-    # Deletes the value at the given index label. The categories stay as they are.
-    # @param [object] index label of the value to delete
+    # Deletes every value with the given index label. The categories stay as they are.
+    # @param [object] index label of the values to delete
     # @return [DaruLite::Vector] the vector itself
+    # @raise [IndexError] when no value has that label
     def delete_at(index)
-      remove_position @index[index]
-      @index = DaruLite::Index.new(@index.to_a - [index])
+      kept = (0...size).to_a - Array(@index.pos(index))
+      reorder_values! kept
+      @index = DaruLite::Index.new(@index.to_a.values_at(*kept))
       self
     end
 
-    # Deletes the value at the given position. The categories stay as they are.
+    # Deletes the value at the given position, counted from the end when negative. The categories stay as
+    # they are.
     # @param [Integer] position position of the value to delete
     # @return [DaruLite::Vector] the vector itself
+    # @raise [IndexError] when the position is out of range
     def delete_at_position(position)
-      remove_position position
+      raise IndexError, "Position #{position} does not exist." unless position.between?(-size, size - 1)
+
+      position += size if position.negative?
+      reorder_values!((0...size).to_a - [position])
       @index = @index.delete_at(position)
       self
     end
@@ -402,8 +408,7 @@ module DaruLite
 
       initialize_core_attributes data
       self.categories = (old_categories - old_to_new.keys) | old_to_new.values
-      self.base_category = old_to_new[base_category] if
-        old_to_new.include? base_category
+      reset_base_category old_to_new[base_category] if old_to_new.include? base_category
       self
     end
 
@@ -424,9 +429,17 @@ module DaruLite
 
       initialize_core_attributes to_a
       self.categories = old_categories & categories
-      self.base_category = non_missing_categories.first unless
-        categories.include? base_category
+      reset_base_category base_category
       self
+    end
+
+    # Sets the base category, which #contrast_code leaves out
+    # @param [object] category the category, which cannot be a missing value (nil or NaN)
+    def base_category=(category)
+      raise ArgumentError, "A missing value (#{category.inspect}) cannot be the base category" if
+        DaruLite.missing?(category)
+
+      @base_category = category
     end
 
     # Returns the minimum category acording to the order specified.
@@ -636,7 +649,14 @@ module DaruLite
       mteq: :>=
     }.each do |method, operator|
       define_method(method) do |other|
-        others = other.is_a?(DaruLite::Vector) ? other.non_missing_codes : Array.new(size, comparable_code(other))
+        others =
+          if other.is_a?(DaruLite::Vector)
+            raise SizeError, "Cannot compare vectors of sizes #{size} and #{other.size}" if other.size != size
+
+            other.non_missing_codes
+          else
+            Array.new(size, comparable_code(other))
+          end
         DaruLite::Core::Query::BoolArray.new(
           non_missing_codes.zip(others).map do |code, other_code|
             !code.nil? && !other_code.nil? && code.send(operator, other_code)
@@ -824,8 +844,15 @@ module DaruLite
       rank
     end
 
-    def remove_position(position)
-      reorder_values!((0...size).to_a - [position])
+    # Keeps +category+ as the base category, unless it is missing or no longer a category: then the first
+    # category that is not missing takes its place
+    def reset_base_category(category)
+      @base_category =
+        if DaruLite.missing?(category) || !categories.include?(category)
+          non_missing_categories.first
+        else
+          category
+        end
     end
 
     def non_missing_categories
@@ -998,7 +1025,9 @@ module DaruLite
       old_category = category_from_position pos
       @array[pos] = int_from_cat category
       @cat_hash[old_category].delete pos
-      @cat_hash[category] << pos
+      # Keep each category's positions in order: #index_of, #uniq and #sort! rely on it
+      positions = @cat_hash[category]
+      positions.insert(positions.bsearch_index { |other| other > pos } || positions.size, pos)
     end
 
     def order_with(new)

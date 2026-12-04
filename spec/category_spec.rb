@@ -1767,6 +1767,89 @@ describe DaruLite::Vector, "categorical" do
     it { expect(dv.positions('c')).to eq [1] }
   end
 
+  context '#delete_at_position from the end or out of range' do
+    context 'with a negative position' do
+      let(:dv) { DaruLite::Vector.new %w[a b c], type: :category, index: %i[x y z] }
+      before { dv.delete_at_position(-1) }
+
+      it 'counts it from the end' do
+        expect(dv.to_a).to eq %w[a b]
+        expect(dv.index.to_a).to eq %i[x y]
+        expect(dv.positions('c')).to eq []
+      end
+    end
+
+    context 'with a position out of range' do
+      let(:dv) { DaruLite::Vector.new %w[a b c], type: :category }
+
+      it 'raises IndexError and leaves the vector as it was' do
+        expect { dv.delete_at_position(3) }.to raise_error IndexError
+        expect { dv.delete_at_position(-4) }.to raise_error IndexError
+        expect(dv.to_a).to eq %w[a b c]
+        expect(dv.index.to_a).to eq [0, 1, 2]
+      end
+    end
+  end
+
+  context '#delete_at with an unknown label' do
+    let(:dv) { DaruLite::Vector.new %w[a b c], type: :category, index: %i[x y z] }
+
+    it 'raises IndexError and leaves the vector as it was' do
+      expect { dv.delete_at :w }.to raise_error IndexError
+      expect(dv.to_a).to eq %w[a b c]
+    end
+  end
+
+  context '#delete_at with a label a CategoricalIndex repeats' do
+    let(:dv) do
+      DaruLite::Vector.new %w[a b c], type: :category, index: DaruLite::CategoricalIndex.new(%i[x y x])
+    end
+    before { dv.delete_at :x }
+
+    it 'deletes every value with that label' do
+      expect(dv.to_a).to eq %w[b]
+      expect(dv.index.to_a).to eq %i[y]
+      expect(dv.positions('b')).to eq [0]
+    end
+  end
+
+  context 'after a value is changed' do
+    let(:dv) { DaruLite::Vector.new %w[b a b], type: :category, index: %i[x y z], categories: %w[a b], ordered: true }
+    before { dv[:x] = 'a' }
+
+    it 'keeps the positions of each category in order' do
+      expect(dv.positions('a')).to eq [0, 1]
+      expect(dv.index_of('a')).to eq :x
+      expect(dv.uniq.index.to_a).to eq %i[x z]
+    end
+
+    it 'sorts the equal values in their order' do
+      expect(dv.sort!.index.to_a).to eq %i[x y z]
+    end
+  end
+
+  context '#base_category with missing values' do
+    let(:dv) { DaruLite::Vector.new %w[a b c a], type: :category }
+
+    it 'refuses a missing value' do
+      expect { dv.base_category = nil }.to raise_error ArgumentError
+      expect { dv.base_category = Float::NAN }.to raise_error ArgumentError
+      expect(dv.base_category).to eq 'a'
+    end
+
+    it 'moves to the first category that is not missing when #rename_categories makes it missing' do
+      dv.rename_categories 'a' => nil
+      expect(dv.base_category).to eq 'b'
+      expect(dv.contrast_code.vectors.to_a).to eq %w[_c]
+    end
+
+    it 'moves to the first category that is not missing when #replace_values makes it missing' do
+      dv.replace_values 'a', nil
+      expect(dv.base_category).to eq 'b'
+      expect(dv.contrast_code.vectors.to_a).to eq %w[_c]
+    end
+  end
+
   context 'with missing values' do
     let(:values) { ['x', nil, 'y', 'z', Float::NAN, 'x'] }
     let(:dv) { DaruLite::Vector.new values, type: :category, name: :v }
