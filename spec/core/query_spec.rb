@@ -233,6 +233,45 @@ describe "Arel-like syntax" do
           end
         end
 
+        context "with missing values" do
+          let(:dv) do
+            DaruLite::Vector.new ['lo', 'hi', nil, Float::NAN], type: :category, ordered: true,
+                                                                categories: ['lo', 'hi']
+          end
+          let(:comp) do
+            DaruLite::Vector.new [nil, 'lo', 'lo', 'hi'], type: :category, ordered: true,
+                                                          categories: ['lo', 'hi']
+          end
+
+          it "never orders a missing value before or after a category" do
+            expect(dv.gt('lo').to_a).to eq [false, true, false, false]
+            expect(dv.gteq('lo').to_a).to eq [true, true, false, false]
+            expect(dv.lt('hi').to_a).to eq [true, false, false, false]
+            expect(dv.lteq('hi').to_a).to eq [true, true, false, false]
+            expect(dv.where(dv.gt('lo')).to_a).to eq ['hi']
+          end
+
+          it "compares as false against a missing value of another vector" do
+            expect(dv.gt(comp).to_a).to eq [false, true, false, false]
+            expect(dv.lteq(comp).to_a).to eq [false, false, false, false]
+          end
+
+          it "raises when compared with a missing value or a value that is not a category" do
+            expect { dv.gt(nil) }.to raise_error(ArgumentError, 'Cannot compare with a value that is not a category: nil')
+            expect { dv.gt('zz') }.to raise_error(ArgumentError, 'Cannot compare with a value that is not a category: "zz"')
+          end
+
+          it "raises SizeError when compared with a vector of another size" do
+            expect { dv.gt(comp.at(0..2)) }.to raise_error(SizeError)
+            expect { comp.at(0..2).lteq(dv) }.to raise_error(SizeError)
+          end
+
+          it "keeps #eq and #not_eq on the values themselves" do
+            expect(dv.eq('lo').to_a).to eq [true, false, false, false]
+            expect(dv.not_eq('lo').to_a).to eq [false, true, true, true]
+          end
+        end
+
         # context "#in" do
         #   subject { dv.in ['b', 'd'] }
         #   it { is_expected.to be_a query_bool_class }

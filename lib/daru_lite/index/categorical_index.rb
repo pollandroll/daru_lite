@@ -1,5 +1,7 @@
 module DaruLite
   class CategoricalIndex < Index
+    include Categorical
+
     UNSUPPORTED_RANGE_MSG =
       'CategoricalIndex does not support label-range slicing: ' \
       'categories are unordered and may repeat'.freeze
@@ -11,19 +13,8 @@ module DaruLite
     #   DaruLite::CategoricalIndex.new [:a, 1, :a, 1, :c]
     #   # => #<DaruLite::CategoricalIndex(5): {a, 1, a, 1, c}>
     def initialize(indexes)
-      # Create a hash to map each category to positional indexes
-      categories = indexes.each_with_index.group_by(&:first)
-      @cat_hash = categories.transform_values { |group| group.map(&:last) }
-
-      # Map each category to a unique integer for effective storage in @array
-      map_cat_int = categories.keys.each_with_index.to_h
-
-      # To link every instance to its category,
-      # it stores integer for every instance representing its category
-      @array = map_cat_int.values_at(*indexes)
-
-      # The index never changes, so decoding a position reads this list instead of rebuilding it
-      @int_to_cat = map_cat_int.keys
+      initialize_core_attributes indexes
+      @category_list = categories
     end
 
     # Duplicates the index object and return it
@@ -38,15 +29,6 @@ module DaruLite
     # @return [true, false] true if index is included, false otherwise
     def include?(index)
       @cat_hash.include? index
-    end
-
-    # Returns array of categories
-    # @example
-    #   x = DaruLite::CategoricalIndex.new [:a, 1, :a, 1, :c]
-    #   x.categories
-    #   # => [:a, 1, :c]
-    def categories
-      @cat_hash.keys
     end
 
     # Returns positions given categories or positions
@@ -129,20 +111,7 @@ module DaruLite
     #   idx.index_from_pos 1
     #   # => :b
     def index_from_pos(pos)
-      cat_from_int @array[pos]
-    end
-
-    # Returns enumerator enumerating all index values in the order they occur
-    # @return [Enumerator] all index values
-    # @example
-    #   idx = DaruLite::CategoricalIndex.new [:a, :a, :b]
-    #   idx.each.to_a
-    #   # => [:a, :a, :b]
-    def each
-      return enum_for(:each) unless block_given?
-
-      @array.each { |pos| yield cat_from_int pos }
-      self
+      category_from_position pos
     end
 
     # Compares two index object. Returns true if every instance of category
@@ -168,15 +137,6 @@ module DaruLite
         to_h == other.to_h
     end
 
-    # Returns all the index values
-    # @return [Array] all index values
-    # @example
-    #   idx = DaruLite::CategoricalIndex.new [:a, :b, :a]
-    #   idx.to_a
-    def to_a
-      each.to_a
-    end
-
     # Returns hash table mapping category to positions at which they occur
     # @return [Hash] hash table mapping category to array of positions
     # @example
@@ -185,16 +145,6 @@ module DaruLite
     #   # => {:a=>[0, 2], :b=>[1]}
     def to_h
       @cat_hash
-    end
-
-    # Returns size of the index object
-    # @return [Integer] total number of instances of all categories
-    # @example
-    #   idx = DaruLite::CategoricalIndex.new [:a, :b, :a]
-    #   idx.size
-    #   # => 3
-    def size
-      @array.size
     end
 
     # Returns true if index object is storing no category
@@ -297,8 +247,8 @@ module DaruLite
       size.times.to_a[rng] || []
     end
 
-    def cat_from_int(code)
-      @int_to_cat[code]
-    end
+    # Overrides Categorical#category_list: the index never changes, so decoding reads the
+    # list built once in #initialize instead of rebuilding it on every call
+    attr_reader :category_list
   end
 end

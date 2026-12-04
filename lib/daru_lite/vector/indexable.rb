@@ -18,8 +18,8 @@ module DaruLite
 
       def detach_index
         DaruLite::DataFrame.new(
-          index: @index.to_a,
-          values: @data
+          index: DaruLite::Vector.new(@index.to_a),
+          values: build_like(to_a, DaruLite::Index.new(size))
         )
       end
 
