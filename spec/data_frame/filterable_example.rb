@@ -372,7 +372,7 @@ shared_examples_for 'a filterable DataFrame' do
         expect(multi_index_df.vectors.to_a).to eq([[:count, 'A'], [:count, 'A']])
       end
 
-      it "keeps the level names, like pandas" do
+      it "keeps the level names" do
         multi_index_df.vectors.name = %w[measure answer]
 
         multi_index_df.keep_vector_if { |_vector, tuple| tuple.last == 'A' }

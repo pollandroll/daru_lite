@@ -809,7 +809,7 @@ describe DaruLite::MultiIndex do
       expect(index.to_df).to eq(DaruLite::DataFrame.new({ 0 => [:a, :b], 1 => [:one, :two] }))
     end
 
-    it 'gives a frame with no rows and one vector per level for an empty index, like pandas' do
+    it 'gives a frame with no rows and one vector per level for an empty index' do
       empty = index.reorder([])
       empty.name = %w[letter word]
 

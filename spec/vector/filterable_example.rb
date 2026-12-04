@@ -36,7 +36,7 @@ shared_examples_for 'a filterable Vector' do |dtype|
       expect(multi.size).to eq(0)
     end
 
-    it 'keeps the index type and name when some elements are kept, like pandas' do
+    it 'keeps the index type and name when some elements are kept' do
       index = DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1]])
       index.name = %w[letter number]
       multi = DaruLite::Vector.new([1, 2, 3], index: index)
