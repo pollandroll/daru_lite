@@ -62,12 +62,9 @@ module DaruLite
         DaruLite::DataFrame.new src, order: @vectors.reorder(positions), index: index, name: @name, clone: false
       end
 
-      # Vector#dup also copies the index: share the one copy instead. Category vectors keep #dup, which
-      # carries their categories.
+      # Vector#dup also copies the index: share the one copy instead
       def copy_vector(vector, index)
-        return vector.dup if vector.category?
-
-        DaruLite::Vector.new vector.to_a.dup, name: vector.name, index: index
+        vector.at_positions(0...vector.size, index)
       end
     end
   end

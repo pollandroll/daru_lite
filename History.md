@@ -101,8 +101,34 @@
   category that is not missing becomes the base category
 * `Vector#sort` on an unordered category vector sorts by category order, as `DataFrame#sort` already did, instead of
   raising `ArgumentError`
-* `Category` and `CategoricalIndex` now share their category-code storage through the `DaruLite::CategoricalCodes`
-  module, and the contrast coding schemes share one builder. No behaviour change
+* Category vectors and `CategoricalIndex` now share their category-code storage through the
+  `DaruLite::CategoricalCodes` module, and the contrast coding schemes share one builder. No behaviour change
+* [Breaking change] A category vector is now a `DaruLite::CategoryVector`, a subclass of `Vector`, instead of a
+  `Vector` extended with the `DaruLite::Category` module, which is removed. `Vector.new(data, type: :category)`,
+  `Vector#to_category` and `DataFrame#to_category` still build one and `is_a?(DaruLite::Vector)` is still true, but
+  `#class` returns `DaruLite::CategoryVector` and `instance_of?(DaruLite::Vector)` is false. Every method a category
+  vector inherits from `Vector` now works on its values or raises:
+  - Now work, where they raised `NoMethodError` or read every value as nil: `#<`, `#<=`, `#>`, `#>=` (like `#lt`,
+    `#lteq`, `#mt`, `#mteq`), `#data` (a copy of the values), `#map!`, `#recode` and `#recode!` (which map the
+    categories, used or not, keep their order, and merge those mapped to the same value), `#delete_if`, `#keep_if`,
+    `#lag`, `#clone_structure` and `#detach_index` (whose values stay a category vector), `#splitted`,
+    `#split_by_separator`, `#split_by_separator_freq`, `#match`, `#any?`, `#all?`, `#verify`, `#value_counts`,
+    `#ranked` (by category order), `#index_of_max`, `#index_of_min` (by category order, like pandas `idxmax`),
+    `#max_index`, `#sorted_data`, `#minmax`, `#rolling_count`, `#jackknife` and `Marshal`
+  - `#count` takes a block, so `#proportion` no longer divides the size by the non-missing size; `#proportions` and
+    `#mode` leave missing values out; `#rolling_fillna` leaves a missing value with no value before it missing,
+    where it raised `ArgumentError` for 0; `#reorder!` moves the index with the values and keeps the categories and
+    their order, so `#reorder` and `#sort_by_index` no longer give values the wrong labels
+  - `#dup`, `#[]`, `#at`, `#uniq` and so `#head`, `#tail`, `#last`, `#get_sub_vector`, `#reindex`, `#factors` and
+    `#replace_nils` keep the base category and the coding scheme, where they reset them to the defaults
+  - Now raise `TypeError`, naming the method: arithmetic (`#+`, `#-`, `#*`, `#/`, `#%`, `#**`, `#abs`, `#add`,
+    `#exp`, `#round`, `#sqrt`, and `#divide_or_zero` with a divisor other than zero, nil or NaN), the numeric
+    statistics (`#mean`, `#sum`, `#product`, `#range`, `#median`, `#percentile`, the variances, deviations and
+    covariances, `#skew`, `#kurtosis`, `#coefficient_of_variation`, `#standard_error`), `#center`, `#standardize`,
+    `#dichotomize`, `#box_cox_transformation`, the time series methods (`#cumsum`, `#diff`, `#percent_change`,
+    `#ema`, `#emv`, `#emsd`, `#macd`, `#acf`, `#acvf`, `#rolling` and every `#rolling_*` but `#rolling_count`),
+    `#cut`, `#numeric_summary` and `#object_summary`. They raised `NoMethodError` or another error, or returned
+    nil or a wrong value
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

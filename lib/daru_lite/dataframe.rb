@@ -746,8 +746,9 @@ module DaruLite
     end
 
     def initialize_from_array(source, vectors, index, opts)
-      raise ArgumentError, 'All objects in data source should be same class' \
-        unless source.map(&:class).uniq.size == 1
+      # Objects of one kind, subclasses included: a category vector is a Vector
+      kind = [Array, Vector, Hash].find { |klass| source.first.is_a?(klass) } || source.first.class
+      raise ArgumentError, 'All objects in data source should be same class' unless source.all?(kind)
 
       case source.first
       when Array

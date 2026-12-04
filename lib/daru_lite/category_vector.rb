@@ -1,12 +1,14 @@
 module DaruLite
-  module Category # rubocop:disable Metrics/ModuleLength
+  # A vector of categorical data: each value is stored as the integer code of its category. Build one with
+  # DaruLite::Vector.new(data, type: :category) or Vector#to_category.
+  class CategoryVector < Vector # rubocop:disable Metrics/ClassLength
     include CategoricalCodes
 
     UNDEFINED = Object.new.freeze
 
     attr_reader :base_category, :coding_scheme
 
-    # Initializes a vector to store categorical data.
+    # Creates a vector of categorical data. DaruLite::Vector.new(data, type: :category, ...) calls it too.
     # @note Base category is set to the first category encountered in the vector.
     # @param [Array] data the categorical data
     # @param [Hash] opts the options
@@ -20,14 +22,13 @@ module DaruLite
     #     type: :category,
     #     ordered: true,
     #     categories: [:a, :b, :c, 1]
-    #   # => #<DaruLite::Vector(5)>
+    #   # => #<DaruLite::CategoryVector(5):category>
     #   #   0   a
     #   #   1   1
     #   #   2   a
     #   #   3   1
     #   #   4   c
-    def initialize_category(data, opts = {})
-      @type = :category
+    def initialize(data, opts = {}) # rubocop:disable Lint/MissingSuper
       initialize_core_attributes data
 
       if opts[:categories]
@@ -51,28 +52,6 @@ module DaruLite
 
       # Index of the vector
       @index = coerce_index opts[:index]
-
-      self
-    end
-
-    # Duplicated a vector
-    # @return [DaruLite::Vector] duplicated vector
-    # @example
-    #   dv = DaruLite::Vector.new [:a, 1, :a, 1, :c], type: :category
-    #   dv.dup
-    #   # => #<DaruLite::Vector(5)>
-    #   #   0   a
-    #   #   1   1
-    #   #   2   a
-    #   #   3   1
-    #   #   4   c
-    def dup
-      DaruLite::Vector.new to_a.dup,
-                           name: @name,
-                           index: @index.dup,
-                           type: :category,
-                           categories: categories,
-                           ordered: ordered?
     end
 
     # Returns the index label of the first value equal to +element+
@@ -94,13 +73,7 @@ module DaruLite
     #   # => [:a, 1]
     def uniq
       positions = @cat_hash.values.filter_map(&:first).sort
-      keys = categories
-      DaruLite::Vector.new positions.map { |pos| keys[@array[pos]] },
-                           index: @index.reorder(positions),
-                           name: @name,
-                           type: :category,
-                           ordered: @ordered,
-                           categories: categories
+      at_positions positions, @index.reorder(positions)
     end
 
     # Appends a value with a new index label. A value that is not a category yet becomes the last one.
@@ -159,7 +132,7 @@ module DaruLite
       add_extra_categories new_categories
     end
 
-    # Returns frequency of given category
+    # Returns frequency of given category, or with a block the number of values for which it is true
     # @param [object] category given category whose count has to be founded
     # @return count/frequency of given category
     # @example
@@ -168,7 +141,8 @@ module DaruLite
     #   # => 2
     #   dv.count
     #   # => 5
-    def count(category = UNDEFINED)
+    def count(category = UNDEFINED, &)
+      return to_a.count(&) if block_given?
       return @cat_hash.values.sum(&:size) if category == UNDEFINED # count all
       raise ArgumentError, "Invalid category #{category}" unless
         categories.include?(category)
@@ -225,12 +199,7 @@ module DaruLite
       positions = @index.pos(*indexes)
       return category_from_position(positions) if positions.is_a? Integer
 
-      DaruLite::Vector.new positions.map { |pos| category_from_position pos },
-                           index: @index.subset(*indexes),
-                           name: @name,
-                           type: :category,
-                           ordered: @ordered,
-                           categories: categories
+      at_positions positions, @index.subset(*indexes)
     end
 
     # Returns vector for positions specified.
@@ -251,12 +220,7 @@ module DaruLite
 
       return category_from_position(positions) if positions.is_a? Integer
 
-      DaruLite::Vector.new positions.map { |pos| category_from_position(pos) },
-                           index: @index.at(*original_positions),
-                           name: @name,
-                           type: :category,
-                           ordered: @ordered,
-                           categories: categories
+      at_positions positions, @index.at(*original_positions)
     end
 
     # Modifies values at specified indexes/positions.
@@ -324,9 +288,7 @@ module DaruLite
     #   dv.ordered = true
     #   dv.ordered?
     #   # => true
-    def ordered=(bool)
-      @ordered = bool
-    end
+    attr_writer :ordered
 
     alias order categories
 
@@ -525,7 +487,8 @@ module DaruLite
       @array
     end
 
-    # Reorder the vector with given positions
+    # Reorder the vector with given positions, moving the index with the values. The categories stay as
+    # they are.
     # @note Unlike #reindex! which takes index as input, it takes
     #   positions as an input to reorder the vector
     # @param [Array] order the order to reorder the vector with
@@ -538,19 +501,13 @@ module DaruLite
     #   #   b   2
     #   #   c   3
     def reorder!(order)
-      raise ArgumentError, 'Invalid order specified' unless
-        order.sort == size.times.to_a
+      raise ArgumentError, 'Invalid order specified' unless order.sort == size.times.to_a
 
-      # TODO: Room for optimization
-      old_data = to_a
-      new_data = order.map { |i| old_data[i] }
-      initialize_core_attributes new_data
-      self
+      super
     end
 
-    # Like #reorder!, which already leaves the index as is, but keeps the categories and their order,
-    # which #reorder! rebuilds from the values: DataFrame#sort! must not change them. Moves the codes
-    # and recomputes each category's positions instead of decoding and re-encoding every value.
+    # Like #reorder!, but leaves the index as is, for DataFrame#sort!. Moves the codes and recomputes
+    # each category's positions instead of decoding and re-encoding every value.
     # @api private
     def reorder_values!(order)
       @array = @array.values_at(*order)
@@ -625,6 +582,10 @@ module DaruLite
     end
     alias gt mt
     alias gteq mteq
+    alias < lt
+    alias <= lteq
+    alias > mt
+    alias >= mteq
 
     # Gives the summary of data using following parameters
     # - size: size of the data
@@ -749,6 +710,182 @@ module DaruLite
       values.flat_map { |v| @cat_hash[v] }.sort
     end
 
+    # @return [Symbol] always +:category+
+    def type
+      :category
+    end
+
+    # @return [true]
+    def category?
+      true
+    end
+
+    # @return [Array] the values, decoded into a new Array: changing it leaves the vector as it is
+    def data
+      to_a
+    end
+
+    # Maps every category, used or not, through the block, in place. The categories keep their order,
+    # categories mapped to the same value merge, and the base category follows its mapping.
+    # @return [DaruLite::CategoryVector] the vector itself
+    # @example
+    #   dv = DaruLite::Vector.new [:a, :b, :a], type: :category
+    #   dv.map! { |value| value.to_s.upcase }
+    #   dv.categories
+    #   # => ["A", "B"]
+    def map!(&block)
+      return to_enum(:map!) unless block
+
+      rename_categories(categories.to_h { |category| [category, yield(category)] })
+    end
+
+    # Fills each missing value (nil or NaN) with the closest earlier value that is not missing, or the closest
+    # later one when +direction+ is +:backward+. A missing value with no such value stays missing.
+    # @return [DaruLite::CategoryVector] the vector itself
+    def rolling_fillna!(direction = :forward)
+      positions = (0...size).to_a
+      positions.reverse! unless direction == :forward
+      last_valid = nil
+      positions.each do |position|
+        value = category_from_position(position)
+        if !DaruLite.missing?(value)
+          last_valid = value
+        elsif !last_valid.nil?
+          modify_category_at(position, last_valid)
+        end
+      end
+      self
+    end
+
+    # Values sorted in the order of the categories, as #sort sorts them, or by the block
+    # @return [Array] the sorted values
+    def sorted_data(&)
+      block_given? ? to_a.sort(&) : sort.to_a
+    end
+
+    # @return [Array] the minimum and maximum categories, as #min and #max give them
+    def minmax
+      [min, max]
+    end
+
+    # Ranks the values by the order of the categories, whether the vector is ordered or not; tied values get
+    # the mean of their ranks and missing values (nil and NaN) none
+    # @return [DaruLite::Vector] the ranks, with the same index and name
+    def ranked
+      before = 0
+      ranks = non_missing_categories.to_h do |category|
+        count = @cat_hash[category].size
+        rank = ((before + 1) + (before + count)).quo(2)
+        before += count
+        [category, rank]
+      end
+      DaruLite::Vector.new(to_a.map { |value| ranks[value] }, index: @index, name: @name)
+    end
+
+    # The label of the value with the last category, in the order of the categories, whether the vector is
+    # ordered or not; missing values (nil and NaN) are skipped. With a block, compares the values with it
+    # instead, like a non-category vector.
+    # @param size [Integer] returns the labels of that many values, in descending order
+    def index_of_max(size = nil, &)
+      return to_non_category.index_of_max(size, &) if block_given?
+
+      labels_in_category_order(size, descending: true)
+    end
+
+    # The label of the value with the first category: see #index_of_max
+    def index_of_min(size = nil, &)
+      return to_non_category.index_of_min(size, &) if block_given?
+
+      labels_in_category_order(size, descending: false)
+    end
+
+    # @return [DaruLite::Vector] the maximum category, as #max gives it, labelled with its first index label
+    def max_index
+      value = max
+      DaruLite::Vector.new({ index_of(value) => value }, name: @name)
+    end
+
+    # The most frequent values, as for a non-category vector
+    def mode
+      to_non_category.mode
+    end
+
+    # The share of each value among the values that are not missing, as for a non-category vector
+    def proportions
+      to_non_category.proportions
+    end
+
+    # The rolling count of values that are not missing, as for a non-category vector
+    def rolling_count(n = 10)
+      to_non_category.rolling_count(n)
+    end
+
+    # The methods of a numeric vector, which make no sense for categories: they raise TypeError.
+    # Convert the vector with #to_non_category first to use them on its values.
+    UNSUPPORTED_METHODS = %i[
+      + - * / % ** abs add exp round sqrt
+      mean sum product range median mad median_absolute_deviation coefficient_of_variation cov
+      standard_error se sum_of_squared_deviation
+      variance variance_sample variance_population covariance covariance_sample covariance_population
+      sum_of_squares ss standard_deviation_sample standard_deviation_population sd sds sdp std
+      skew kurtosis average_deviation_population adp
+      percentile percentil
+      center standardize dichotomize box_cox_transformation
+      vector_centered_compute vector_standardized_compute vector_percentile
+      cumsum diff percent_change ema emv emsd macd acf acvf
+      rolling rolling_mean rolling_median rolling_max rolling_min rolling_sum rolling_std rolling_variance
+      cut numeric_summary object_summary
+    ].freeze
+
+    UNSUPPORTED_METHODS.each do |method|
+      define_method(method) do |*|
+        raise TypeError, "Vector##{method} is not supported on a category vector: " \
+                         'convert it with #to_non_category first'
+      end
+    end
+
+    # The codes, the categories and their settings: what Marshal stores and #at_positions copies
+    STATE_VARIABLES = %i[@cat_hash @array @index @name @ordered @base_category @coding_scheme].freeze
+    private_constant :STATE_VARIABLES
+
+    def _dump(*) # :nodoc:
+      Marshal.dump(STATE_VARIABLES.map { |variable| instance_variable_get(variable) })
+    end
+
+    def self._load(data) # :nodoc:
+      allocate.tap do |vector|
+        STATE_VARIABLES.zip(Marshal.load(data)) { |variable, value| vector.instance_variable_set(variable, value) }
+      end
+    end
+
+    # A category vector holding +values+ with +index+, with this vector's name, categories, their order,
+    # base category and coding scheme. A missing value (nil or NaN) that is not a category yet becomes the
+    # last one.
+    # @raise [ArgumentError] when a value is neither a category nor a missing value
+    # @api private
+    def build_like(values, index)
+      assert_categories!(values)
+      missing = values.select { |value| DaruLite.missing?(value) }
+      CategoryVector.new(values, index: index, name: @name, categories: categories | missing, ordered: @ordered)
+                    .inherit_coding(self)
+    end
+
+    # A vector like this one, of the values at +positions+, labelled with +index+. Copies the codes instead
+    # of decoding and re-encoding the values.
+    # @api private
+    def at_positions(positions, index)
+      vector = self.class.allocate
+      STATE_VARIABLES.each { |variable| vector.instance_variable_set(variable, instance_variable_get(variable)) }
+      vector.reorder_values!(positions.to_a)
+      vector.index = index
+      vector
+    end
+
+    # @api private
+    def value_at(position)
+      category_from_position(position)
+    end
+
     # Raises ArgumentError unless every value is a category or a missing value, the values that
     # #[]=, #set_at and #apply_where take
     # @api private
@@ -768,7 +905,24 @@ module DaruLite
       @array.map { |code| ranks[code] }
     end
 
+    protected
+
+    def inherit_coding(source)
+      @base_category = source.base_category
+      @coding_scheme = source.coding_scheme
+      self
+    end
+
     private
+
+    # The labels of the values that are not missing, sorted by category order then position, the first
+    # +size+ of them, or the first one when +size+ is nil
+    def labels_in_category_order(size, descending:)
+      ordered = descending ? non_missing_categories.reverse : non_missing_categories
+      positions = ordered.flat_map { |category| @cat_hash[category] }
+      labels = positions.first(size || 1).map { |position| @index.key(position) }
+      size ? labels : labels.first
+    end
 
     # Works like #[]= for an existing label; appends the value, as a new category if needed, for a new one.
     # It is there only to be accessed by DaruLite::DataFrame and not meant for user.

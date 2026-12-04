@@ -1,5 +1,5 @@
 module DaruLite
-  # Storage shared by categorical data (DaruLite::Category) and DaruLite::CategoricalIndex:
+  # Storage shared by DaruLite::CategoryVector and DaruLite::CategoricalIndex:
   # each value is stored as the integer code of its category in @array, and @cat_hash maps
   # every category, in code order, to the positions where it occurs.
   module CategoricalCodes

@@ -1,10 +1,11 @@
-describe DaruLite::Vector, "categorical" do
+describe DaruLite::CategoryVector do
   context "initialize" do
     context "default parameters" do
       let(:dv) { DaruLite::Vector.new [:a, 1, :a, 1, :c], type: :category }
       subject { dv }
 
       it { is_expected.to be_a DaruLite::Vector }
+      it { is_expected.to be_an_instance_of described_class }
       its(:size) { is_expected.to eq 5 }
       its(:type) { is_expected.to eq :category }
       its(:ordered?) { is_expected.to eq false }
@@ -75,6 +76,17 @@ describe DaruLite::Vector, "categorical" do
       let(:cat) { DaruLite::Vector.new [1, 2, 3], type: :category }
       it { expect(non_cat.category?).to eq false }
       it { expect(cat.category?).to eq true }
+    end
+
+    context "class" do
+      it { expect(DaruLite::Vector.new([1, 2])).to be_an_instance_of DaruLite::Vector }
+      it { expect(DaruLite::Vector.new([1, 2], type: :category)).to be_an_instance_of described_class }
+      it { expect(DaruLite::Vector.new([1, 2], type: :category)).not_to be_an_instance_of DaruLite::Vector }
+      it { expect(described_class.new([1, 2], index: [:a, :b]).index.to_a).to eq [:a, :b] }
+      it { expect(DaruLite::Vector.new([1, 2]).to_category).to be_an_instance_of described_class }
+      it { expect(DaruLite::Vector.new([1, 2], type: :category).to_non_category).to be_an_instance_of DaruLite::Vector }
+      it { expect(DaruLite::Vector.new([1, 2], type: :category).dup).to be_an_instance_of described_class }
+      it { expect { DaruLite::Vector.new }.to raise_error ArgumentError }
     end
 
     context "with categories" do
@@ -481,8 +493,9 @@ describe DaruLite::Vector, "categorical" do
       subject { dv }
 
       it { is_expected.to be_a DaruLite::Vector }
-      its(:categories) { is_expected.to eq [1, 2, 3] }
+      its(:categories) { is_expected.to eq [3, 2, 1] }
       its(:to_a) { is_expected.to eq [1, 2, 3, 1, 2, 3] }
+      its(:'index.to_a') { is_expected.to eq %w[f e d c b a] }
     end
 
     context 'invalid order' do
@@ -1947,6 +1960,330 @@ describe DaruLite::Vector, "categorical" do
       its(:to_a) { is_expected.to eq %w[b a a c] }
     end
   end
+
+  describe 'methods inherited from DaruLite::Vector' do
+    let(:dv) do
+      DaruLite::Vector.new(
+        [:b, :a, nil, :b, :c], type: :category, name: :x, index: %i[p q r s t],
+                               categories: [:c, :b, :a, :d, nil], ordered: true
+      ).tap do |vector|
+        vector.base_category = :a
+        vector.coding_scheme = :deviation
+      end
+    end
+
+    shared_examples 'a category vector like dv' do
+      it { is_expected.to be_an_instance_of described_class }
+      its(:name) { is_expected.to eq :x }
+      its(:categories) { is_expected.to eq [:c, :b, :a, :d, nil] }
+      its(:ordered?) { is_expected.to be true }
+      its(:base_category) { is_expected.to eq :a }
+      its(:coding_scheme) { is_expected.to eq :deviation }
+    end
+
+    it 'overrides, supports or refuses every public method of a Vector' do
+      # Inherited methods that work on a category vector, through its values, positions or codes
+      supported = %i[
+        all? any? apply_method apply_method_on_sub_vector apply_where bootstrap cast clone_structure daru_lite_vector
+        db_type delete delete_if detach_index divide_or_zero dtype dup dv each_index each_with_index empty? factors
+        get_sub_vector group_by has_index? head in index index_of_max_by index_of_min_by indexes inspect is_values
+        jackknife keep_if labels labels= lag last match max_by method_missing min_by name name= nm_dtype numeric?
+        object? only_numerics proportion recode recode! reindex rename reorder replace_nils replace_nils! reset_index!
+        rolling_fillna sample_with_replacement sample_without_replacement sort_by_index split_by_separator
+        split_by_separator_freq splitted summary tail to_df to_h to_json to_matrix to_s value_counts verify where
+      ]
+      # Leave out the methods of Object and of the modules other libraries add to it
+      vector_methods = DaruLite::Vector.public_instance_methods.select do |method|
+        owner = DaruLite::Vector.instance_method(method).owner
+        owner == Enumerable || owner.name.start_with?('DaruLite::')
+      end
+      overridden = vector_methods.select do |method|
+        [described_class, DaruLite::CategoricalCodes].include?(described_class.instance_method(method).owner)
+      end
+      enumerable = Enumerable.public_instance_methods
+
+      expect(vector_methods - overridden - enumerable - supported - described_class::UNSUPPORTED_METHODS).to eq []
+      expect(supported & overridden).to eq []
+      expect(described_class::UNSUPPORTED_METHODS - vector_methods).to eq []
+    end
+
+    described_class::UNSUPPORTED_METHODS.each do |method|
+      it "refuses ##{method}" do
+        expect { dv.public_send(method, 1) }
+          .to raise_error(TypeError, "Vector##{method} is not supported on a category vector: " \
+                                     'convert it with #to_non_category first')
+      end
+    end
+
+    context 'Enumerable methods, through #each' do
+      it { expect(dv.include?(:c)).to be true }
+      it { expect(dv.first(2)).to eq %i[b a] }
+      it { expect(dv.tally).to eq(b: 2, a: 1, nil => 1, c: 1) }
+      it { expect(dv.each_slice(2).to_a).to eq [%i[b a], [nil, :b], [:c]] }
+      it { expect(dv.compact).to eq %i[b a b c] }
+    end
+
+    context 'comparison operators' do
+      it { expect((dv < :b).to_a).to eq [false, false, false, false, true] }
+      it { expect((dv <= :b).to_a).to eq [true, false, false, true, true] }
+      it { expect((dv > :b).to_a).to eq [false, true, false, false, false] }
+      it { expect((dv >= :b).to_a).to eq [true, true, false, true, false] }
+    end
+
+    context '#data' do
+      it { expect(dv.data).to eq [:b, :a, nil, :b, :c] }
+      it { expect { dv.data << :c }.not_to(change { dv.to_a }) }
+    end
+
+    context '#count with a block' do
+      it { expect(dv.count { |value| value == :b }).to eq 2 }
+      it { expect(dv.proportion(:b)).to eq 0.5 }
+    end
+
+    context '#minmax' do
+      it { expect(dv.minmax).to eq %i[c d] }
+      it { expect { dv.tap { |vector| vector.ordered = false }.minmax }.to raise_error ArgumentError }
+    end
+
+    context 'Marshal' do
+      subject { Marshal.load(Marshal.dump(dv)) }
+
+      it_behaves_like 'a category vector like dv'
+      its(:to_a) { is_expected.to eq [:b, :a, nil, :b, :c] }
+      its(:'index.to_a') { is_expected.to eq %i[p q r s t] }
+    end
+
+    context 'values and positions' do
+      it { expect(dv.splitted).to eq [[:b], [:a], nil, [:b], [:c]] }
+      it { expect(dv.split_by_separator.transform_values(&:to_a)).to eq(b: [1, 0, nil, 1, 0], a: [0, 1, nil, 0, 0], c: [0, 0, nil, 0, 1]) }
+      it { expect(dv.split_by_separator_freq).to eq(b: 2, a: 1, c: 1) }
+      it { expect(dv.match(/b/)).to eq [true, false, false, true, false] }
+      it { expect(dv.any? { |value| value == :c }).to be true }
+      it { expect(dv.all? { |value| value == :c }).to be false }
+      it { expect(dv.verify { |value| value == :b }).to eq(1 => :a, 2 => nil, 4 => :c) }
+      it { expect(dv.value_counts.to_h).to eq(b: 2, a: 1, nil => 1, c: 1) }
+      it { expect(dv.proportions).to eq(b: 0.5, a: 0.25, c: 0.25) }
+      it { expect(dv.mode).to eq :b }
+      it { expect(DaruLite::Vector.new([nil, nil, :a], type: :category).mode).to eq :a }
+      it { expect(dv.sorted_data).to eq [nil, :c, :b, :b, :a] }
+      it { expect(dv.sorted_data { |a, b| b.to_s <=> a.to_s }).to eq [:c, :b, :b, :a, nil] }
+      it { expect(dv.jackknife(b_share: ->(v) { v.count { |value| value == :b }.to_f })[:b_share].size).to eq 5 }
+      it { expect(dv.rolling_count(2).to_a).to eq [nil, 2, 1, 1, 2] }
+    end
+
+    context '#ranked' do
+      subject { dv.ranked }
+
+      it { is_expected.to be_an_instance_of DaruLite::Vector }
+      its(:to_a) { is_expected.to eq [2.5, 4, nil, 2.5, 1] }
+      its(:'index.to_a') { is_expected.to eq %i[p q r s t] }
+
+      context 'when unordered, by category order too' do
+        before { dv.ordered = false }
+
+        its(:to_a) { is_expected.to eq [2.5, 4, nil, 2.5, 1] }
+      end
+    end
+
+    context '#index_of_max and #index_of_min' do
+      it { expect(dv.index_of_max).to eq :q }
+      it { expect(dv.index_of_min).to eq :t }
+      it { expect(dv.index_of_max(2)).to eq %i[q p] }
+      it { expect(dv.index_of_min(3)).to eq %i[t p s] }
+      it { expect(dv.index_of_max { |a, b| a.to_s <=> b.to_s }).to eq :t }
+      it { expect(dv.tap { |vector| vector.ordered = false }.index_of_max).to eq :q }
+      it { expect(dv.max_index.to_h).to eq(nil => :d) }
+      it { expect(dv.tap { |vector| vector.categories = [:d, :c, :b, :a, nil] }.max_index.to_h).to eq(q: :a) }
+    end
+
+    context '#lag' do
+      subject { dv.lag }
+
+      it_behaves_like 'a category vector like dv'
+      its(:to_a) { is_expected.to eq [nil, :b, :a, nil, :b] }
+      its(:'index.to_a') { is_expected.to eq %i[p q r s t] }
+
+      context 'backward' do
+        subject { dv.lag(-2) }
+
+        its(:to_a) { is_expected.to eq [nil, :b, :c, nil, nil] }
+      end
+    end
+
+    context '#clone_structure' do
+      subject { dv.clone_structure }
+
+      it_behaves_like 'a category vector like dv'
+      its(:to_a) { is_expected.to eq [nil] * 5 }
+    end
+
+    context '#delete_if' do
+      subject { dv.delete_if { |value| value == :b } }
+
+      it_behaves_like 'a category vector like dv'
+      its(:to_a) { is_expected.to eq [:a, nil, :c] }
+      its(:'index.to_a') { is_expected.to eq %i[q r t] }
+    end
+
+    context '#keep_if' do
+      subject { dv.keep_if { |value| value == :b } }
+
+      it_behaves_like 'a category vector like dv'
+      its(:to_a) { is_expected.to eq %i[b b] }
+      its(:'index.to_a') { is_expected.to eq %i[p s] }
+    end
+
+    context '#map!' do
+      subject { dv.map! { |value| value.nil? ? nil : value.to_s } }
+
+      it { is_expected.to be dv }
+      its(:to_a) { is_expected.to eq ['b', 'a', nil, 'b', 'c'] }
+      its(:categories) { is_expected.to eq ['c', 'b', 'a', 'd', nil] }
+      its(:base_category) { is_expected.to eq 'a' }
+      its(:coding_scheme) { is_expected.to eq :deviation }
+      its(:ordered?) { is_expected.to be true }
+
+      context 'mapping categories to the same value' do
+        subject { dv.map! { |value| value == :a ? :b : value } }
+
+        its(:to_a) { is_expected.to eq [:b, :b, nil, :b, :c] }
+        its(:categories) { is_expected.to eq [:c, :b, :d, nil] }
+        its(:base_category) { is_expected.to eq :b }
+      end
+    end
+
+    context '#recode' do
+      subject { dv.recode { |value| value.nil? ? nil : value.to_s } }
+
+      it { is_expected.not_to be dv }
+      it { is_expected.to be_an_instance_of described_class }
+      its(:to_a) { is_expected.to eq ['b', 'a', nil, 'b', 'c'] }
+      its(:base_category) { is_expected.to eq 'a' }
+      it { expect { subject }.not_to(change { dv.to_a }) }
+    end
+
+    context '#recode!' do
+      it { expect(dv.recode!(&:to_s).to_a).to eq ['b', 'a', '', 'b', 'c'] }
+    end
+
+    context '#detach_index' do
+      subject { dv.detach_index }
+
+      its(:'vectors.to_a') { is_expected.to eq %i[index values] }
+      its(:'index.to_a') { is_expected.to eq [0, 1, 2, 3, 4] }
+      it { expect(subject[:index].to_a).to eq %i[p q r s t] }
+      it { expect(subject[:values].to_a).to eq [:b, :a, nil, :b, :c] }
+      it { expect(subject[:values].categories).to eq [:c, :b, :a, :d, nil] }
+    end
+
+    context '#rolling_fillna' do
+      let(:dv) { DaruLite::Vector.new [nil, :a, nil, :b, Float::NAN], type: :category }
+
+      it { expect(dv.rolling_fillna.to_a).to eq [nil, :a, :a, :b, :b] }
+      it { expect(dv.rolling_fillna(:backward).to_a.first(4)).to eq %i[a a b b] }
+      it { expect(dv.rolling_fillna(:backward).to_a.last).to be_nan }
+      it { expect(dv.rolling_fillna!).to be dv }
+      it { expect { dv.rolling_fillna }.not_to(change { dv.to_a.first(4) }) }
+    end
+
+    context '#replace_nils' do
+      it { expect(dv.replace_nils(:a).to_a).to eq %i[b a a b c] }
+      it { expect(dv.replace_nils(:a).base_category).to eq :a }
+      it { expect { dv.replace_nils(:z) }.to raise_error ArgumentError, /not a category/ }
+    end
+
+    context 'subsets' do
+      %i[head tail last].each do |method|
+        context "##{method}" do
+          subject { dv.public_send(method, 2) }
+
+          it_behaves_like 'a category vector like dv'
+        end
+      end
+
+      context '#get_sub_vector' do
+        subject { dv.get_sub_vector([0, 1]) }
+
+        it_behaves_like 'a category vector like dv'
+        its(:to_a) { is_expected.to eq %i[b a] }
+      end
+
+      context '#dup' do
+        subject { dv.dup }
+
+        it_behaves_like 'a category vector like dv'
+      end
+
+      context '#[]' do
+        subject { dv[:p, :q] }
+
+        it_behaves_like 'a category vector like dv'
+      end
+
+      context '#at' do
+        subject { dv.at(0, 1) }
+
+        it_behaves_like 'a category vector like dv'
+      end
+
+      context '#where' do
+        subject { dv.where(dv.eq(:b)) }
+
+        it_behaves_like 'a category vector like dv'
+        its(:to_a) { is_expected.to eq %i[b b] }
+      end
+
+      context '#factors' do
+        subject { dv.factors }
+
+        its(:to_a) { is_expected.to eq %i[b a c] }
+        its(:base_category) { is_expected.to eq :a }
+      end
+    end
+
+    context '#reorder and #sort_by_index' do
+      let(:dv) { DaruLite::Vector.new %i[a b c], type: :category, index: [2, 0, 1], categories: %i[c b a] }
+
+      it { expect(dv.reorder([1, 2, 0]).to_a).to eq %i[b c a] }
+      it { expect(dv.reorder([1, 2, 0]).index.to_a).to eq [0, 1, 2] }
+      it { expect(dv.reorder([1, 2, 0]).categories).to eq %i[c b a] }
+      it { expect(dv.sort_by_index.to_h).to eq(0 => :b, 1 => :c, 2 => :a) }
+      it { expect(dv.sort_by_index(ascending: false).to_h).to eq(2 => :a, 1 => :c, 0 => :b) }
+    end
+
+    context '#reindex' do
+      subject { dv.reindex(%i[t s r q p]) }
+
+      it_behaves_like 'a category vector like dv'
+      it { expect(subject.to_h).to eq dv.to_h }
+    end
+
+    context 'methods that already worked' do
+      it { expect(dv.bootstrap([:size], 2).vectors.to_a).to eq [:size] }
+      it { expect(dv.db_type).to eq 'VARCHAR (255)' }
+      it { expect(dv.delete(:b).to_a).to eq [:a, nil, :b, :c] }
+      it { expect(dv.in([:a]).to_a).to eq [false, true, false, false, false] }
+      it { expect(dv.is_values(:a).to_a).to eq [false, true, false, false, false] }
+      it { expect(DaruLite::Vector.new([1, :a, 2], type: :category).only_numerics.to_a).to eq [1, 2] }
+      it { expect(dv.apply_method(:size)).to eq 5 }
+      it { expect(dv.apply_where(dv.eq(:b)) { :a }.to_a).to eq [:a, :a, nil, :a, :c] }
+      it { expect(dv.divide_or_zero(0).to_a).to eq [:b, :a, nil, :b, :c] }
+      it { expect { dv.divide_or_zero(2) }.to raise_error TypeError, /Vector#\/ is not supported/ }
+      it { expect(dv.group_by(:x).groups.keys).to eq [[nil], [:a], [:b], [:c]] }
+      it { expect(dv.indexes(:b)).to eq %i[p s] }
+      it { expect(dv.has_index?(:p)).to be true }
+      it { expect(dv.index_of_max_by(&:to_s)).to eq :t }
+      it { expect(dv.max_by(&:to_s)).to eq :c }
+      it { expect(dv.summary).to include 'non-missing:4' }
+      it { expect(dv.to_h).to eq(p: :b, q: :a, r: nil, s: :b, t: :c) }
+      it { expect(dv.to_matrix).to eq Matrix[[:b, :a, nil, :b, :c]] }
+      it { expect(dv.to_s).to eq '#<DaruLite::CategoryVector: x(5):category>' }
+      it { expect(dv.inspect).to start_with '#<DaruLite::CategoryVector(5):category>' }
+      it { expect(dv.sample_without_replacement(4)).to match_array %i[b a b c] }
+      it { expect(dv.reset_index!.index.to_a).to eq [0, 1, 2, 3, 4] }
+      it { expect(dv.p).to eq :b }
+    end
+  end
 end
 
 describe DaruLite::DataFrame, "categorical" do
@@ -1968,6 +2305,31 @@ describe DaruLite::DataFrame, "categorical" do
     its(:'c.count') { is_expected.to eq 5 }
     it { expect(df.c.count('a')).to eq 2 }
     it { expect(df.c.count(nil)).to eq 1 }
+    it { expect(df.b).to be_an_instance_of DaruLite::CategoryVector }
+    it { expect(df.a).to be_an_instance_of DaruLite::Vector }
+  end
+
+  context "#dup" do
+    let(:df) do
+      DaruLite::DataFrame.new({ a: [1, 2, 3], b: %w[x y x] }).tap do |frame|
+        frame.to_category :b
+        frame.b.base_category = 'y'
+        frame.b.coding_scheme = :helmert
+      end
+    end
+    subject { df.dup.b }
+
+    it { is_expected.to be_an_instance_of DaruLite::CategoryVector }
+    it { is_expected.not_to be df.b }
+    its(:to_a) { is_expected.to eq %w[x y x] }
+    its(:base_category) { is_expected.to eq 'y' }
+    its(:coding_scheme) { is_expected.to eq :helmert }
+  end
+
+  context "#row_at" do
+    let(:df) { DaruLite::DataFrame.new({ a: [1, 2], b: %w[x y] }).tap { |frame| frame.to_category :b } }
+
+    it { expect(df.row_at(1).to_a).to eq [2, 'y'] }
   end
 
   context "#interact_code" do
