@@ -234,6 +234,31 @@ shared_examples_for 'a setable Vector' do |dtype|
       context "invalid positions" do
         it { expect { dv.set_at [2, 3], 'x' }.to raise_error IndexError }
       end
+
+      context "negative position before the start" do
+        it { expect { dv.set_at [-4], 'x' }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "range" do
+        subject { dv }
+        before { dv.set_at [1..9], 'x' }
+
+        its(:to_a) { is_expected.to eq ['a', 'x', 'x'] }
+      end
+
+      context "bare range past the end" do
+        subject { dv }
+        before { dv.set_at 1..9, 'x' }
+
+        its(:to_a) { is_expected.to eq ['a', 'x', 'x'] }
+      end
+
+      context "bare range with a negative end" do
+        subject { dv }
+        before { dv.set_at 0..-1, 'x' }
+
+        its(:to_a) { is_expected.to eq ['x', 'x', 'x'] }
+      end
     end
 
     context DaruLite::MultiIndex do

@@ -466,6 +466,86 @@ describe DaruLite::Index do
     context "invalid positions" do
       it { expect { idx.at 2, 3 }.to raise_error IndexError }
     end
+
+    context "negative position before the start" do
+      it { expect { idx.at(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    end
+
+    context "range past the end" do
+      subject { idx.at 1..9 }
+
+      it { is_expected.to eq described_class.new([:b, 1]) }
+    end
+
+    context "range starting past the end" do
+      subject { idx.at 5..9 }
+
+      it { is_expected.to be_a described_class }
+      it { is_expected.to be_empty }
+    end
+
+    context "unknown position type" do
+      it { expect { idx.at :a }.to raise_error ArgumentError, 'Unknown position type.' }
+    end
+
+    context "with a name" do
+      before { idx.name = :letters }
+
+      it { expect(idx.at(0, 1).name).to eq :letters }
+    end
+
+    context "range starting before the start" do
+      subject { idx.at(-5..1) }
+
+      it { is_expected.to eq described_class.new([:a, :b]) }
+    end
+
+    context "repeated position" do
+      it 'raises because an Index cannot repeat a label' do
+        expect { idx.at(0, 1, -3) }.to raise_error ArgumentError, /position 0 is given more than once/
+      end
+    end
+  end
+
+  describe "#normalize_positions" do
+    let(:idx) { described_class.new [:a, :b, 1] }
+
+    it { expect(idx.normalize_positions(1)).to eq 1 }
+    it { expect(idx.normalize_positions(-3)).to eq 0 }
+    it { expect(idx.normalize_positions(0, -1)).to eq [0, 2] }
+    it { expect(idx.normalize_positions(1..-1)).to eq [1, 2] }
+    it { expect(idx.normalize_positions(1..9)).to eq [1, 2] }
+    it { expect(idx.normalize_positions(5..9)).to eq [] }
+    it { expect(idx.normalize_positions(-5..1)).to eq [0, 1] }
+    it { expect(idx.normalize_positions(-99..-50)).to eq [] }
+    it { expect(idx.normalize_positions(0..-9)).to eq [] }
+    it { expect(idx.normalize_positions(0...2)).to eq [0, 1] }
+    it { expect(idx.normalize_positions(1..)).to eq [1, 2] }
+    it { expect(idx.normalize_positions(..1)).to eq [0, 1] }
+    it { expect(idx.normalize_positions(-2...)).to eq [1, 2] }
+    it { expect(idx.normalize_positions).to eq [] }
+    it { expect { idx.normalize_positions(3) }.to raise_error IndexError, '3 is not a valid position.' }
+    it { expect { idx.normalize_positions(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    it { expect { idx.normalize_positions(0, -4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    it { expect { idx.normalize_positions(:a) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(:a..:b) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(0.5, 1) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(:x, :y) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(nil, 0) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(0..1, 2) }.to raise_error ArgumentError, 'Unknown position type.' }
+  end
+
+  describe "#normalize_position_list" do
+    let(:idx) { described_class.new [:a, :b, 1] }
+
+    it { expect(idx.normalize_position_list([1])).to eq [1] }
+    it { expect(idx.normalize_position_list([0, -1])).to eq [0, 2] }
+    it { expect(idx.normalize_position_list(-1)).to eq [2] }
+    it { expect(idx.normalize_position_list(1..9)).to eq [1, 2] }
+    it { expect(idx.normalize_position_list(0..-1)).to eq [0, 1, 2] }
+    it { expect(idx.normalize_position_list([0..1])).to eq [0, 1] }
+    it { expect(idx.normalize_position_list([])).to eq [] }
+    it { expect { idx.normalize_position_list([3]) }.to raise_error IndexError, '3 is not a valid position.' }
   end
 
   # This context validate DaruLite::Index is like an enumerable.

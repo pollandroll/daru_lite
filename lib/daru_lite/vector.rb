@@ -569,11 +569,11 @@ module DaruLite
       dv
     end
 
-    # A vector of the same name and kind as this one, holding +values+ with +index+. A category vector
-    # also keeps its categories, their order, its base category and its coding scheme.
+    # A vector of the same kind as this one, named like it unless +name+ is given, holding +values+ with +index+.
+    # A category vector also keeps its categories, their order, its base category and its coding scheme.
     # @api private
-    def build_like(values, index)
-      DaruLite::Vector.new(values, index: index, name: @name)
+    def build_like(values, index, name: @name)
+      DaruLite::Vector.new(values, index: index, name: name)
     end
 
     # A vector like this one, as #build_like gives it, of the values at +positions+, labelled with +index+
@@ -688,29 +688,6 @@ module DaruLite
 
     def set_name(name) # rubocop:disable Naming/AccessorMethodName
       @name = name.is_a?(Array) ? name.join : name # join in case of MultiIndex tuple
-    end
-
-    # Raises IndexError when one of the positions is an invalid position
-    def validate_positions(*positions)
-      positions.each do |pos|
-        raise IndexError, "#{pos} is not a valid position." if pos >= size
-      end
-    end
-
-    # coerce ranges, integers and array in appropriate ways
-    def coerce_positions(*positions)
-      if positions.size == 1
-        case positions.first
-        when Integer
-          positions.first
-        when Range
-          size.times.to_a[positions.first]
-        else
-          raise ArgumentError, 'Unkown position type.'
-        end
-      else
-        positions
-      end
     end
 
     # Helper method for []=.

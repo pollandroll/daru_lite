@@ -3,32 +3,33 @@ module DaruLite
     module_function
 
     # Recode repeated values on an array, adding the number of repetition
-    # at the end
+    # at the end. A number whose name is already in the array is skipped.
     # Example:
     #   a=%w{a b c c d d d e}
     #   a.recode_repeated
     #   => ["a","b","c_1","c_2","d_1","d_2","d_3","e"]
+    #   recode_repeated(%w[a a_1 a])
+    #   => ["a_2","a_1","a_3"]
     def recode_repeated(array)
       return array if array.size == array.uniq.size
 
-      # create hash of { <name> => 0}
-      # for all names which are more than one time in array
-      counter = array
-                .group_by(&:itself)
-                .select { |_, g| g.size > 1 }
-                .keys
-                .to_h { |n| [n, 0] }
+      # { <name> => 0 } for all names which are more than one time in array
+      counter = array.tally.select { |_, count| count > 1 }.transform_values { 0 }
+      taken = Set.new(array) - counter.keys
 
-      # ...and use this hash for actual recode
       array.collect do |n|
-        if counter.key?(n)
-          counter[n] += 1
-          new_n = format('%<index>s_%<counter>d', index: n, counter: counter[n])
-          n.is_a?(Symbol) ? new_n.to_sym : new_n
-        else
-          n
-        end
+        next n unless counter.key?(n)
+
+        new_n = recoded_name(n, counter[n] += 1)
+        new_n = recoded_name(n, counter[n] += 1) while taken.include?(new_n)
+        taken << new_n
+        new_n
       end
+    end
+
+    def recoded_name(name, number)
+      new_name = format('%<index>s_%<counter>d', index: name, counter: number)
+      name.is_a?(Symbol) ? new_name.to_sym : new_name
     end
 
     def array_of?(array, match)

@@ -90,9 +90,14 @@ module DaruLite
                                "subclasses, not #{new_index.class}"
         end
 
-        cl = DaruLite::DataFrame.new({}, order: @vectors, index: new_index, name: @name)
-        new_index.each_with_object(cl) do |idx, memo|
-          memo.row[idx] = @index.include?(idx) ? row[idx] : Array.new(ncols)
+        positions = label_positions(new_index)
+        # A label that matches several rows, such as a partial MultiIndex key, keeps the row by row path
+        return reindex_row_by_row(new_index) unless positions.all?(Integer)
+
+        DaruLite::Core::Query.df_at_positions(self, positions, new_index).tap do |df|
+          df.name = @name
+          # A vector's own name may differ from its label: name it after the order, a MultiIndex tuple joined
+          df.data.zip(@vectors.to_a) { |vector, name| vector.name = coerce_name(name) }
         end
       end
 
@@ -186,6 +191,26 @@ module DaruLite
           vect.name = name
         end
         self
+      end
+
+      private
+
+      # The position of each label of new_index in the row index, or a position past the last row, which
+      # reads as a row of nils, for a new label. A plain Index is looked up by label only: Index#pos reads a
+      # Range label as positions.
+      def label_positions(new_index)
+        if @index.instance_of?(DaruLite::Index)
+          new_index.map { |idx| @index.relation_hash.fetch(idx, nrows) }
+        else
+          new_index.map { |idx| @index.include?(idx) ? @index.pos(idx) : nrows }
+        end
+      end
+
+      def reindex_row_by_row(new_index)
+        cl = DaruLite::DataFrame.new({}, order: @vectors, index: new_index, name: @name)
+        new_index.each_with_object(cl) do |idx, memo|
+          memo.row[idx] = @index.include?(idx) ? row[idx] : Array.new(ncols)
+        end
       end
     end
   end

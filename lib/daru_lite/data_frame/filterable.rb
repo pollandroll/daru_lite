@@ -102,10 +102,13 @@ module DaruLite
         end
       end
 
+      # Keeps the rows for which the block returns a truthy value, in place, and returns the positions
+      # of the removed ones.
       def keep_row_if
-        @index.size.times
-              .reject { |position| yield(row_at(position)) }
-              .reverse_each { |position| delete_at_position(position) }
+        kept, removed = @index.size.times.partition { |position| yield(row_at(position)) }
+        reorder_rows_in_place!(kept)
+
+        removed
       end
 
       def keep_vector_if

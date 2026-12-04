@@ -147,6 +147,47 @@
     nil or a wrong value
 * `Vector.new_with_size` and `Vector.[]` build an instance of the class they are called on, so a subclass's
   build that subclass, where they always built a `Vector`
+* [Breaking change] Fixed `DataFrame#[]=` and `DataFrame.new` turning a category vector into a plain vector when its
+  index differs from the dataframe's or the dataframe is empty: it stays a category vector with its categories, their
+  order, `ordered`, `base_category` and `coding_scheme`; a row label the vector lacks gives `nil`, which is no
+  category
+* [Breaking change] `DataFrame#merge` turned category vectors into plain vectors: it now keeps each vector's type,
+  and a category vector keeps its categories (unused ones included), their order, `ordered`, `base_category` and
+  `coding_scheme`. A numeric category vector is no longer numeric after a merge: `numeric_vectors`, `describe`,
+  `to_matrix` and `vector_sum` leave it out and `sum` on it raises
+* Fixed `DataFrame#merge` (vector names), `DataFrame.rows` from vectors (row names) and the CSV reader (headers)
+  recoding a repeated name to one already in use, e.g. `[:a, :a_1, :a]` to `[:a_1, :a_1, :a_2]`, which lost a vector
+  or a row: the recoding now skips names in use (`[:a_2, :a_1, :a_3]`)
+* [Breaking change] Faster `DataFrame#keep_row_if`, `#reindex` and `#one_to_many`, which build their result in one
+  pass instead of adding or deleting one row at a time. `#keep_row_if` now keeps the index name and no longer raises
+  on a category vector, and `#reindex` keeps a category vector a category instead of turning it into a plain one
+* [Breaking change] Fixed `DataFrame#bootstrap(n)` drawing only among the first `n` rows, and raising `IndexError`
+  when `n` was larger than the number of rows: it now draws among every row, by position. The drawn rows are still
+  numbered from 0, and a category vector stays a category vector with its categories, where it became an object
+  vector. Drawing rows from a data frame with no rows raises `ArgumentError`, and so does a number of rows that is
+  not a non-negative Integer: a negative one returned an empty data frame
+* [Breaking change] `Vector#at`, `DataFrame#at`, `#row_at`, `Index#at` and the `set_at` methods read and check
+  their positions with the new public `Index#normalize_positions`, instead of three copies that differed:
+  - a negative position before the start raises `IndexError`: `Vector#at(-99)` and `DataFrame#at(-99)` returned
+    `nil`, and a category vector raised `TypeError`
+  - a range is cut at both ends of the index, so one starting past the end gives an empty result, like one
+    starting at the end: it raised `NoMethodError`, and `MultiIndex#at` raised `ArgumentError`. `at(-5..1)` on 3
+    values gives the first two instead of an empty result
+  - any position that is not an Integer raises `ArgumentError` with "Unknown position type." (was "Unkown" for
+    Vector and Index), also among several positions: `at(0.5, 1)` returned the first two values, and `at(nil, 0)`
+    raised `NoMethodError`
+  - a position given twice raises `ArgumentError` when the result's index is an `Index`, which cannot repeat a
+    label: it raised an unrelated `IndexError`. A `CategoricalIndex` or `MultiIndex` repeats the label
+  - the index of the result keeps its name, and `Vector#at` keeps the vector's name like `Category#at`
+  - `set_at` and `set_row_at` also take a range, alone or in an Array, like `at`: a bare range was read as a list
+    of positions, so `set_at(0..-1, value)` changed nothing. `Category#set_at` with a negative position no longer
+    corrupts the category counts
+  - the new `Index#normalize_position_list` does the same for the setters' one positions argument
+* [Breaking change] `MultiIndex#key` returns `nil` for a position outside the index, like `Index#key` and
+  `CategoricalIndex#key`: it raised `ArgumentError` after the end and `TypeError` before the start
+* Fixed `Vector#head(0)`, `DataFrame#head(0)` and `DataFrame#tail(0)` returning every value or row: they return
+  none. `Vector#tail` with a negative quantity returns all but the first ones, like `DataFrame#tail`; it raised
+  `NoMethodError`
 * [Breaking change] A label range (`Vector#[]`, `DataFrame#[]`, `DataFrame#row[]`, `Index#pos`, `#subset`) raises
   `IndexError` for a bound that is not a label of an unsorted index, instead of slicing to the end or returning the
   whole vector; on a sorted (ascending or descending) index, it slices from where the bound would sort. `Index#[]`
@@ -156,7 +197,6 @@
   positional
 * [Breaking change] A range given to `Vector#[]`, `DataFrame#row[]` or `Index#pos` returns a vector, a dataframe or
   an Array even when it covers a single label, e.g. `v[:a..:a]`, instead of the value or the row itself
-* [Breaking change] `Vector#head(0)` returns an empty vector instead of the whole vector
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

@@ -38,25 +38,20 @@ module DaruLite
       #   #   1   b
       #   #   2   c
       def at(*positions)
-        # to be used to form index
-        original_positions = positions
-        positions = coerce_positions(*positions)
-        validate_positions(*positions)
+        positions = @index.normalize_positions(*positions)
+        return @data[positions] if positions.is_a? Integer
 
-        if positions.is_a? Integer
-          @data[positions]
-        else
-          values = positions.map { |pos| @data[pos] }
-          DaruLite::Vector.new values, index: @index.at(*original_positions)
-        end
+        DaruLite::Vector.new positions.map { |pos| @data[pos] }, index: @index.reorder(positions), name: @name
       end
 
+      # The first +q+ values, or all but the last -q values when +q+ is negative
       def head(q = 10)
         slice_positions(0, q.negative? ? size + q : q)
       end
 
+      # The last +q+ values, or all but the first -q values when +q+ is negative
       def tail(q = 10)
-        slice_positions([size - q, 0].max, q)
+        q.negative? ? slice_positions(-q, size + q) : slice_positions([size - q, 0].max, q)
       end
 
       def last(q = 1)
@@ -160,14 +155,13 @@ module DaruLite
 
       private
 
-      # Up to +count+ values from position +from+. The other indexes read an integer range as positions; a plain Index
-      # reads it as labels when its bounds are labels, so it goes through #at, which gives a single value as itself.
+      # Up to +count+ values from position +from+, read by position on every kind of index. A plain Index gives a
+      # single value as itself.
       def slice_positions(from, count)
         positions = from...(from + count.clamp(0, [size - from, 0].max))
-        return self[positions] unless @index.instance_of?(DaruLite::Index)
-        return at(positions.begin) if positions.one?
+        return at(positions.begin) if positions.one? && @index.instance_of?(DaruLite::Index)
 
-        at(*positions).rename(@name)
+        at(positions)
       end
 
       def split_value(key, v)
