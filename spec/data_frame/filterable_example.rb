@@ -521,6 +521,32 @@ shared_examples_for 'a filterable DataFrame' do
         end
       end
     end
+
+    context DaruLite::MultiIndex do
+      subject { df.filter_rows { |row| row[:a].odd? } }
+
+      let(:df) do
+        DaruLite::DataFrame.new(
+          { a: [1, 2, 3], b: [4, 5, 6] }, index: DaruLite::MultiIndex.from_tuples([[:x, 1], [:x, 2], [:y, 1]])
+        )
+      end
+
+      it "filters rows" do
+        expect([subject[:a].to_a, subject.index.to_a]).to eq([[1, 3], [[:x, 1], [:y, 1]]])
+      end
+    end
+
+    context DaruLite::CategoricalIndex do
+      subject { df.filter_rows { |row| row[:a] > 1 } }
+
+      let(:df) do
+        DaruLite::DataFrame.new({ a: [1, 2, 3], b: [4, 5, 6] }, index: DaruLite::CategoricalIndex.new(%w[p q p]))
+      end
+
+      it "passes the block one row per position" do
+        expect([subject[:a].to_a, subject.index.to_a]).to eq([[2, 3], %w[q p]])
+      end
+    end
   end
 
   context "#filter_vector" do

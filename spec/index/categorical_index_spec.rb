@@ -336,6 +336,13 @@ describe DaruLite::CategoricalIndex do
       it { expect(idx.valid? :a, 1).to eq true }
       it { expect(idx.valid? :a, 1, 5).to eq false }
     end
+
+    context "numeric categories" do
+      let(:idx) { described_class.new [10, :a, 10] }
+
+      it { expect(idx.valid? 10.0).to eq true }
+      it { expect(idx.valid? 20).to eq false }
+    end
   end
 
   describe '#delete_at' do

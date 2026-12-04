@@ -40,6 +40,19 @@ shared_examples_for 'a calculatable DataFrame' do
         DaruLite::Vector.new [nil, 3.4, 6, nil, 6.0, nil]
       )
     end
+
+    context "with labels the index repeats" do
+      [
+        DaruLite::CategoricalIndex.new(%w[a b a]),
+        DaruLite::MultiIndex.from_tuples([['a', 1], ['b', 1], ['a', 1]])
+      ].each do |index|
+        it "gives each position the mean of its own row on a #{index.class}" do
+          repeated = DaruLite::DataFrame.new({ x: [1, 2, 3], y: [4, 5, 6] }, index: index)
+
+          expect([repeated.vector_mean.to_a, repeated.vector_mean.index.to_a]).to eq([[2.5, 3.5, 4.5], index.to_a])
+        end
+      end
+    end
   end
 
   describe "#compute" do

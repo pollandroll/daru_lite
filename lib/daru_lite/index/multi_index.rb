@@ -243,6 +243,10 @@ module DaruLite
     # @param key [Array] a full or left-anchored partial tuple
     # @return [Array<Integer>] matching positions, in ascending order
     def positions_for(key)
+      # A full tuple is one hash lookup; a missing one goes on, so that an unknown component still raises
+      found = tuple_positions[key] if key.size == width
+      return found.dup if found
+
       cached = positions_cache[key]
       return cached.dup if cached
 
@@ -313,9 +317,15 @@ module DaruLite
       @level_keys ||= @levels.map(&:keys)
     end
 
+    # Every full tuple with its positions, in ascending order
+    def tuple_positions
+      @tuple_positions ||= DaruLite::Core::GroupBy.group_by_index_to_positions(each_with_index)
+    end
+
     def reset_caches
       @positions_cache = nil
       @level_keys = nil
+      @tuple_positions = nil
     end
 
     # Freeze the stored key and its strings so a caller mutating its own key cannot corrupt the cache.
@@ -351,7 +361,7 @@ module DaruLite
 
     private :find_all_indexes, :multi_index_from_multiple_selections, :retrieve_from_range,
             :retrieve_from_tuples, :retrieve_from_tuple, :validate_name, :compute_positions_for,
-            :positions_cache, :level_keys, :reset_caches, :cache_key_for
+            :positions_cache, :level_keys, :tuple_positions, :reset_caches, :cache_key_for
 
     def key(index)
       raise ArgumentError, "Key #{index} is too large" if index >= @labels[0].size
@@ -384,9 +394,12 @@ module DaruLite
     def include?(tuple)
       return false unless tuple.is_a? Enumerable
 
-      @labels[0...tuple.flatten.size]
+      flat = tuple.flatten
+      return tuple_positions.key?(flat.to_a) if flat.size == width
+
+      @labels[0...flat.size]
         .transpose
-        .include?(tuple.flatten.each_with_index.map { |e, i| @levels[i][e] })
+        .include?(flat.each_with_index.map { |e, i| @levels[i][e] })
     end
 
     def size

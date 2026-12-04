@@ -95,6 +95,17 @@ shared_examples_for 'an indexable Vector' do |dtype|
     it "intelligently reindexes" do
       expect(vector).to eq(DaruLite::Vector.new([4, 5, 2, 1, nil], index:))
     end
+
+    context "onto a MultiIndex" do
+      let(:vector) do
+        DaruLite::Vector.new([1, 2, 3], index: DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1]]))
+      end
+      let(:index) { DaruLite::MultiIndex.from_tuples([[:b, 1], [:a, 1], [:c, 1]]) }
+
+      it "moves each value to the position of its tuple" do
+        expect(vector).to eq(DaruLite::Vector.new([3, 1, nil], index:))
+      end
+    end
   end
 
   describe "#reindex" do

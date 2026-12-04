@@ -41,18 +41,15 @@ module DaruLite
       def each_row
         return to_enum(:each_row) unless block_given?
 
-        @index.size.times do |pos|
-          yield row_at(pos)
-        end
-
-        self
+        each_row_with_index { |row, _index| yield row }
       end
 
       def each_row_with_index
         return to_enum(:each_row_with_index) unless block_given?
 
-        @index.each do |index|
-          yield access_row(index), index
+        # By position: a label repeated by the index would fetch all of its rows at once
+        @index.each_with_index do |index, position|
+          yield DaruLite::Vector.new(get_row_at(position), index: @vectors, name: index), index
         end
 
         self
@@ -191,9 +188,9 @@ module DaruLite
       def verify(*tests)
         id = tests.first.is_a?(Symbol) ? tests.shift : @vectors.first
 
-        each_row_with_index.map do |row, i|
+        each_row.with_index.map do |row, position|
           tests.reject { |*_, block| block.call(row) }
-               .map { |test| verify_error_message row, test, id, i }
+               .map { |test| verify_error_message row, test, id, position }
         end.flatten
       end
 
@@ -207,14 +204,10 @@ module DaruLite
         end
       end
 
-      def recode_rows
+      def recode_rows(&)
         block_given? or return to_enum(:recode_rows)
 
-        dup.tap do |df|
-          df.each_row_with_index do |r, i|
-            df.row[i] = should_be_vector!(yield(r))
-          end
-        end
+        dup.map_rows!(&)
       end
 
       # Map each vector and return an Array.
@@ -258,8 +251,9 @@ module DaruLite
       def map_rows!
         return to_enum(:map_rows!) unless block_given?
 
-        index.dup.each do |i|
-          row[i] = should_be_vector!(yield(row[i]))
+        # By position: a label repeated by the index would fetch and overwrite all of its rows at once
+        each_row.with_index do |row, position|
+          set_row_at([position], should_be_vector!(yield(row)))
         end
 
         self
