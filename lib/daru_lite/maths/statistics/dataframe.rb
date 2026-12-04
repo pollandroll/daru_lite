@@ -1,3 +1,5 @@
+require 'daru_lite/maths/statistics/pairwise'
+
 module DaruLite
   module Maths
     module Statistics
@@ -134,9 +136,7 @@ module DaruLite
         # Each pair of vectors uses only the rows where both values are present (neither nil nor NaN), so the
         # variance of a vector uses all its present values. A pair with fewer than two such rows gives NaN.
         def covariance
-          pairwise_matrix do |deviations1, deviations2|
-            dot_product(deviations1, deviations2) / (deviations1.size - 1)
-          end
+          pairwise_matrix { |vector1, vector2| vector1.covariance_sample(vector2) }
         end
 
         alias cov covariance
@@ -144,12 +144,9 @@ module DaruLite
         # Calculate the correlation between the numeric vectors.
         #
         # Each pair of vectors uses only the rows where both values are present (neither nil nor NaN). A pair
-        # with fewer than two such rows, or a vector whose present values are all equal, gives NaN.
+        # with fewer than two such rows, or in which either vector is constant over those rows, gives NaN.
         def correlation
-          pairwise_matrix do |deviations1, deviations2|
-            dot_product(deviations1, deviations2) /
-              Math.sqrt(dot_product(deviations1, deviations1) * dot_product(deviations2, deviations2))
-          end
+          pairwise_matrix { |vector1, vector2| Statistics::Pairwise.correlation(vector1.data, vector2.data) }
         end
 
         alias corr correlation
@@ -163,33 +160,17 @@ module DaruLite
           DaruLite::DataFrame.new(computed, index: @index, order: numerics.map(&:last), clone: false)
         end
 
-        # Build the symmetric matrix of the block's statistic over every pair of numeric vectors. The block
-        # gets the deviations from their means of both vectors' values in the rows where both are present.
+        # Build the symmetric matrix of the block's statistic over every pair of numeric vectors. Vectors are
+        # taken by position, so a label repeated by a MultiIndex or a CategoricalIndex keeps all its vectors.
         def pairwise_matrix
-          cache = Hash.new do |h, (row, col)|
-            pair = complete_pair_deviations(self[row], self[col])
-            h[[row, col]] = h[[col, row]] = pair ? yield(*pair) : Float::NAN
+          positions = @data.each_index.select { |position| @data[position].numeric? }
+          vectors = @data.values_at(*positions)
+          cache = Hash.new do |h, (i, j)|
+            h[[i, j]] = h[[j, i]] = yield(vectors[i], vectors[j])
           end
-          vectors = numeric_vectors
-          mat_rows = vectors.map { |row| vectors.map { |col| cache[[row, col]] } }
+          mat_rows = vectors.each_index.map { |i| vectors.each_index.map { |j| cache[[i, j]] } }
 
-          DaruLite::DataFrame.rows(mat_rows, index: vectors, order: vectors)
-        end
-
-        # The deviations from their means of the values of +v1+ and +v2+ in the rows where both are present,
-        # or nil when fewer than two rows have both.
-        def complete_pair_deviations(v1, v2)
-          pairs = v1.data.zip(v2.data).reject { |x, y| DaruLite.missing?(x) || DaruLite.missing?(y) }
-          pairs.transpose.map { |values| deviations(values) } if pairs.size >= 2
-        end
-
-        def deviations(values)
-          mean = values.sum.fdiv(values.size)
-          values.map { |value| value - mean }
-        end
-
-        def dot_product(values1, values2)
-          values1.zip(values2).sum { |value1, value2| value1 * value2 }
+          DaruLite::DataFrame.rows(mat_rows, index: @vectors.reorder(positions), order: @vectors.reorder(positions))
         end
 
         def compute_stats(method)

@@ -227,6 +227,57 @@ describe DaruLite::DataFrame do
         expect(corr[:c][:c]).to be_nan
         expect(corr[:a][:c]).to be_nan
       end
+
+      it "returns NaN for a pair in which a vector is constant over the rows where both are present" do
+        df = DaruLite::DataFrame.new({ a: [1.0, 1.0, 5.0], b: [2.0, 3.0, nil] })
+        corr = df.corr
+
+        expect(corr[:a][:b]).to be_nan
+        expect(corr[:a][:a]).to eq(1.0)
+      end
+    end
+
+    [1e150, 1e-120].each do |scale|
+      it "correlates values of magnitude #{scale} without overflow or underflow" do
+        df = DaruLite::DataFrame.new({ a: [1.0, 2.0, 3.0].map { |v| v * scale }, b: [1.0, 2.0, 4.0].map { |v| v * scale } })
+        corr = df.corr
+
+        expect(corr[:a][:b]).to be_within(1e-10).of(0.9819805060619657)
+        expect(corr[:a][:a]).to eq(1.0)
+        expect(corr[:b][:b]).to eq(1.0)
+      end
+    end
+  end
+
+  context "#cov and #corr with a repeated vector label" do
+    let(:data) { [[1.0, 2.0, 3.0], [2.0, 1.0, 7.0], [3.0, 5.0, 1.0]] }
+    let(:expected_cov) { [[1.0, 2.5, -1.0], [2.5, 31.0 / 3, -6.0], [-1.0, -6.0, 4.0]] }
+
+    it "keeps every vector of a MultiIndex with duplicate tuples" do
+      order = DaruLite::MultiIndex.from_tuples([[:x, :a], [:x, :a], [:y, :b]])
+      df = DaruLite::DataFrame.new(data, order: order)
+      cov = df.cov
+
+      expect(cov.vectors.to_a).to eq(order.to_a)
+      expect(cov.index.to_a).to eq(order.to_a)
+      cov.each_vector.zip(expected_cov).each do |vector, expected|
+        vector.to_a.zip(expected).each { |value, exp| expect(value).to be_within(1e-10).of(exp) }
+      end
+      expect(df.corr.each_vector.map { |vector| vector.to_a.map { |value| value.round(6) } })
+        .to eq([[1.0, 0.777714, -0.5], [0.777714, 1.0, -0.933257], [-0.5, -0.933257, 1.0]])
+    end
+
+    it "keeps every vector of a CategoricalIndex with a repeated label" do
+      order = DaruLite::CategoricalIndex.new([:a, :a, :b])
+      df = DaruLite::DataFrame.new(data, order: order)
+      cov = df.cov
+
+      expect(cov.vectors.to_a).to eq([:a, :a, :b])
+      expect(cov.index.to_a).to eq([:a, :a, :b])
+      cov.each_vector.zip(expected_cov).each do |vector, expected|
+        vector.to_a.zip(expected).each { |value, exp| expect(value).to be_within(1e-10).of(exp) }
+      end
+      expect(df.corr.vectors.to_a).to eq([:a, :a, :b])
     end
   end
 

@@ -202,6 +202,49 @@ describe DaruLite::Vector do
       end
     end
 
+    context "#covariance_sample and #covariance_population with missing values" do
+      def covariances(values1, values2)
+        v1 = DaruLite::Vector.new(values1)
+        v2 = DaruLite::Vector.new(values2)
+        [v1.covariance_sample(v2), v1.covariance_population(v2)]
+      end
+
+      it "pairs the values at the positions where both are present when the missing values are in different positions" do
+        sample, population = covariances([1.0, nil, 3.0, 4.0], [2.0, 3.0, nil, 5.0])
+
+        expect(sample).to be_within(1e-10).of(4.5)
+        expect(population).to be_within(1e-10).of(2.25)
+      end
+
+      it "pairs the values at the positions where both are present when the vectors miss a different number of values" do
+        sample, population = covariances([1.0, nil, 3.0, 4.0, 6.0], [2.0, 3.0, nil, nil, 5.0])
+
+        expect(sample).to be_within(1e-10).of(7.5)
+        expect(population).to be_within(1e-10).of(3.75)
+      end
+
+      it "treats NaN as a missing value" do
+        sample, population = covariances([1.0, Float::NAN, 3.0, 4.0], [2.0, 3.0, Float::NAN, 5.0])
+
+        expect(sample).to be_within(1e-10).of(4.5)
+        expect(population).to be_within(1e-10).of(2.25)
+      end
+
+      it "returns NaN for the sample covariance, and 0 for the population covariance, of a single pair" do
+        sample, population = covariances([1.0, nil, 3.0], [nil, 3.0, 4.0])
+
+        expect(sample).to be_nan
+        expect(population).to eq(0.0)
+      end
+
+      it "returns NaN when no position has both values" do
+        sample, population = covariances([1.0, nil], [nil, 3.0])
+
+        expect(sample).to be_nan
+        expect(population).to be_nan
+      end
+    end
+
     context "#sum_of_squared_deviation" do
       it "calculates sum of squared deviation" do
         expect(@dv.sum_of_squared_deviation).to eq(676069.6)
