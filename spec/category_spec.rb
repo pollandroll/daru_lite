@@ -1283,6 +1283,23 @@ describe DaruLite::Vector, "categorical" do
       context "negative position before the start" do
         it { expect { dv.set_at [-4], 'x' }.to raise_error IndexError, '-4 is not a valid position.' }
       end
+
+      context "negative position" do
+        subject { dv }
+        before { dv.set_at [-1], 'a' }
+
+        its(:to_a) { is_expected.to eq ['a', 'b', 'a'] }
+        it { expect(dv.count('a')).to eq 2 }
+        it { expect(dv.count('c')).to eq 0 }
+      end
+
+      context "bare range" do
+        subject { dv }
+        before { dv.set_at 1..9, 'x' }
+
+        its(:to_a) { is_expected.to eq ['a', 'x', 'x'] }
+        it { expect(dv.count('x')).to eq 2 }
+      end
     end
 
     context DaruLite::MultiIndex do

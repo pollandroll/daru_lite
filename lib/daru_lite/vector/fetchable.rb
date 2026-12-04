@@ -41,17 +41,19 @@ module DaruLite
         positions = @index.normalize_positions(*positions)
         return @data[positions] if positions.is_a? Integer
 
-        DaruLite::Vector.new positions.map { |pos| @data[pos] }, index: @index.reorder(positions)
+        DaruLite::Vector.new positions.map { |pos| @data[pos] }, index: @index.reorder(positions), name: @name
       end
 
+      # The first +q+ values, or all but the last -q values when +q+ is negative
       def head(q = 10)
-        self[0..(q - 1)]
+        q.positive? ? self[0..(q - 1)] : at(0...q)
       end
 
+      # The last +q+ values, or all but the first -q values when +q+ is negative
       def tail(q = 10)
-        from = [size - q, 0].max
-        to = size - 1
-        self[from..to]
+        return self[[size - q, 0].max..(size - 1)] if q.positive?
+
+        at((q.zero? ? size : -q)..)
       end
 
       def last(q = 1)

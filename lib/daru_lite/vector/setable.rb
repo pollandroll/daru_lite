@@ -15,7 +15,7 @@ module DaruLite
       #   #   3   d
       #   #   4   e
       def set_at(positions, val)
-        Array(@index.normalize_positions(*positions)).each { |pos| @data[pos] = val }
+        @index.normalize_position_list(positions).each { |pos| @data[pos] = val }
         update_position_cache
       end
 

@@ -37,6 +37,14 @@ shared_examples_for 'a setable DataFrame' do
       it { expect { df.row.set_at [-4], ['x', 'y'] }.to raise_error IndexError, '-4 is not a valid position.' }
     end
 
+    context "bare range" do
+      subject { df }
+      before { df.row.set_at 1..9, ['x', 'y'] }
+
+      its(:'a.to_a') { is_expected.to eq [1, 'x', 'x'] }
+      its(:'b.to_a') { is_expected.to eq ['a', 'y', 'y'] }
+    end
+
     context "incorrect size" do
       it { expect { df.row.set_at [1], ['x', 'y', 'z'] }.to raise_error SizeError }
     end
@@ -81,6 +89,15 @@ shared_examples_for 'a setable DataFrame' do
 
     context "negative position before the start" do
       it { expect { df.set_at [-4], ['x', 'y', 'z'] }.to raise_error IndexError, '-4 is not a valid position.' }
+    end
+
+    context "bare range" do
+      subject { df }
+      before { df.set_at 1..-1, ['x', 'y', 'z'] }
+
+      it { expect(df[1].to_a).to eq [1, 2, 3] }
+      its(:'a.to_a') { is_expected.to eq ['x', 'y', 'z'] }
+      its(:'b.to_a') { is_expected.to eq ['x', 'y', 'z'] }
     end
 
     context "incorrect size" do

@@ -158,7 +158,7 @@ module DaruLite
 
         return indexes
       end
-      return preprocess_positions(first) if first.is_a?(Range)
+      return positions_in_range(first) if first.is_a?(Range)
       # Several tuples: the positions of each in turn, a duplicated one giving several
       return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
 
@@ -332,8 +332,9 @@ module DaruLite
             :retrieve_from_tuples, :retrieve_from_tuple, :validate_name, :compute_positions_for,
             :positions_cache, :level_keys, :reset_caches, :cache_key_for
 
+    # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key
     def key(index)
-      raise ArgumentError, "Key #{index} is too large" if index >= @labels[0].size
+      return nil unless index.is_a?(Numeric) && index.between?(-size, size - 1)
 
       tuples_at([index]).first
     end

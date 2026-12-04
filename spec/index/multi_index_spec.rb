@@ -243,9 +243,19 @@ describe DaruLite::MultiIndex do
     end
 
     it "returns nil for non-existent pointer number" do
-      expect {
-        index.key(100)
-      }.to raise_error ArgumentError
+      expect(index.key(100)).to be_nil
+    end
+
+    it "returns nil for a negative pointer number before the start" do
+      expect(index.key(-100)).to be_nil
+    end
+
+    it "returns nil for a non-numeric argument" do
+      expect(index.key(nil)).to be_nil
+    end
+
+    it "counts a negative pointer number from the end" do
+      expect(index.key(-1)).to eq index.to_a.last
     end
   end
 
@@ -755,6 +765,12 @@ describe DaruLite::MultiIndex do
       before { idx.name = %i[first second third] }
 
       it { expect(idx.at(0, 1).name).to eq %i[first second third] }
+    end
+
+    context "repeated position" do
+      subject { idx.at 0, 0 }
+
+      its(:to_a) { is_expected.to eq [[:b, :one, :bar], [:b, :one, :bar]] }
     end
   end
 

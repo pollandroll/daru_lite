@@ -245,7 +245,7 @@ module DaruLite
     #   #   3   1
     #   #   4   c
     def set_at(positions, val)
-      Array(@index.normalize_positions(*positions)).each { |pos| modify_category_at pos, val }
+      @index.normalize_position_list(positions).each { |pos| modify_category_at pos, val }
       self
     end
 

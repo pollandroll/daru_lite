@@ -74,18 +74,19 @@ module DaruLite
 
       # The first ten elements of the DataFrame
       #
-      # @param [Fixnum] quantity (10) The number of elements to display from the top.
+      # @param [Fixnum] quantity (10) The number of elements to display from the top. When negative,
+      #   all the rows but the last -quantity
       def head(quantity = 10)
-        row.at 0..(quantity - 1)
+        row_at(0...quantity)
       end
       alias first head
 
       # The last ten elements of the DataFrame
       #
-      # @param [Fixnum] quantity (10) The number of elements to display from the bottom.
+      # @param [Fixnum] quantity (10) The number of elements to display from the bottom. When negative,
+      #   all the rows but the first -quantity
       def tail(quantity = 10)
-        start = [-quantity, -size].max
-        row.at start..-1
+        row_at((quantity.zero? ? nrows : -quantity)..)
       end
       alias last tail
 

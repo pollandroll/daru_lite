@@ -148,19 +148,34 @@ module DaruLite
     end
 
     # Turns the arguments of a positional lookup (#at) into positions of this index and checks them
-    # @param positions [Array<Integer>] one Integer, one Range, or several Integers
-    # @return [Integer, Array<Integer>] the position when given one Integer, otherwise the Array of positions.
-    #   A range is clamped to the index, so one starting at or past the end gives no positions
+    # @param positions [Array<Integer>] one Integer, one Range, or several Integers. A negative one counts from the end
+    # @return [Integer, Array<Integer>] the position when given one Integer, otherwise the Array of positions,
+    #   each in 0...size. A range is cut at both ends of the index, so one outside it gives no positions
     # @raise [IndexError] when a position is not in -size...size
-    # @raise [ArgumentError] when given one argument that is neither an Integer nor a Range
+    # @raise [ArgumentError] when a position is not an Integer, or a range bound neither an Integer nor nil
     # @example
     #   idx = DaruLite::Index.new [:a, :b, :c]
     #   idx.normalize_positions 1..9
     #   # => [1, 2]
+    #   idx.normalize_positions 0, -1
+    #   # => [0, 2]
     def normalize_positions(*positions)
-      positions = preprocess_positions(*positions)
-      validate_positions(*positions)
-      positions
+      return positions.map { |position| normalize_position(position) } unless positions.size == 1
+
+      position = positions.first
+      position.is_a?(Range) ? positions_in_range(position) : normalize_position(position)
+    end
+
+    # Like #normalize_positions, for setters that take their positions as one argument
+    # @param positions [Array<Integer>, Range, Integer]
+    # @return [Array<Integer>] the positions, each in 0...size
+    # @example
+    #   idx = DaruLite::Index.new [:a, :b, :c]
+    #   idx.normalize_position_list 0..-2
+    #   # => [0, 1]
+    def normalize_position_list(positions)
+      positions = [positions] if positions.is_a?(Range)
+      Array(normalize_positions(*positions))
     end
 
     def inspect(threshold = 20)
@@ -281,8 +296,15 @@ module DaruLite
       self
     end
 
+    # @raise [ArgumentError] when a position is given more than once: an Index cannot repeat a label
     def reorder(new_order)
-      self.class.new(new_order.map { |i| key(i) }).tap { |index| index.name = name }
+      index = self.class.new(new_order.map { |i| key(i) })
+      if index.size < new_order.size
+        repeated = new_order.tally.find { |_, count| count > 1 }.first
+        raise ArgumentError, "position #{repeated} is given more than once, but an Index cannot repeat a label"
+      end
+
+      index.tap { |idx| idx.name = name }
     end
 
     # Sorts a `Index`, according to its values. Defaults to ascending order
@@ -354,27 +376,24 @@ module DaruLite
       @relation_hash[key] if @relation_hash.key?(key)
     end
 
-    # Raises IndexError when one of the positions is an invalid position
-    def validate_positions(*positions)
-      positions.each do |pos|
-        raise IndexError, "#{pos} is not a valid position." if pos >= size || pos < -size
-      end
+    # The position in 0...size of +position+, which counts from the end when negative
+    def normalize_position(position)
+      raise ArgumentError, 'Unknown position type.' unless position.is_a?(Integer)
+      raise IndexError, "#{position} is not a valid position." unless position.between?(-size, size - 1)
+
+      position.negative? ? position + size : position
     end
 
-    # Preprocess ranges, integers and array in appropriate ways
-    def preprocess_positions(*positions)
-      if positions.size == 1
-        case positions.first
-        when Integer
-          positions.first
-        when Range
-          size.times.to_a[positions.first] || []
-        else
-          raise ArgumentError, 'Unknown position type.'
-        end
-      else
-        positions
-      end
+    # The positions +range+ spans, cut at both ends of the index. Negative bounds count from the end
+    def positions_in_range(range)
+      first = range.begin || 0
+      last = range.end || -1
+      raise ArgumentError, 'Unknown position type.' unless first.is_a?(Integer) && last.is_a?(Integer)
+
+      first += size if first.negative?
+      last += size if last.negative?
+      last -= 1 if range.end && range.exclude_end?
+      (first.clamp(0, size)..[last, size - 1].min).to_a
     end
 
     def numeric_pos(key)

@@ -81,10 +81,24 @@
   their positions with the new public `Index#normalize_positions`, instead of three copies that differed:
   - a negative position before the start raises `IndexError`: `Vector#at(-99)` and `DataFrame#at(-99)` returned
     `nil`, and a category vector raised `TypeError`
-  - a range starting past the end gives an empty result, like one starting at the end: it raised `NoMethodError`,
-    and `MultiIndex#at` raised `ArgumentError`. A range running past the end is still cut at the end
-  - an unknown position type raises `ArgumentError` with "Unknown position type." everywhere (was "Unkown")
-  - the index of the result keeps its name, and `set_at` also accepts a range, like `at`
+  - a range is cut at both ends of the index, so one starting past the end gives an empty result, like one
+    starting at the end: it raised `NoMethodError`, and `MultiIndex#at` raised `ArgumentError`. `at(-5..1)` on 3
+    values gives the first two instead of an empty result
+  - any position that is not an Integer raises `ArgumentError` with "Unknown position type." (was "Unkown" for
+    Vector and Index), also among several positions: `at(0.5, 1)` returned the first two values, and `at(nil, 0)`
+    raised `NoMethodError`
+  - a position given twice raises `ArgumentError` when the result's index is an `Index`, which cannot repeat a
+    label: it raised an unrelated `IndexError`. A `CategoricalIndex` or `MultiIndex` repeats the label
+  - the index of the result keeps its name, and `Vector#at` keeps the vector's name like `Category#at`
+  - `set_at` and `set_row_at` also take a range, alone or in an Array, like `at`: a bare range was read as a list
+    of positions, so `set_at(0..-1, value)` changed nothing. `Category#set_at` with a negative position no longer
+    corrupts the category counts
+  - the new `Index#normalize_position_list` does the same for the setters' one positions argument
+* [Breaking change] `MultiIndex#key` returns `nil` for a position outside the index, like `Index#key` and
+  `CategoricalIndex#key`: it raised `ArgumentError` after the end and `TypeError` before the start
+* Fixed `Vector#head(0)`, `DataFrame#head(0)` and `DataFrame#tail(0)` returning every value or row: they return
+  none. `Vector#tail` with a negative quantity returns all but the first ones, like `DataFrame#tail`; it raised
+  `NoMethodError`
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

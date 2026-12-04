@@ -256,7 +256,7 @@ module DaruLite
     def pos_from_range(rng)
       raise ArgumentError, UNSUPPORTED_RANGE_MSG unless rng.begin.is_a?(Integer) && rng.end.is_a?(Integer)
 
-      preprocess_positions(rng)
+      positions_in_range(rng)
     end
 
     def cat_from_int(code)

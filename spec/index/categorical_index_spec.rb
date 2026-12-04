@@ -271,6 +271,12 @@ describe DaruLite::CategoricalIndex do
 
       it { expect(idx.at(0, 1).name).to eq :letters }
     end
+
+    context "repeated position" do
+      subject { idx.at 3, -2 }
+
+      it { is_expected.to eq described_class.new([1, 1]) }
+    end
   end
 
   context "#add" do

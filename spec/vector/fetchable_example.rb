@@ -308,6 +308,29 @@ shared_examples_for 'a fetchable Vector' do |dtype|
 
         it { expect(dv.at(0, 1).index.name).to eq :labels }
       end
+
+      context "named vector" do
+        let(:dv) { DaruLite::Vector.new ['a', 'b', 'c'], index: idx, name: :letters }
+
+        it { expect(dv.at(0, 1).name).to eq :letters }
+        it { expect(dv.at(0..1).name).to eq :letters }
+      end
+
+      context "range starting before the start" do
+        subject { dv.at(-5..1) }
+
+        its(:to_a) { is_expected.to eq ['a', 'b'] }
+        its(:'index.to_a') { is_expected.to eq [1, 0] }
+      end
+
+      context "repeated position" do
+        it { expect { dv.at(0, -3) }.to raise_error ArgumentError, /position 0 is given more than once/ }
+      end
+
+      context "non-integer position among several" do
+        it { expect { dv.at(0.5, 1) }.to raise_error ArgumentError, 'Unknown position type.' }
+        it { expect { dv.at(nil, 0) }.to raise_error ArgumentError, 'Unknown position type.' }
+      end
     end
 
     context DaruLite::MultiIndex do
@@ -447,6 +470,14 @@ shared_examples_for 'a fetchable Vector' do |dtype|
     it 'does not fail on too large num' do
       expect(vector.head(3000)).to eq vector
     end
+
+    it 'takes nothing for zero' do
+      expect(vector.head(0)).to be_empty
+    end
+
+    it 'takes all but the last values for a negative num' do
+      expect(vector.head(-18).to_a).to eq [1, 2]
+    end
   end
 
   describe '#tail' do
@@ -462,6 +493,14 @@ shared_examples_for 'a fetchable Vector' do |dtype|
 
     it 'does not fail on too large num' do
       expect(vector.tail(3000)).to eq vector
+    end
+
+    it 'takes nothing for zero' do
+      expect(vector.tail(0)).to be_empty
+    end
+
+    it 'takes all but the first values for a negative num' do
+      expect(vector.tail(-18).to_a).to eq [19, 20]
     end
   end
 
