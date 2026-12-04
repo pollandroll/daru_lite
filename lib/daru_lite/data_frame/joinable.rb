@@ -116,17 +116,18 @@ module DaruLite
       def one_to_many(parent_fields, pattern)
         vars, numbers = one_to_many_components(pattern)
 
-        DataFrame.new([], order: [*parent_fields, '_col_id', *vars]).tap do |ds|
-          each_row do |row|
-            verbatim = parent_fields.map { |f| [f, row[f]] }.to_h
-            numbers.each do |n|
-              generated = one_to_many_row row, n, vars, pattern
-              next if generated.values.all?(&:nil?)
+        rows = []
+        each_row do |row|
+          verbatim = parent_fields.to_h { |f| [f, row[f]] }
+          numbers.each do |n|
+            generated = one_to_many_row row, n, vars, pattern
+            next if generated.values.all?(&:nil?)
 
-              ds.add_row(verbatim.merge(generated).merge('_col_id' => n))
-            end
+            rows << verbatim.merge(generated).merge('_col_id' => n)
           end
         end
+
+        DataFrame.new(rows, order: [*parent_fields, '_col_id', *vars])
       end
 
       private

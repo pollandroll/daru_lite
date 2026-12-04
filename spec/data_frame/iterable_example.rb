@@ -546,5 +546,48 @@ shared_examples_for 'an iterable DataFrame' do
     end
 
     it { is_expected.to eq(df_expected) }
+
+    it 'numbers the rows from 0 and leaves the receiver as it was' do
+      expect(subject.index).to eq(DaruLite::Index.new(5))
+      expect(subject.index.name).to be_nil
+      expect(df.size).to eq(3)
+    end
+
+    it 'names the vectors after the parent fields, _col_id and the pattern variables' do
+      expect(subject.vectors).to eq(DaruLite::Index.new(['id', '_col_id', 'color', 'value']))
+      expect(subject.map(&:name)).to eq(['id', '_col_id', 'color', 'value'])
+      expect(subject.map(&:type)).to eq(%i[object numeric object numeric])
+    end
+
+    context 'with several parent fields' do
+      subject { df.one_to_many(['id', 'name'], 'car_%v%n') }
+
+      its(:'vectors.to_a') { is_expected.to eq(['id', 'name', '_col_id', 'color', 'value']) }
+      it { expect(subject['name'].to_a).to eq(['george', 'george', 'fred', 'fred', 'fred']) }
+    end
+
+    context 'when a generated row has one missing value' do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          { 'id' => [1, 2], 'x_a1' => [nil, nil], 'x_b1' => [false, nil], 'x_a2' => [3, nil], 'x_b2' => [nil, nil] },
+          order: ['id', 'x_a1', 'x_b1', 'x_a2', 'x_b2']
+        )
+      end
+
+      subject { df.one_to_many(['id'], 'x_%v%n') }
+
+      it 'keeps it, and skips only the rows whose values are all missing' do
+        expect(subject.to_a[0]).to eq(
+          [{ 'id' => 1, '_col_id' => 1, 'a' => nil, 'b' => false }, { 'id' => 1, '_col_id' => 2, 'a' => 3, 'b' => nil }]
+        )
+      end
+    end
+
+    context 'when no row is generated' do
+      subject { df.row_at(2..2).one_to_many(['id'], 'car_%v%n') }
+
+      its(:size) { is_expected.to eq(0) }
+      its(:'vectors.to_a') { is_expected.to eq(['id', '_col_id', 'color', 'value']) }
+    end
   end
 end

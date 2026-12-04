@@ -119,6 +119,113 @@ shared_examples_for 'an indexable DataFrame' do
     end
 
     it { is_expected.to_not eq(df) }
+
+    context 'with a named index, missing values and a category vector' do
+      subject(:reindexed) { df.reindex(new_index) }
+
+      let(:index) { DaruLite::Index.new(%w[a b c d e], name: 'label') }
+      let(:new_index) { DaruLite::Index.new(%w[b z a], name: 'new') }
+      let(:df) do
+        DaruLite::DataFrame.new(
+          { a: [1, 2, 3, 4, 5], b: [nil, 'y', 'z', 'x', 'y'] }, order: %i[a b], index:, name: 'frame'
+        ).tap do |df|
+          df[:k] = DaruLite::Vector.new(%w[p q p q r], type: :category, categories: %w[r q p s], index:)
+        end
+      end
+
+      it 'returns a new frame and leaves the receiver as it was' do
+        expect(reindexed).not_to equal(df)
+        expect(df.index).to eq(index)
+        expect(df[:a].to_a).to eq([1, 2, 3, 4, 5])
+      end
+
+      it 'uses the given index' do
+        expect(reindexed.index).to equal(new_index)
+        expect(reindexed.map(&:index)).to all(eq(new_index))
+      end
+
+      it 'keeps the frame name and vector names' do
+        expect(reindexed.name).to eq('frame')
+        expect(reindexed.vectors.to_a).to eq(%i[a b k])
+        expect(reindexed[:a].name).to eq(:a)
+      end
+
+      it 'takes the row of each known label and gives nil rows for new labels' do
+        expect(reindexed[:a].to_a).to eq([2, nil, 1])
+        expect(reindexed[:b].to_a).to eq(['y', nil, nil])
+      end
+
+      it 'keeps a category vector a category, with all its categories' do
+        expect(reindexed[:k]).to be_category
+        expect(reindexed[:k].to_a).to eq(['q', nil, 'p'])
+        expect(reindexed[:k].categories).to eq(%w[r q p s])
+      end
+    end
+
+    context 'with Range labels' do
+      subject { df.reindex(DaruLite::Index.new([(1..2), (0..1), :q])) }
+
+      let(:df) { DaruLite::DataFrame.new({ a: [1, 2] }, index: [(1..2), :q]) }
+
+      it 'looks them up as labels, not as positions' do
+        expect(subject[:a].to_a).to eq([1, nil, 2])
+      end
+    end
+
+    context 'with an empty new index' do
+      subject { df.reindex(DaruLite::Index.new([])) }
+
+      its(:'index.to_a') { is_expected.to eq([]) }
+      its(:'vectors.to_a') { is_expected.to eq(%i[a b c]) }
+      it { expect(subject.map(&:to_a)).to eq([[], [], []]) }
+    end
+
+    context 'with a CategoricalIndex that repeats a label' do
+      subject { df.reindex(DaruLite::CategoricalIndex.new([1, 1, 9])) }
+
+      its(:index) { is_expected.to eq(DaruLite::CategoricalIndex.new([1, 1, 9])) }
+      its(:'a.to_a') { is_expected.to eq([2, 2, nil]) }
+      its(:'c.to_a') { is_expected.to eq(['b', 'b', nil]) }
+    end
+
+    context 'when the frame has a MultiIndex' do
+      subject { df.reindex(new_index) }
+
+      let(:new_index) { DaruLite::MultiIndex.from_tuples([[:b, :x], [:z, :z], [:a, :x]]) }
+      let(:df) do
+        DaruLite::DataFrame.new(
+          { a: [1, 2, 3] },
+          index: DaruLite::MultiIndex.from_tuples([[:a, :x], [:a, :y], [:b, :x]])
+        )
+      end
+
+      its(:index) { is_expected.to eq(new_index) }
+      its(:'a.to_a') { is_expected.to eq([3, nil, 1]) }
+
+      context 'with a partial key, which matches several rows' do
+        let(:new_index) { DaruLite::Index.new([[:a]]) }
+
+        it { expect { subject }.to raise_error(IndexError) }
+      end
+    end
+
+    context 'when the vectors have a MultiIndex' do
+      subject { df.reindex(DaruLite::Index.new(%i[q z p])) }
+
+      let(:df) do
+        DaruLite::DataFrame.new(
+          [[1, 2, 3], [4, 5, 6]], order: DaruLite::MultiIndex.from_tuples([[:a, :x], [:a, :y]]), index: %i[p q r]
+        )
+      end
+
+      its(:vectors) { is_expected.to eq(DaruLite::MultiIndex.from_tuples([[:a, :x], [:a, :y]])) }
+      it { expect(subject.map(&:name)).to eq(['ax', 'ay']) }
+      it { expect(subject.map(&:to_a)).to eq([[2, nil, 1], [5, nil, 4]]) }
+    end
+
+    context 'when the new index is not an Index' do
+      it { expect { df.reindex([1, 2]) }.to raise_error(ArgumentError, /Must pass the new index/) }
+    end
   end
 
   describe '#reset_index' do

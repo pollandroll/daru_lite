@@ -158,6 +158,9 @@
 * Fixed `DataFrame#merge` (vector names), `DataFrame.rows` from vectors (row names) and the CSV reader (headers)
   recoding a repeated name to one already in use, e.g. `[:a, :a_1, :a]` to `[:a_1, :a_1, :a_2]`, which lost a vector
   or a row: the recoding now skips names in use (`[:a_2, :a_1, :a_3]`)
+* [Breaking change] Faster `DataFrame#keep_row_if`, `#reindex` and `#one_to_many`, which build their result in one
+  pass instead of adding or deleting one row at a time. `#keep_row_if` now keeps the index name and no longer raises
+  on a category vector, and `#reindex` keeps a category vector a category instead of turning it into a plain one
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
