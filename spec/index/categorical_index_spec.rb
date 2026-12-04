@@ -196,7 +196,7 @@ describe DaruLite::CategoricalIndex do
     context "with categories of mixed types" do
       let(:index) { described_class.new ['b', 2, 'a', 1, 2.5] }
 
-      it "puts the numbers first, then the other values, each sorted, like pandas" do
+      it "puts the numbers first, then the other values, each sorted" do
         expect(index.sort.to_a).to eq([1, 2, 2.5, 'a', 'b'])
         expect(index.sort(ascending: false).to_a).to eq(['b', 'a', 2.5, 2, 1])
       end
@@ -209,7 +209,7 @@ describe DaruLite::CategoricalIndex do
     context "with a nil category" do
       let(:index) { described_class.new [nil, 'b', 'a', nil] }
 
-      it "puts it last in either direction, like pandas" do
+      it "puts it last in either direction" do
         expect(index.sort.to_a).to eq(['a', 'b', nil, nil])
         expect(index.sort(ascending: false).to_a).to eq(['b', 'a', nil, nil])
       end
@@ -218,7 +218,7 @@ describe DaruLite::CategoricalIndex do
     context "with a NaN category" do
       let(:index) { described_class.new [1.0, Float::NAN, 0.5] }
 
-      it "puts it last in either direction, like pandas" do
+      it "puts it last in either direction" do
         expect(index.sort.to_a.first(2)).to eq([0.5, 1.0])
         expect(index.sort.to_a.last).to be_nan
         expect(index.sort(ascending: false).to_a.first(2)).to eq([1.0, 0.5])
