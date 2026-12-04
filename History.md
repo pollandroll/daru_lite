@@ -33,6 +33,10 @@
   `CategoricalIndex` became a plain `Index` without its name when some values were kept
 * Fixed `DataFrame#map!` returning `nil` and leaving the data frame unchanged when given an unknown axis: it now
   raises `ArgumentError`, like `#map`, `#each` and `#collect`
+* Fixed `Index#is_values` and `#sort` raising `NoMethodError` on a `CategoricalIndex` or a `MultiIndex`. `#sort`
+  now keeps the index's name
+* `CategoricalIndex#sort` sorts by category like pandas: numbers first, then the other values, each sorted, and
+  `nil` and NaN last in either direction, so an index of mixed types no longer raises
 * `Category` and `CategoricalIndex` now share their category-code storage through the `DaruLite::CategoricalCodes`
   module, and the contrast coding schemes share one builder. No behaviour change
 * [Breaking change] A vector label repeated by a `CategoricalIndex`, by duplicate `MultiIndex` tuples or by a
