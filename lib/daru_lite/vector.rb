@@ -690,29 +690,6 @@ module DaruLite
       @name = name.is_a?(Array) ? name.join : name # join in case of MultiIndex tuple
     end
 
-    # Raises IndexError when one of the positions is an invalid position
-    def validate_positions(*positions)
-      positions.each do |pos|
-        raise IndexError, "#{pos} is not a valid position." if pos >= size
-      end
-    end
-
-    # coerce ranges, integers and array in appropriate ways
-    def coerce_positions(*positions)
-      if positions.size == 1
-        case positions.first
-        when Integer
-          positions.first
-        when Range
-          size.times.to_a[positions.first]
-        else
-          raise ArgumentError, 'Unkown position type.'
-        end
-      else
-        positions
-      end
-    end
-
     # Helper method for []=.
     # Assigs existing index to another value
     def modify_vector(indexes, val)

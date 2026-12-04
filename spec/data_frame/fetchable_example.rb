@@ -244,6 +244,43 @@ shared_examples_for 'a fetchable DataFrame' do
         its(:index) { is_expected.to eq idx }
         its(:'a.to_a') { is_expected.to eq ['a', 'b', 'c'] }
       end
+
+      context "negative position before the start" do
+        it { expect { df.at(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "negative positions before the start" do
+        it { expect { df.at(0, -4) }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "range past the end" do
+        subject { df.at 1..9 }
+
+        its(:'vectors.to_a') { is_expected.to eq [:a, :b] }
+        its(:index) { is_expected.to eq idx }
+      end
+
+      context "range starting past the end" do
+        subject { df.at 5..9 }
+
+        it { is_expected.to be_a DaruLite::DataFrame }
+        its(:shape) { is_expected.to eq [3, 0] }
+        its(:index) { is_expected.to eq idx }
+      end
+
+      context "unknown position type" do
+        it { expect { df.at :a }.to raise_error ArgumentError, 'Unknown position type.' }
+      end
+
+      context "range starting before the start" do
+        subject { df.at(-5..0) }
+
+        its(:'vectors.to_a') { is_expected.to eq [1] }
+      end
+
+      context "repeated position" do
+        it { expect { df.at(0, -3) }.to raise_error ArgumentError, /position 0 is given more than once/ }
+      end
     end
 
     context DaruLite::MultiIndex do
@@ -423,6 +460,50 @@ shared_examples_for 'a fetchable DataFrame' do
       it { expect { df.row_at(3) }.to raise_error IndexError }
     end
 
+    context "negative position before the start" do
+      it { expect { df.row_at(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    end
+
+    context "negative positions before the start" do
+      it { expect { df.row_at(0, -4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    end
+
+    context "range past the end" do
+      subject { df.row_at(1..9) }
+
+      its(:'index.to_a') { is_expected.to eq %i[r2 r3] }
+      its(:'a.to_a') { is_expected.to eq [2, 3] }
+      its(:'b.to_a') { is_expected.to eq %w[y x] }
+    end
+
+    context "range starting past the end" do
+      subject { df.row_at(5..9) }
+
+      it { is_expected.to be_a DaruLite::DataFrame }
+      its(:shape) { is_expected.to eq [0, 3] }
+      its(:'vectors.to_a') { is_expected.to eq %i[a b c] }
+    end
+
+    context "unknown position type" do
+      it { expect { df.row_at(:r1) }.to raise_error ArgumentError, 'Unknown position type.' }
+    end
+
+    context "with a named index" do
+      before { df.index.name = :rows }
+
+      it { expect(df.row_at(0, 1).index.name).to eq :rows }
+    end
+
+    context "range starting before the start" do
+      subject { df.row_at(-5..0) }
+
+      its(:'index.to_a') { is_expected.to eq %i[r1] }
+    end
+
+    context "repeated position" do
+      it { expect { df.row_at(0, -3) }.to raise_error ArgumentError, /position 0 is given more than once/ }
+    end
+
     context "row accessed by label" do
       subject { df.row[:r1] }
 
@@ -445,6 +526,14 @@ shared_examples_for 'a fetchable DataFrame' do
     it 'has synonym' do
       expect(df.first(2)).to eq(df.head(2))
     end
+
+    it 'takes no row for zero' do
+      expect(df.head(0).shape).to eq [0, 3]
+    end
+
+    it 'takes all but the last rows for a negative value' do
+      expect(df.head(-3).index.to_a).to eq %i[one two]
+    end
   end
 
   context "#last" do
@@ -461,6 +550,14 @@ shared_examples_for 'a fetchable DataFrame' do
 
     it 'has synonym' do
       expect(df.last(2)).to eq(df.tail(2))
+    end
+
+    it 'takes no row for zero' do
+      expect(df.tail(0).shape).to eq [0, 3]
+    end
+
+    it 'takes all but the first rows for a negative value' do
+      expect(df.tail(-3).index.to_a).to eq %i[four five]
     end
   end
 

@@ -216,13 +216,10 @@ module DaruLite
     #   #   2   a
     #   #   3   1
     def at(*positions)
-      original_positions = positions
-      positions = coerce_positions(*positions)
-      validate_positions(*positions)
-
+      positions = @index.normalize_positions(*positions)
       return category_from_position(positions) if positions.is_a? Integer
 
-      at_positions positions, @index.at(*original_positions)
+      at_positions positions, @index.reorder(positions)
     end
 
     # Modifies values at specified indexes/positions.
@@ -268,8 +265,7 @@ module DaruLite
     #   #   3   1
     #   #   4   c
     def set_at(positions, val)
-      validate_positions(*positions)
-      positions.map { |pos| modify_category_at pos, val }
+      @index.normalize_position_list(positions).each { |pos| modify_category_at pos, val }
       self
     end
 
