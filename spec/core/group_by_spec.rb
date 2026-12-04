@@ -183,6 +183,46 @@ describe DaruLite::Core::GroupBy do
         @sl_group.get_group(['bar', 'one'])
       }.to raise_error
     end
+
+    context "with a row index that is not 0...n" do
+      let(:index) { [10, 20, 30] }
+      let(:df) { DaruLite::DataFrame.new({ k: %w[x y x], v: [1, 2, 3] }, index: index) }
+
+      it "returns the rows of the group, by position" do
+        expect(df.group_by(:k).get_group(['x'])).to eq(
+          DaruLite::DataFrame.new({ k: %w[x x], v: [1, 3] }, index: [10, 30])
+        )
+      end
+
+      context "with string labels" do
+        let(:index) { %w[r1 r2 r3] }
+
+        it "returns the rows of the group, by position" do
+          expect(df.group_by(:k).get_group(['x'])).to eq(
+            DaruLite::DataFrame.new({ k: %w[x x], v: [1, 3] }, index: %w[r1 r3])
+          )
+        end
+      end
+
+      it "returns a one-row group with its label and the DataFrame's name" do
+        df.name = :ctx
+        group = df.group_by(:k).get_group(['y'])
+
+        expect(group).to eq(DaruLite::DataFrame.new({ k: %w[y], v: [2] }, index: [20]))
+        expect(group.name).to eq(:ctx)
+      end
+
+      context "with a MultiIndex" do
+        let(:index) { DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1]]) }
+
+        it "keeps the MultiIndex for groups of several rows and of one row" do
+          groups = df.group_by(:k)
+
+          expect(groups.get_group(['x']).index).to eq(DaruLite::MultiIndex.from_tuples([[:a, 1], [:b, 1]]))
+          expect(groups.get_group(['y']).index).to eq(DaruLite::MultiIndex.from_tuples([[:a, 2]]))
+        end
+      end
+    end
   end
 
   context '#each_group' do
@@ -455,6 +495,35 @@ describe DaruLite::Core::GroupBy do
       string_concat = lambda { |result, row| result += row[:b] }
       expect(@dl_group.reduce('', &string_concat)).to eq \
         DaruLite::Vector.new(['one', 'three', 'two', 'oneone', 'three', 'twotwo'], index: @dl_multi_index)
+    end
+
+    context "with a row index that is not 0...n" do
+      let(:df) { DaruLite::DataFrame.new({ k: %w[x y x], v: [1, 2, 3] }, index: index) }
+      let(:concat) { lambda { |acc, row| acc + row[:v].to_s } }
+
+      context "with integer labels" do
+        let(:index) { [10, 20, 30] }
+
+        it "reduces the rows of each group" do
+          expect(df.group_by(:k).reduce('', &concat)).to eq(DaruLite::Vector.new(%w[13 2], index: %w[x y]))
+        end
+      end
+
+      context "with integer labels that are also positions" do
+        let(:index) { [2, 0, 1] }
+
+        it "reduces the rows of each group, not the rows at those positions" do
+          expect(df.group_by(:k).reduce('', &concat)).to eq(DaruLite::Vector.new(%w[13 2], index: %w[x y]))
+        end
+      end
+
+      context "with string labels" do
+        let(:index) { %w[r1 r2 r3] }
+
+        it "reduces the rows of each group" do
+          expect(df.group_by(:k).reduce('', &concat)).to eq(DaruLite::Vector.new(%w[13 2], index: %w[x y]))
+        end
+      end
     end
   end
 

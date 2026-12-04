@@ -13,6 +13,10 @@
   than `:array` still raises `ArgumentError`
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
+* Fixed `GroupBy#get_group` and `#reduce` reading the rows at the positions given by the row labels, which
+  returned empty or wrong rows, or raised `IndexError`, for a DataFrame whose index is not `0...n`
+* `DataFrame#get_sub_dataframe` with a single row keeps the index kind (a `MultiIndex` stays one) and the
+  DataFrame's name, like it does for several rows, instead of transposing the row
 * `DataFrame#keep_vector_if` keeps an empty `MultiIndex`, with its levels, when no vector is kept, like
   `Vector#delete_if`; it returned a plain `Index`. Adding a vector to that frame now follows the `MultiIndex`
   rules (a tuple name) instead of the plain `Index` ones. `MultiIndex#delete_at` returns an empty `MultiIndex`
