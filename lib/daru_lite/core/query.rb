@@ -69,7 +69,7 @@ module DaruLite
         def vector_apply_where(dv, bool_array)
           data = dv.to_a.dup
           matching_positions(dv.size, bool_array).each { |i| data[i] = yield(data[i]) }
-          assert_known_categories(dv, data) if dv.category?
+          dv.assert_categories!(data) if dv.category?
 
           build_like(dv, data, dv.index.dup)
         end
@@ -95,23 +95,13 @@ module DaruLite
         def build_like(dv, data, index)
           return DaruLite::Vector.new(data, index: index, name: dv.name) unless dv.category?
 
-          # Keep every category of the source, in its order, including those no value uses any more; a missing
-          # value apply_where set comes after them
-          categories = dv.categories | data.select { |value| DaruLite.missing?(value) }
+          # Keep every category of the source, in its order, including those no value uses any more
           vector = DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
-                                              categories: categories, ordered: dv.ordered?
-          vector.base_category = dv.base_category
+                                              categories: dv.categories, ordered: dv.ordered?
+          # A vector with only missing values has no base category
+          vector.base_category = dv.base_category unless dv.base_category.nil?
           vector.coding_scheme = dv.coding_scheme
           vector
-        end
-
-        # A category vector only takes values that are already categories, or missing values
-        def assert_known_categories(dv, data)
-          unknown = data.uniq.reject { |value| DaruLite.missing?(value) } - dv.categories
-          return if unknown.empty?
-
-          raise ArgumentError, "Cannot set a value that is not a category (#{unknown.map(&:inspect).join(', ')}): " \
-                               'add it with #add_category first'
         end
       end
     end

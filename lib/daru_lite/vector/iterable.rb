@@ -22,7 +22,7 @@ module DaruLite
       def each_with_index(&block)
         return to_enum(:each_with_index) unless block
 
-        @data.zip(@index.to_a).each(&block)
+        to_a.zip(@index.to_a).each(&block)
 
         self
       end

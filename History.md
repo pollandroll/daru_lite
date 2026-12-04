@@ -81,6 +81,34 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* Fixed DataFrame operations on a category vector, which read values a category vector does not store:
+  `#group_by`, `#pivot_table`, `#uniq` and `Vector#to_df` read them all as nil, and `#add_row`, `#row[]=`,
+  `#delete_row`, `#keep_row_if`, `#set_index` and `#create_sql` raised `NoMethodError`. `Vector#index_of`, `#uniq`,
+  `#concat`, `#delete_at`, `#delete_at_position`, `#each_with_index`, `#in` and `#db_type` work on a category vector,
+  and `#to_df` keeps it one. A new row adds a value that is not a category as the last category; changing an
+  existing row to such a value raises `ArgumentError`, like `Vector#[]=`, before any vector of the row changes.
+  A category vector's `#delete_at` deletes every value of a label a `CategoricalIndex` repeats and raises
+  `IndexError` for an unknown label, and its `#delete_at_position` counts a negative position from the end and
+  raises `IndexError` out of range. `#index_of`, `#uniq` and `#sort!` no longer pick the wrong row after `#[]=`
+* `DataFrame#delete_at_position` raises `IndexError` for a position before the first row, which it ignored
+* [Breaking change] A missing value (`nil` or NaN) in a category vector is still stored, but is no longer a
+  category: `#categories` leaves it out, and `Vector.new`'s `:categories`, `#categories=`, `#add_category` and
+  `#rename_categories` raise `ArgumentError` when given one, while a vector holding one no longer needs it listed in
+  `:categories`. `#replace_values` can still replace values with one. `#frequencies` and `#describe` leave it out,
+  and `:fraction` and `:percentage` divide by the number of values that are not missing. In `#contrast_code` it has
+  no variable, is never the default base category nor the reference of deviation coding, and its rows are coded 0
+  in every scheme. `#lt`, `#lteq`, `#mt` and `#mteq` are false for it on either side, and `#sort` and
+  `DataFrame#sort` put it first, like in a non-category vector. Comparing with a missing value or a value that is
+  not a category raises `ArgumentError`, and with a category vector of another size `SizeError`. `#[]=` and
+  `#set_at` accept a missing value. `#base_category=` refuses one, and when `#replace_values` turns the base
+  category into one, the first category becomes the base category
+* [Breaking change] `#min` and `#max` of an ordered category vector return the smallest and largest value present,
+  or `nil` when there is none: they returned the first and last category, even one no value uses
+* `DataFrame#uniq` keeps a category vector one, with its categories, order, base category and coding scheme, and
+  returns a data frame when a single row is left, where it returned that row. `Vector#dup` keeps a category
+  vector's base category and coding scheme
+* `Vector#sort` on an unordered category vector sorts by category order, as `DataFrame#sort` already did, instead of
+  raising `ArgumentError`
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
