@@ -45,6 +45,23 @@ shared_examples_for 'an indexable DataFrame' do
       expect(df).to eq(expected)
     end
 
+    it "sets a category vector with unique values as the index" do
+      df = DaruLite::DataFrame.new(
+        a: DaruLite::Vector.new([1, 2, 3]),
+        b: DaruLite::Vector.new(%w[x y z], type: :category)
+      )
+      df.set_index(:b)
+      expect(df).to eq(DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: %w[x y z]))
+    end
+
+    it "raises error if all elements in a category vector aren't unique" do
+      df = DaruLite::DataFrame.new(
+        a: DaruLite::Vector.new([1, 2, 3]),
+        b: DaruLite::Vector.new(%w[x y x], type: :category)
+      )
+      expect { df.set_index(:b) }.to raise_error(ArgumentError)
+    end
+
     it "raises error if all elements in the column aren't unique" do
       jholu = DaruLite::DataFrame.new({
         a: ['a','b','a'],

@@ -25,6 +25,20 @@ shared_examples_for 'a filterable DataFrame' do
         expect(subject.shape.first).to eq 29
       end
     end
+
+    context 'given a category vector' do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          c: DaruLite::Vector.new(%w[a b a b], type: :category),
+          x: DaruLite::Vector.new([1, 2, 3, 4])
+        )
+      end
+      subject { df.uniq(:c) }
+
+      its(:'x.to_a') { is_expected.to eq [1, 2] }
+      its(:'c.to_a') { is_expected.to eq %w[a b] }
+      its(:'index.to_a') { is_expected.to eq [0, 1] }
+    end
   end
 
   describe "#filter" do
@@ -169,6 +183,24 @@ shared_examples_for 'a filterable DataFrame' do
 
       it "all vectors have the same index" do
         expect(df.map(&:index)).to all(eq(expected_index))
+      end
+    end
+
+    context "with a category vector" do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          c: DaruLite::Vector.new(%w[a b a], type: :category, categories: %w[b a z]),
+          x: DaruLite::Vector.new([1, 2, 3])
+        )
+      end
+
+      before { df.keep_row_if { |row| row[:x] != 2 } }
+
+      it "removes the rows from it and keeps its categories" do
+        expect(df[:c].to_a).to eq %w[a a]
+        expect(df[:c].categories).to eq %w[b a z]
+        expect(df[:c].index.to_a).to eq [0, 2]
+        expect(df.index.to_a).to eq [0, 2]
       end
     end
 

@@ -260,7 +260,7 @@ module DaruLite
     def in(other)
       other = other.zip(Array.new(other.size, 0)).to_h
       DaruLite::Core::Query::BoolArray.new(
-        @data.each_with_object([]) do |d, memo|
+        to_a.each_with_object([]) do |d, memo|
           memo << other.key?(d)
         end
       )
@@ -514,12 +514,13 @@ module DaruLite
 
     # Returns the database type for the vector, according to its content
     def db_type
+      values = to_a
       # first, detect any character not number
-      if @data.any? { |v| v.to_s =~ DATE_REGEXP }
+      if values.any? { |v| v.to_s =~ DATE_REGEXP }
         'DATE'
-      elsif @data.any? { |v| v.to_s =~ /[^0-9e.-]/ }
+      elsif values.any? { |v| v.to_s =~ /[^0-9e.-]/ }
         'VARCHAR (255)'
-      elsif @data.any? { |v| v.to_s.include?('.') }
+      elsif values.any? { |v| v.to_s.include?('.') }
         'DOUBLE'
       else
         'INTEGER'

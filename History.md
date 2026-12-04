@@ -37,8 +37,6 @@
   now keeps the index's name
 * `CategoricalIndex#sort` sorts by category like pandas: numbers first, then the other values, each sorted, and
   `nil` and NaN last in either direction, so an index of mixed types no longer raises
-* `Category` and `CategoricalIndex` now share their category-code storage through the `DaruLite::CategoricalCodes`
-  module, and the contrast coding schemes share one builder. No behaviour change
 * [Breaking change] A vector label repeated by a `CategoricalIndex`, by duplicate `MultiIndex` tuples or by a
   partial `MultiIndex` key now behaves like pandas:
   - `DataFrame#delete_vector` deletes every vector with that label: it deleted only the first, or raised
@@ -83,6 +81,28 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* Fixed DataFrame operations on a category vector, which read values a category vector does not store:
+  `#group_by`, `#pivot_table`, `#uniq` and `Vector#to_df` read them all as nil, and `#add_row`, `#row[]=`,
+  `#delete_row`, `#keep_row_if`, `#set_index` and `#create_sql` raised `NoMethodError`. `Vector#index_of`, `#uniq`,
+  `#concat`, `#delete_at`, `#delete_at_position`, `#each_with_index`, `#in` and `#db_type` work on a category vector,
+  and `#to_df` keeps it one. A new row adds a value that is not a category as the last category; changing an
+  existing row to such a value raises `ArgumentError`, like `Vector#[]=`, before any vector of the row changes.
+  A category vector's `#delete_at` deletes every value of a label a `CategoricalIndex` repeats and raises
+  `IndexError` for an unknown label, and its `#delete_at_position` counts a negative position from the end and
+  raises `IndexError` out of range. `#index_of`, `#uniq` and `#sort!` no longer pick the wrong row after `#[]=`
+* `DataFrame#delete_at_position` raises `IndexError` for a position before the first row, which it ignored
+* [Breaking change] A missing value (`nil` or NaN) in a category vector is still stored, but is no longer one of
+  `#contrast_code`'s categories: it has no variable, is never the default base category nor the reference of
+  deviation coding, and its rows are coded 0 in every scheme. `#min` and `#max` skip it, `#lt`, `#lteq`, `#mt` and
+  `#mteq` are false for it on either side, and `#sort` and `DataFrame#sort` put it first, like in a non-category
+  vector. Comparing with a missing value or a value that is not a category raises `ArgumentError`, and with a
+  category vector of another size `SizeError`. `#[]=` and `#set_at` accept a missing value. `#base_category=`
+  refuses one, and when `#rename_categories` or `#replace_values` turns the base category into one, the first
+  category that is not missing becomes the base category
+* `Vector#sort` on an unordered category vector sorts by category order, as `DataFrame#sort` already did, instead of
+  raising `ArgumentError`
+* `Category` and `CategoricalIndex` now share their category-code storage through the `DaruLite::CategoricalCodes`
+  module, and the contrast coding schemes share one builder. No behaviour change
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
