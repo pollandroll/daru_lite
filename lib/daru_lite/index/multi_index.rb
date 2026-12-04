@@ -152,15 +152,21 @@ module DaruLite
     #   idx.pos :a
     #   # => [0, 1]
     def pos(*indexes)
-      if indexes.first.is_a? Integer
-        return indexes.first if indexes.size == 1
+      first = indexes.first
+      if first.is_a? Integer
+        return first if indexes.size == 1
 
         return indexes
       end
+      return preprocess_positions(first) || [] if first.is_a?(Range)
+      # Several tuples: the positions of each in turn, a duplicated one giving several
+      return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
+
       res = self[*indexes]
       return res if res.is_a? Integer
 
-      res.map { |i| self[i] }
+      # A partial key or a duplicated tuple: re-looking its tuples up would return them again, not positions
+      positions_for(indexes.flatten)
     end
 
     def subset(*indexes)
@@ -210,10 +216,10 @@ module DaruLite
 
     def reorder(new_order)
       # MultiIndex.from_tuples cannot build an empty index: keep the levels, with no labels
-      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }) if new_order.empty?
+      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }, name: name) if new_order.empty?
 
       from = to_a
-      MultiIndex.from_tuples(new_order.map { |i| from[i] })
+      MultiIndex.from_tuples(new_order.map { |i| from[i] }).tap { |index| index.name = name if name }
     end
 
     def try_retrieve_from_integer(int)
