@@ -1,9 +1,9 @@
 module DaruLite
   class Vector
     module Convertible
-      # @return [DaruLite::DataFrame] the vector as a single-vector dataframe; a category vector stays one
+      # @return [DaruLite::DataFrame] the vector as a single-vector dataframe
       def to_df
-        DaruLite::DataFrame.new({ @name => category? ? self : @data }, name: @name, index: @index)
+        DaruLite::DataFrame.new({ @name => self }, name: @name, index: @index)
       end
 
       # Convert Vector to a horizontal or vertical Ruby Matrix.

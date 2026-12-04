@@ -69,9 +69,7 @@ module DaruLite
         def vector_apply_where(dv, bool_array)
           data = dv.to_a.dup
           matching_positions(dv.size, bool_array).each { |i| data[i] = yield(data[i]) }
-          dv.assert_categories!(data) if dv.category?
-
-          build_like(dv, data, dv.index.dup)
+          dv.build_like(data, dv.index.dup)
         end
 
         private
@@ -85,23 +83,8 @@ module DaruLite
           (0...size).select { |i| barry[i] }
         end
 
-        # Vector#to_a decodes a category vector's codes and returns other vectors' Array without copying it
         def slice_vector(dv, positions, new_index)
-          build_like(dv, dv.to_a.values_at(*positions), new_index)
-        end
-
-        # A vector of the same name and kind as dv. #category? rather than #type, which can scan the
-        # whole vector.
-        def build_like(dv, data, index)
-          return DaruLite::Vector.new(data, index: index, name: dv.name) unless dv.category?
-
-          # Keep every category of the source, in its order, including those no value uses any more
-          vector = DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
-                                              categories: dv.categories, ordered: dv.ordered?
-          # A vector with only missing values has no base category
-          vector.base_category = dv.base_category unless dv.base_category.nil?
-          vector.coding_scheme = dv.coding_scheme
-          vector
+          dv.at_positions(positions, new_index)
         end
       end
     end

@@ -1,6 +1,5 @@
 require 'daru_lite/maths/arithmetic/vector'
 require 'daru_lite/maths/statistics/vector'
-require 'daru_lite/category'
 require 'daru_lite/vector/aggregatable'
 require 'daru_lite/vector/calculatable'
 require 'daru_lite/vector/convertible'
@@ -34,7 +33,21 @@ module DaruLite
     include DaruLite::Vector::Sortable
     include DaruLite::Vector::Queryable
 
+    # Where the library's files live, for warnings that point at the code calling into it
+    LIBRARY_DIRECTORY = "#{__dir__}/".freeze
+    private_constant :LIBRARY_DIRECTORY
+
     class << self
+      # Builds a DaruLite::CategoryVector when +opts+ has +type: :category+, a Vector otherwise. See #initialize.
+      # A subclass's .new builds an instance of that subclass.
+      # @raise [ArgumentError] for +type: :category+ on a subclass that is no DaruLite::CategoryVector
+      def new(source, opts = {})
+        return super unless opts[:type] == :category && !(self <= CategoryVector)
+        return CategoryVector.new(source, opts) if equal?(Vector)
+
+        raise ArgumentError, "#{self} is not a DaruLite::CategoryVector: it cannot be built with type: :category"
+      end
+
       # Create a new vector by specifying the size and an optional value
       # and block to generate values.
       #
@@ -53,7 +66,7 @@ module DaruLite
       def new_with_size(n, opts = {}, &block)
         value = opts.delete :value
         block ||= ->(_) { value }
-        DaruLite::Vector.new Array.new(n, &block), opts
+        new Array.new(n, &block), opts
       end
 
       # Create a vector using (almost) any object
@@ -87,7 +100,7 @@ module DaruLite
         values = indexes.map do |a|
           a.respond_to?(:to_a) ? a.to_a : a
         end.flatten
-        DaruLite::Vector.new(values)
+        new(values)
       end
 
       def _load(data) # :nodoc:
@@ -158,22 +171,24 @@ module DaruLite
     # * +:missing_values+ - An Array of the values that are to be treated as 'missing'.
     # nil is the default missing value.
     #
+    # * +:type+ - +:category+ returns a DaruLite::CategoryVector, which takes the options of
+    # CategoryVector#initialize.
+    #
     # == Usage
     #
     #   vecarr = DaruLite::Vector.new [1,2,3,4], index: [:a, :e, :i, :o]
     #   vechsh = DaruLite::Vector.new({a: 1, e: 2, i: 3, o: 4})
     def initialize(source, opts = {})
-      deprecated_dtype!(opts[:dtype], 'The :dtype option of Vector.new will be removed in a future release')
+      deprecated_constructor_dtype!(opts[:dtype])
+      index, source = parse_source(source, opts)
+      set_name opts[:name]
 
-      if opts[:type] == :category
-        # Initialize category type vector
-        extend DaruLite::Category
+      @data  = source.to_a
+      @index = Index.coerce(index || @data.size)
 
-        initialize_category source, opts
-      else
-        # Initialize non-category type vector
-        initialize_vector source, opts
-      end
+      guard_sizes!
+
+      @possibly_changed_type = true
     end
 
     # Two vectors are equal if they have the exact same index values corresponding
@@ -341,16 +356,14 @@ module DaruLite
       @type
     end
 
-    # Tells if vector is categorical or not.
+    # Tells if vector is categorical or not: only a DaruLite::CategoryVector is.
     # @return [true, false] true if vector is of type category, false otherwise
     # @example
     #   dv = DaruLite::Vector.new [1, 2, 3], type: :category
     #   dv.category?
     #   # => true
     def category?
-      # Only DaruLite::Category#initialize_category sets this; reading it directly avoids the
-      # data scan #type can trigger on non-category vectors.
-      @type == :category
+      false
     end
 
     # Return an Array with the data splitted by a separator.
@@ -359,7 +372,7 @@ module DaruLite
     #     =>
     #   [["a","b"],["c","d"],["a","b"],["d"]]
     def splitted(sep = ',')
-      @data.map do |s|
+      to_a.map do |s|
         if s.nil?
           nil
         elsif s.respond_to? :split
@@ -401,9 +414,9 @@ module DaruLite
       case k
       when 0 then dup
       when 1...size
-        copy(([nil] * k) + data.to_a)
+        copy(([nil] * k) + to_a)
       when -size..-1
-        copy(data.to_a[k.abs...size])
+        copy(to_a[k.abs...size])
       else
         copy([])
       end
@@ -483,7 +496,7 @@ module DaruLite
     #
     # == Reference:
     # * Sawyer, S. (2005). Resampling Data: Using a Statistical Jacknife.
-    def jackknife(estimators, k = 1) # rubocop:disable Metrics/MethodLength
+    def jackknife(estimators, k = 1) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
       raise "n should be divisible by k:#{k}" unless (size % k).zero?
 
       nb = (size / k).to_i
@@ -492,7 +505,7 @@ module DaruLite
       est_n = es.to_h { |v| [v, h_est[v].call(self)] }
 
       nb.times do |i|
-        other = @data.dup
+        other = to_a.dup
         other.slice!(i * k, k)
         other = DaruLite::Vector.new other
 
@@ -548,12 +561,31 @@ module DaruLite
     # @option opts [true, false] :ordered Specify if vector is ordered or not.
     #   If it is ordered, it can be sorted and min, max like functions would work
     # @option opts [Array] :categories set categories in the specified order
-    # @return [DaruLite::Vector] vector with type category
+    # @return [DaruLite::CategoryVector] vector with type category
     def to_category(opts = {})
-      dv = DaruLite::Vector.new to_a, type: :category, name: @name, index: @index
+      dv = DaruLite::CategoryVector.new to_a, name: @name, index: @index
       dv.ordered = opts[:ordered] || false
       dv.categories = opts[:categories] if opts[:categories]
       dv
+    end
+
+    # A vector of the same name and kind as this one, holding +values+ with +index+. A category vector
+    # also keeps its categories, their order, its base category and its coding scheme.
+    # @api private
+    def build_like(values, index)
+      DaruLite::Vector.new(values, index: index, name: @name)
+    end
+
+    # A vector like this one, as #build_like gives it, of the values at +positions+, labelled with +index+
+    # @api private
+    def at_positions(positions, index)
+      build_like(@data.values_at(*positions), index)
+    end
+
+    # The value at +position+, without #at's coercion and validation
+    # @api private
+    def value_at(position)
+      @data[position]
     end
 
     def method_missing(name, *args, &)
@@ -575,7 +607,7 @@ module DaruLite
     def copy(values)
       # Make sure values is right-justified to the size of the vector
       values.concat([nil] * (size - values.size)) if values.size < size
-      DaruLite::Vector.new(values[0...size], index: @index, name: @name)
+      build_like(values[0...size], @index)
     end
 
     def nil_positions
@@ -584,18 +616,6 @@ module DaruLite
 
     def nan_positions
       @nan_positions ||= size.times.select { |i| DaruLite.nan?(@data[i]) }
-    end
-
-    def initialize_vector(source, opts)
-      index, source = parse_source(source, opts)
-      set_name opts[:name]
-
-      @data  = source.to_a
-      @index = Index.coerce(index || @data.size)
-
-      guard_sizes!
-
-      @possibly_changed_type = true
     end
 
     def parse_source(source, opts)
@@ -638,12 +658,22 @@ module DaruLite
     end
 
     # For the methods that still accept a dtype: warn when one is given, attributing the warning to the
-    # caller of that method, and reject any dtype but :array.
+    # first caller outside the library, however many of its frames sit in between, and reject any dtype
+    # but :array.
     def deprecated_dtype!(dtype, message)
       return if dtype.nil?
 
-      DaruLite.deprecation_warning(message, uplevel: 3)
+      outside = caller_locations.index do |location|
+        path = location.absolute_path || location.path
+        !path.start_with?(LIBRARY_DIRECTORY, '<internal:')
+      end
+      # uplevel 0 is DaruLite.deprecation_warning and 1 this method
+      DaruLite.deprecation_warning(message, uplevel: outside + 2)
       validate_dtype!(dtype)
+    end
+
+    def deprecated_constructor_dtype!(dtype)
+      deprecated_dtype!(dtype, 'The :dtype option of Vector.new will be removed in a future release')
     end
 
     # The values that are not missing (nil or NaN), for the statistics that skip them

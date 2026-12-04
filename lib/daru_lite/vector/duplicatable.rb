@@ -4,13 +4,13 @@ module DaruLite
       # Duplicated a vector
       # @return [DaruLite::Vector] duplicated vector
       def dup
-        DaruLite::Vector.new @data.dup, name: @name, index: @index.dup
+        at_positions(0...size, @index.dup)
       end
 
       # Copies the structure of the vector (i.e the index, size, etc.) and fills all
       # all values with nils.
       def clone_structure
-        DaruLite::Vector.new([nil] * size, name: @name, index: @index.dup)
+        build_like([nil] * size, @index.dup)
       end
     end
   end
