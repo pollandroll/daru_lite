@@ -372,12 +372,32 @@ shared_examples_for 'a sortable DataFrame' do
           )
         end
 
-        it "sorts by a duplicated vector without raising" do
-          sorted = dup_df.sort([[:percentage, 'Wave']], ascending: [false])
-
-          expect(sorted.index.to_a).to eq(%w[No Yes])
-          expect(sorted.data.map(&:to_a)).to eq([[2, 1], [4, 3], [6, 5], [8, 7]])
+        it "raises on a duplicated vector" do
+          expect { dup_df.sort([[:percentage, 'Wave']], ascending: [false]) }
+            .to raise_error(ArgumentError, 'The vector label [:percentage, "Wave"] is not unique')
         end
+      end
+    end
+
+    context "with a CategoricalIndex that repeats a vector label" do
+      let(:dup_df) do
+        DaruLite::DataFrame.new([[3, 1, 2], [9, 8, 7], [1, 2, 3]], order: DaruLite::CategoricalIndex.new([:a, :b, :a]))
+      end
+
+      it "raises on the repeated label" do
+        expect { dup_df.sort([:a]) }.to raise_error(ArgumentError, 'The vector label :a is not unique')
+      end
+
+      it "sorts by a label that appears once" do
+        expect(dup_df.sort([:b]).index.to_a).to eq([2, 1, 0])
+      end
+    end
+
+    context "with an integer that is a position, not a label" do
+      let(:df) { DaruLite::DataFrame.new({ a: [2, 1, 3], b: [1, 3, 2] }, order: [:a, :b]) }
+
+      it "raises instead of sorting by that position" do
+        expect { df.sort([1]) }.to raise_error(IndexError, 'Specified vector 1 does not exist')
       end
     end
 
