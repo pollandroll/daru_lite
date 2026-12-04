@@ -111,7 +111,7 @@ module DaruLite
 
           # Count number of occurrences of each value in the Vector
           def value_counts
-            DaruLite::Vector.new(@data.tally)
+            DaruLite::Vector.new(to_a.tally)
           end
 
           def proportion(value = 1)

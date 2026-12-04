@@ -35,9 +35,11 @@ module DaruLite
       #
       def uniq(*vtrs)
         vecs = vtrs.empty? ? vectors.to_a : Array(vtrs)
-        grouped = group_by(vecs)
-        indexes = grouped.groups.values.map { |v| v[0] }.sort
-        row[*indexes]
+        groups = DaruLite::Core::GroupBy.get_positions_group_map_for_df(self, vecs, sort: false)
+        kept = Array.new(nrows, false)
+        groups.each_value { |positions| kept[positions.first] = true }
+        # #where keeps a category vector one, with its categories, base category and coding scheme
+        where kept
       end
 
       # Retain vectors or rows if the block returns a truthy value.
