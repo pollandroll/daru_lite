@@ -254,6 +254,25 @@ module DaruLite
 
     private
 
+    # Sorts by category: the positions of each category in turn, in their original order
+    def sort_order(ascending)
+      ranked_categories(ascending).flat_map { |category| @cat_hash[category] }
+    end
+
+    # Numbers first, then the other values, each sorted; missing values last in either direction
+    def ranked_categories(ascending)
+      missing, present = categories.partition { |category| DaruLite.missing?(category) }
+      sorted = sort_mixed(present)
+      (ascending ? sorted : sorted.reverse) + missing
+    end
+
+    def sort_mixed(values)
+      values.sort
+    rescue ArgumentError
+      numbers, others = values.partition { |value| value.is_a?(Numeric) }
+      numbers.sort + others.sort_by { |value| [value.class.name, value] }
+    end
+
     # Single-key position lookup, resolved against the categorical structure.
     # Overrides Index#numeric_pos, which reads the never-populated @relation_hash.
     # @raise [IndexError] when the key is neither a valid category nor position
