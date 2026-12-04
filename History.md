@@ -13,6 +13,10 @@
   than `:array` still raises `ArgumentError`
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
+* Fixed `GroupBy#get_group` and `#reduce` reading the rows at the positions given by the row labels, which
+  returned empty or wrong rows, or raised `IndexError`, for a DataFrame whose index is not `0...n`
+* `DataFrame#get_sub_dataframe` with a single row keeps the index kind (a `MultiIndex` stays one) and the
+  DataFrame's name, like it does for several rows, instead of transposing the row
 * Fixed `DataFrame#map!` returning `nil` and leaving the data frame unchanged when given an unknown axis: it now
   raises `ArgumentError`, like `#map`, `#each` and `#collect`
 * [Breaking change] A vector label repeated by a `CategoricalIndex`, by duplicate `MultiIndex` tuples or by a
