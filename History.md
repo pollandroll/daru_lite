@@ -13,6 +13,10 @@
   than `:array` still raises `ArgumentError`
 * Fixed `Vector#delete_if` keeping every value, with an empty index, when the block deletes all of them. A
   `MultiIndex` stays a `MultiIndex`, and `MultiIndex#reorder` with no positions returns an empty one
+* Fixed `GroupBy#get_group` and `#reduce` reading the rows at the positions given by the row labels, which
+  returned empty or wrong rows, or raised `IndexError`, for a DataFrame whose index is not `0...n`
+* `DataFrame#get_sub_dataframe` with a single row keeps the index kind (a `MultiIndex` stays one) and the
+  DataFrame's name, like it does for several rows, instead of transposing the row
 * Fixed `Index#is_values` and `#sort` raising `NoMethodError` on a `CategoricalIndex` or a `MultiIndex`. `#sort`
   now keeps the index's name
 * `CategoricalIndex#sort` sorts by category like pandas: numbers first, then the other values, each sorted, and
