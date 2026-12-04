@@ -93,12 +93,15 @@ module DaruLite
         # A vector of the same name and kind as dv. #category? rather than #type, which can scan the
         # whole vector.
         def build_like(dv, data, index)
-          vector = DaruLite::Vector.new data, index: index, name: dv.name,
-                                              type: (:category if dv.category?)
+          return DaruLite::Vector.new(data, index: index, name: dv.name) unless dv.category?
 
           # Keep every category of the source, in its order, including those no value uses any more; a missing
           # value apply_where set comes after them
-          vector.categories = dv.categories | vector.categories if dv.category?
+          categories = dv.categories | data.select { |value| DaruLite.missing?(value) }
+          vector = DaruLite::Vector.new data, index: index, name: dv.name, type: :category,
+                                              categories: categories, ordered: dv.ordered?
+          vector.base_category = dv.base_category
+          vector.coding_scheme = dv.coding_scheme
           vector
         end
 
