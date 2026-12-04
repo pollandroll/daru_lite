@@ -193,6 +193,19 @@ shared_examples_for 'a setable DataFrame' do
         expect(df_empty[:b].name).to equal(:b)
       end
 
+      it "keeps a category vector a category vector given empty dataframe" do
+        category = DaruLite::Vector.new(%w[x y x], type: :category, categories: %w[w y x], ordered: true)
+        category.base_category = 'y'
+        category.coding_scheme = :deviation
+        df_empty = DaruLite::DataFrame.new({})
+        df_empty[:cat] = category
+
+        expect(df_empty[:cat]).to have_attributes(
+          category?: true, to_a: %w[x y x], categories: %w[w y x], ordered?: true,
+          base_category: 'y', coding_scheme: :deviation, name: :cat
+        )
+      end
+
       it "appends multiple vectors at a time" do
         # TODO
       end

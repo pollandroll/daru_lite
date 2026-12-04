@@ -78,8 +78,9 @@
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
 * [Breaking change] Fixed `DataFrame#[]=` and `DataFrame.new` turning a category vector into a plain vector when its
-  index differs from the dataframe's: it stays a category vector with its categories, their order, `ordered`,
-  `base_category` and `coding_scheme`; a row label the vector lacks gives `nil`, added after the categories
+  index differs from the dataframe's or the dataframe is empty: it stays a category vector with its categories, their
+  order, `ordered`, `base_category` and `coding_scheme`; a row label the vector lacks gives `nil`, added after the
+  categories
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

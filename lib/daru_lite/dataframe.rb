@@ -607,7 +607,13 @@ module DaruLite
     end
 
     def insert_vector_in_empty(name, vector)
-      vec = Vector.coerce(vector.to_a, name: coerce_name(name))
+      name = coerce_name(name)
+      vec =
+        if vector.is_a?(DaruLite::Vector)
+          DaruLite::Core::Query.build_like(vector, vector.to_a, DaruLite::Index.new(vector.size), name: name)
+        else
+          Vector.coerce(vector.to_a, name: name)
+        end
 
       @index = vec.index
       assign_or_add_vector name, vec
