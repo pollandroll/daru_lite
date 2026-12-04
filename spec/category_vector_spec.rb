@@ -87,6 +87,50 @@ describe DaruLite::CategoryVector do
       it { expect(DaruLite::Vector.new([1, 2], type: :category).to_non_category).to be_an_instance_of DaruLite::Vector }
       it { expect(DaruLite::Vector.new([1, 2], type: :category).dup).to be_an_instance_of described_class }
       it { expect { DaruLite::Vector.new }.to raise_error ArgumentError }
+      it { expect(described_class.new_with_size(2, value: :a)).to be_an_instance_of described_class }
+      it { expect(described_class.new_with_size(2, value: :a).to_a).to eq %i[a a] }
+      it { expect(described_class[:a, %i[b c]]).to be_an_instance_of described_class }
+      it { expect(described_class[:a, %i[b c]].to_a).to eq %i[a b c] }
+      it { expect(DaruLite::Vector.new_with_size(2, value: :a, type: :category)).to be_an_instance_of described_class }
+
+      context 'a subclass' do
+        let(:subclass) { Class.new(described_class) }
+
+        it { expect(subclass.new([:a])).to be_an_instance_of subclass }
+        it { expect(subclass.new([:a], type: :category)).to be_an_instance_of subclass }
+      end
+
+      context 'a subclass of DaruLite::Vector' do
+        let(:subclass) { Class.new(DaruLite::Vector) }
+
+        it { expect(subclass.new([:a])).to be_an_instance_of subclass }
+        it { expect(subclass.new_with_size(1, value: :a)).to be_an_instance_of subclass }
+        it { expect(subclass[:a]).to be_an_instance_of subclass }
+
+        it 'refuses type: :category, as it is not a category vector' do
+          expect { subclass.new([:a], type: :category) }.to raise_error ArgumentError, /type: :category/
+        end
+      end
+
+      context 'with a :dtype', :deprecation_warnings do
+        let(:subclass) { Class.new(DaruLite::Vector) }
+
+        it { expect { described_class.new([:a], dtype: :array) }.to output(/DEPRECATION: The :dtype option/).to_stderr }
+        it { expect { described_class.new([:a], dtype: :foo) }.to raise_error ArgumentError, /Unknown dtype/ }
+        it { expect { subclass.new([:a], dtype: :array) }.to output(/DEPRECATION: The :dtype option/).to_stderr }
+        it { expect { subclass.new([:a], dtype: :foo) }.to raise_error ArgumentError, /Unknown dtype/ }
+
+        it 'points the warning at the caller' do
+          line = __LINE__ + 1
+          expect { DaruLite::Vector.new([:a], type: :category, dtype: :array) }.to output(/#{Regexp.escape(__FILE__)}:#{line}:/).to_stderr
+          line = __LINE__ + 1
+          expect { described_class.new([:a], dtype: :array) }.to output(/#{Regexp.escape(__FILE__)}:#{line}:/).to_stderr
+          line = __LINE__ + 1
+          expect { DaruLite::Vector.new([:a], dtype: :array) }.to output(/#{Regexp.escape(__FILE__)}:#{line}:/).to_stderr
+          line = __LINE__ + 1
+          expect { subclass.new([:a], dtype: :array) }.to output(/#{Regexp.escape(__FILE__)}:#{line}:/).to_stderr
+        end
+      end
     end
 
     context "with categories" do
@@ -2117,6 +2161,8 @@ describe DaruLite::CategoryVector do
     context '#minmax' do
       it { expect(dv.minmax).to eq %i[c a] }
       it { expect { dv.tap { |vector| vector.ordered = false }.minmax }.to raise_error ArgumentError }
+      it { expect(dv.minmax { |a, b| a.to_s <=> b.to_s }).to eq [nil, :c] }
+      it { expect(dv.tap { |vector| vector.ordered = false }.minmax { |a, b| a.to_s <=> b.to_s }).to eq [nil, :c] }
     end
 
     context 'Marshal' do
@@ -2138,6 +2184,7 @@ describe DaruLite::CategoryVector do
       it { expect(dv.value_counts.to_h).to eq(c: 1, b: 2, a: 1, d: 0) }
       it { expect(dv.value_counts.to_h).to eq dv.frequencies.to_h }
       it { expect(dv.proportions).to eq(c: 0.25, b: 0.5, a: 0.25, d: 0.0) }
+      it { expect(DaruLite::Vector.new([nil, Float::NAN], type: :category, categories: %w[a b]).proportions).to eq('a' => 0.0, 'b' => 0.0) }
       it { expect(dv.mode).to eq :b }
       it { expect(DaruLite::Vector.new([nil, nil, :a], type: :category).mode).to eq :a }
       it { expect(DaruLite::Vector.new([nil, nil], type: :category).mode).to be_nil }
@@ -2179,6 +2226,9 @@ describe DaruLite::CategoryVector do
       it { expect(dv.tap { |vector| vector.ordered = false }.index_of_max).to eq :q }
       it { expect(dv.max_index.to_h).to eq(q: :a) }
       it { expect(dv.tap { |vector| vector.categories = [:a, :b, :c, :d] }.max_index.to_h).to eq(t: :c) }
+      it { expect(dv.tap { |vector| vector.ordered = false }.max_index.to_h).to eq(q: :a) }
+      it { expect(dv.max_index.name).to eq :x }
+      it { expect(DaruLite::Vector.new([nil, nil], type: :category, index: %i[m n]).max_index.to_h).to eq(m: nil) }
     end
 
     context '#lag' do

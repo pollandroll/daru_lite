@@ -114,18 +114,23 @@
 * [Breaking change] A category vector is now a `DaruLite::CategoryVector`, a subclass of `Vector`, instead of a
   `Vector` extended with the `DaruLite::Category` module, which is removed. `Vector.new(data, type: :category)`,
   `Vector#to_category` and `DataFrame#to_category` still build one and `is_a?(DaruLite::Vector)` is still true, but
-  `#class` returns `DaruLite::CategoryVector` and `instance_of?(DaruLite::Vector)` is false. Every method a category
-  vector inherits from `Vector` now works on its values or raises:
+  `#class` returns `DaruLite::CategoryVector` and `instance_of?(DaruLite::Vector)` is false. `.new` on a subclass of
+  `Vector` that is not a `CategoryVector` raises `ArgumentError` for `type: :category`, where it built an instance
+  of that subclass extended with `DaruLite::Category`. Every method a category vector inherits from `Vector` now
+  works on its values or raises:
   - Now work, where they raised `NoMethodError` or read every value as nil: `#<`, `#<=`, `#>`, `#>=` (like `#lt`,
     `#lteq`, `#mt`, `#mteq`), `#data` (a copy of the values), `#map!`, `#recode` and `#recode!` (which map the
     categories, used or not, keep their order, merge those mapped to the same value, make the values of one
     mapped to nil missing and leave missing values as they are), `#delete_if`, `#keep_if`, `#lag`,
     `#clone_structure` and `#detach_index` (whose values stay a category vector), `#splitted`, `#split_by_separator`,
     `#split_by_separator_freq`, `#match`, `#any?`, `#all?`, `#verify`, `#ranked` (by category order),
-    `#index_of_max`, `#index_of_min` (by category order, like pandas `idxmax`), `#max_index`, `#sorted_data`,
-    `#minmax`, `#rolling_count`, `#jackknife` and `Marshal`
+    `#index_of_max`, `#index_of_min` and `#max_index` (by category order, whether the vector is ordered or not,
+    like pandas `idxmax`), `#sorted_data`, `#rolling_count`, `#jackknife` and `Marshal`
+  - `#minmax` without a block returns `[#min, #max]`, so it raises `ArgumentError` on an unordered vector like
+    `#min` and `#max`, where it compared the values with `<=>`; with a block it still compares them with the block
   - `#value_counts` and `#proportions` count each category as `#frequencies` does, with 0 for a category no value
-    uses and missing values left out, and `#mode` returns the most frequent categories among the values present
+    uses, or for every one when all the values are missing, and missing values left out, and `#mode` returns the
+    most frequent categories among the values present
   - `#count` takes a block, so `#proportion` no longer divides the size by the non-missing size; `#rolling_fillna`
     leaves a missing value with no value before it missing, where it raised `ArgumentError` for 0; `#reorder!`
     moves the index with the values and keeps the categories and their order, so `#reorder` and `#sort_by_index`
@@ -140,6 +145,8 @@
     `#ema`, `#emv`, `#emsd`, `#macd`, `#acf`, `#acvf`, `#rolling` and every `#rolling_*` but `#rolling_count`),
     `#cut`, `#numeric_summary` and `#object_summary`. They raised `NoMethodError` or another error, or returned
     nil or a wrong value
+* `Vector.new_with_size` and `Vector.[]` build an instance of the class they are called on, so a subclass's
+  build that subclass, where they always built a `Vector`
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

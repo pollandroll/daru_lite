@@ -29,6 +29,7 @@ module DaruLite
     #   #   3   1
     #   #   4   c
     def initialize(data, opts = {}) # rubocop:disable Lint/MissingSuper
+      deprecated_constructor_dtype!(opts[:dtype])
       initialize_core_attributes data
 
       self.categories = opts[:categories] if opts[:categories]
@@ -777,8 +778,12 @@ module DaruLite
       block_given? ? to_a.sort(&) : sort.to_a
     end
 
-    # @return [Array] the minimum and maximum categories, as #min and #max give them
-    def minmax
+    # The minimum and maximum categories, as #min and #max give them, so the vector must be ordered. With a
+    # block, compares the values with it instead, like a non-category vector.
+    # @return [Array] the minimum and the maximum
+    def minmax(&)
+      return to_non_category.minmax(&) if block_given?
+
       [min, max]
     end
 
@@ -813,10 +818,14 @@ module DaruLite
       labels_in_category_order(size, descending: false)
     end
 
-    # @return [DaruLite::Vector] the maximum category, as #max gives it, labelled with its first index label
+    # The value #index_of_max finds, by category order whether the vector is ordered or not, labelled with its
+    # index label; nil, labelled like a non-category vector does, when every value is missing
+    # @return [DaruLite::Vector] a vector of that one value
     def max_index
-      value = max
-      DaruLite::Vector.new({ index_of(value) => value }, name: @name)
+      position = positions_in_category_order(descending: true).first
+      return DaruLite::Vector.new({ index_of(nil) => nil }, name: @name) if position.nil?
+
+      DaruLite::Vector.new({ @index.key(position) => category_from_position(position) }, name: @name)
     end
 
     # The number of values of each category, as #frequencies gives it: categories no value uses count 0
@@ -837,9 +846,10 @@ module DaruLite
     end
 
     # The share of each category among the values that are not missing, as #frequencies(:fraction) gives it
-    # @return [Hash] the share of each category, 0 for one no value uses
+    # @return [Hash] the share of each category, 0 for one no value uses and for every one when all the values
+    #   are missing
     def proportions
-      frequencies(:fraction).to_h
+      frequencies(:fraction).to_h.transform_values { |share| share.nan? ? 0.0 : share }
     end
 
     # The rolling count of values that are not missing, as for a non-category vector
@@ -943,10 +953,14 @@ module DaruLite
     # The labels of the values that are not missing, sorted by category order then position, the first
     # +size+ of them, or the first one when +size+ is nil
     def labels_in_category_order(size, descending:)
-      ordered = descending ? categories.reverse : categories
-      positions = ordered.flat_map { |category| @cat_hash[category] }
-      labels = positions.first(size || 1).map { |position| @index.key(position) }
+      labels = positions_in_category_order(descending:).first(size || 1).map { |position| @index.key(position) }
       size ? labels : labels.first
+    end
+
+    # The positions of the values that are not missing, sorted by category order then position
+    def positions_in_category_order(descending:)
+      ordered = descending ? categories.reverse : categories
+      ordered.flat_map { |category| @cat_hash[category] }
     end
 
     # Works like #[]= for an existing label; appends the value, as a new category if needed, for a new one.

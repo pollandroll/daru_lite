@@ -33,17 +33,19 @@ module DaruLite
     include DaruLite::Vector::Sortable
     include DaruLite::Vector::Queryable
 
+    # Where the library's files live, for warnings that point at the code calling into it
+    LIBRARY_DIRECTORY = "#{__dir__}/".freeze
+    private_constant :LIBRARY_DIRECTORY
+
     class << self
       # Builds a DaruLite::CategoryVector when +opts+ has +type: :category+, a Vector otherwise. See #initialize.
       # A subclass's .new builds an instance of that subclass.
+      # @raise [ArgumentError] for +type: :category+ on a subclass that is no DaruLite::CategoryVector
       def new(source, opts = {})
-        return super unless equal?(Vector)
+        return super unless opts[:type] == :category && !(self <= CategoryVector)
+        return CategoryVector.new(source, opts) if equal?(Vector)
 
-        vector = (opts[:type] == :category ? CategoryVector : self).allocate
-        vector.send(:deprecated_dtype!, opts[:dtype],
-                    'The :dtype option of Vector.new will be removed in a future release')
-        vector.send(:initialize, source, opts)
-        vector
+        raise ArgumentError, "#{self} is not a DaruLite::CategoryVector: it cannot be built with type: :category"
       end
 
       # Create a new vector by specifying the size and an optional value
@@ -64,7 +66,7 @@ module DaruLite
       def new_with_size(n, opts = {}, &block)
         value = opts.delete :value
         block ||= ->(_) { value }
-        DaruLite::Vector.new Array.new(n, &block), opts
+        new Array.new(n, &block), opts
       end
 
       # Create a vector using (almost) any object
@@ -98,7 +100,7 @@ module DaruLite
         values = indexes.map do |a|
           a.respond_to?(:to_a) ? a.to_a : a
         end.flatten
-        DaruLite::Vector.new(values)
+        new(values)
       end
 
       def _load(data) # :nodoc:
@@ -177,6 +179,7 @@ module DaruLite
     #   vecarr = DaruLite::Vector.new [1,2,3,4], index: [:a, :e, :i, :o]
     #   vechsh = DaruLite::Vector.new({a: 1, e: 2, i: 3, o: 4})
     def initialize(source, opts = {})
+      deprecated_constructor_dtype!(opts[:dtype])
       index, source = parse_source(source, opts)
       set_name opts[:name]
 
@@ -655,12 +658,22 @@ module DaruLite
     end
 
     # For the methods that still accept a dtype: warn when one is given, attributing the warning to the
-    # caller of that method, and reject any dtype but :array.
+    # first caller outside the library, however many of its frames sit in between, and reject any dtype
+    # but :array.
     def deprecated_dtype!(dtype, message)
       return if dtype.nil?
 
-      DaruLite.deprecation_warning(message, uplevel: 3)
+      outside = caller_locations.index do |location|
+        path = location.absolute_path || location.path
+        !path.start_with?(LIBRARY_DIRECTORY, '<internal:')
+      end
+      # uplevel 0 is DaruLite.deprecation_warning and 1 this method
+      DaruLite.deprecation_warning(message, uplevel: outside + 2)
       validate_dtype!(dtype)
+    end
+
+    def deprecated_constructor_dtype!(dtype)
+      deprecated_dtype!(dtype, 'The :dtype option of Vector.new will be removed in a future release')
     end
 
     # The values that are not missing (nil or NaN), for the statistics that skip them
