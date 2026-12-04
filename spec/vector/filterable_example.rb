@@ -102,6 +102,24 @@ shared_examples_for 'a filterable Vector' do |dtype|
         expect([subject.to_a, subject.index.to_a]).to eq([[5, 6, 7], [[:a, 1], [:a, 2], [:b, 2]]])
       end
     end
+
+    context "with a CategoricalIndex that repeats a label" do
+      let(:index) { DaruLite::CategoricalIndex.new(%w[a b a a]).tap { |idx| idx.name = 'k' } }
+      let(:vector) { DaruLite::Vector.new([5, 6, 5, 7], index: index) }
+
+      it "keeps the index type, its labels and its name" do
+        expect([subject.to_a, subject.index.class, subject.index.to_a, subject.index.name])
+          .to eq([[5, 6, 7], DaruLite::CategoricalIndex, %w[a b a], 'k'])
+      end
+    end
+
+    context "with a named index" do
+      let(:vector) { DaruLite::Vector.new([5, 6, 5], index: DaruLite::Index.new(%i[p q r], name: 'k')) }
+
+      it "keeps the index name" do
+        expect([subject.index.to_a, subject.index.name]).to eq([%i[p q], 'k'])
+      end
+    end
   end
 
   describe '#reject_values'do

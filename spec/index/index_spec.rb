@@ -151,6 +151,14 @@ describe DaruLite::Index do
       it "rejects a number that is neither a label nor a position" do
         expect(idx.valid?(40)).to eq false
       end
+
+      it "matches a complex number equal to a label" do
+        expect(idx.valid?(Complex(10, 0))).to eq true
+      end
+
+      it "rejects a complex number that is not a label" do
+        expect(idx.valid?(Complex(1, 1))).to eq false
+      end
     end
   end
 

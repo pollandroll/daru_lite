@@ -66,7 +66,7 @@ module DaruLite
       def uniq
         positions = (0...size).uniq { |position| @data[position] }
 
-        DaruLite::Vector.new @data.values_at(*positions), name: @name, index: positions.map { |pos| @index.key(pos) }
+        DaruLite::Vector.new @data.values_at(*positions), name: @name, index: @index.reorder(positions)
       end
 
       # Delete an element if block returns true. Destructive.

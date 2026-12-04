@@ -103,6 +103,28 @@ shared_examples_for 'an iterable DataFrame' do
         expect([recoded[:x].to_a, recoded[:y].to_a, recoded.index.to_a])
           .to eq([[10, 20, 30], [40, 50, 60], %w[a b a]])
       end
+
+      [
+        DaruLite::CategoricalIndex.new(%w[a b a]),
+        DaruLite::MultiIndex.from_tuples([['a', 1], ['b', 1], ['a', 1]])
+      ].each do |index|
+        context "on a #{index.class}" do
+          let(:repeated) { DaruLite::DataFrame.new({ x: [1, 2, 3], y: [4, 5, 6] }, index: index) }
+
+          it "maps each row in place with #map_rows!" do
+            repeated.map_rows! { |row| row + row[:x] }
+
+            expect([repeated[:x].to_a, repeated[:y].to_a, repeated.index.to_a])
+              .to eq([[2, 4, 6], [5, 7, 9], index.to_a])
+          end
+
+          it "numbers the rows #verify reports by position" do
+            failing = ['x > 1', [:y], proc { |row| row[:x] > 1 }]
+
+            expect(repeated.verify(:x, failing)).to eq(['1 [1]: x > 1 (y=4)'])
+          end
+        end
+      end
     end
   end
 
