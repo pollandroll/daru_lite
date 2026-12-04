@@ -543,6 +543,15 @@ describe DaruLite::MultiIndex do
       it { is_expected.to eq [1, 3] }
     end
 
+    context "a duplicated tuple" do
+      let(:idx) { described_class.from_tuples([[:p, :a], [:p, :b], [:p, :a]]) }
+
+      it { expect(idx.pos([:p, :a])).to eq [0, 2] }
+      it { expect(idx.pos(:p, :a)).to eq [0, 2] }
+      it { expect(idx.pos([:p, :a], [:p, :b])).to eq [0, 2, 1] }
+      it { expect(idx.pos(0..1)).to eq [0, 1] }
+    end
+
     # TODO: Add specs for IndexError
   end
 
@@ -815,6 +824,26 @@ describe DaruLite::MultiIndex do
 
       expect(empty.to_df.shape).to eq([0, 2])
       expect(empty.to_df.vectors.to_a).to eq(%w[letter word])
+    end
+  end
+
+  describe '#reorder' do
+    let(:index) do
+      DaruLite::MultiIndex.from_tuples([[:a, :one], [:a, :two], [:b, :one]]).tap { |i| i.name = %i[l1 l2] }
+    end
+
+    context 'with positions' do
+      subject { index.reorder([2, 0]) }
+
+      it { is_expected.to eq(DaruLite::MultiIndex.from_tuples([[:b, :one], [:a, :one]])) }
+      its(:name) { is_expected.to eq(%i[l1 l2]) }
+    end
+
+    context 'with no positions' do
+      subject { index.reorder([]) }
+
+      its(:size) { is_expected.to eq(0) }
+      its(:name) { is_expected.to eq(%i[l1 l2]) }
     end
   end
 end
