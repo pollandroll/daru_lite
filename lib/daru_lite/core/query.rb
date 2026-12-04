@@ -56,8 +56,7 @@ module DaruLite
           df_at_positions(data_frame, positions, data_frame.index.reorder(positions))
         end
 
-        # The rows of data_frame at positions, under new_index, each vector built in one pass with the name
-        # and kind of its source vector. A position past the last row gives a row of nils.
+        # The rows of data_frame at positions, which may repeat, under new_index. Vectors keep their kind.
         def df_at_positions(data_frame, positions, new_index)
           vecs = data_frame.map { |vector| slice_vector(vector, positions, new_index) }
 

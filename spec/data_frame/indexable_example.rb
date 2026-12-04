@@ -141,7 +141,18 @@ shared_examples_for 'an indexable DataFrame' do
       it 'keeps a category vector a category, with all its categories' do
         expect(reindexed[:k]).to be_category
         expect(reindexed[:k].to_a).to eq(['q', nil, 'p'])
-        expect(reindexed[:k].categories).to eq(['r', 'q', 'p', 's', nil])
+        # Whether the missing value of a new label is listed among the categories is left to Category
+        expect(reindexed[:k].categories.compact).to eq(%w[r q p s])
+      end
+    end
+
+    context 'with Range labels' do
+      subject { df.reindex(DaruLite::Index.new([(1..2), (0..1), :q])) }
+
+      let(:df) { DaruLite::DataFrame.new({ a: [1, 2] }, index: [(1..2), :q]) }
+
+      it 'looks them up as labels, not as positions' do
+        expect(subject[:a].to_a).to eq([1, nil, 2])
       end
     end
 

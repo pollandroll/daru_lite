@@ -90,8 +90,7 @@ module DaruLite
                                "subclasses, not #{new_index.class}"
         end
 
-        # A new label points past the last row, which reads as a row of nils
-        positions = new_index.map { |idx| @index.include?(idx) ? @index.pos(idx) : nrows }
+        positions = label_positions(new_index)
         # A label that matches several rows, such as a partial MultiIndex key, keeps the row by row path
         return reindex_row_by_row(new_index) unless positions.all?(Integer)
 
@@ -195,6 +194,17 @@ module DaruLite
       end
 
       private
+
+      # The position of each label of new_index in the row index, or a position past the last row, which
+      # reads as a row of nils, for a new label. A plain Index is looked up by label only: Index#pos reads a
+      # Range label as positions.
+      def label_positions(new_index)
+        if @index.instance_of?(DaruLite::Index)
+          new_index.map { |idx| @index.relation_hash.fetch(idx, nrows) }
+        else
+          new_index.map { |idx| @index.include?(idx) ? @index.pos(idx) : nrows }
+        end
+      end
 
       def reindex_row_by_row(new_index)
         cl = DaruLite::DataFrame.new({}, order: @vectors, index: new_index, name: @name)
