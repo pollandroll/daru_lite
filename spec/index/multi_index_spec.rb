@@ -799,6 +799,32 @@ describe DaruLite::MultiIndex do
     end
 
     it { is_expected.to eq(expected_index) }
+
+    context 'when it deletes the only element' do
+      subject { DaruLite::MultiIndex.from_tuples([[:a, :one]]).delete_at(0) }
+
+      it { is_expected.to be_a(DaruLite::MultiIndex) }
+      it { is_expected.to be_empty }
+      its(:size) { is_expected.to eq(0) }
+      its(:levels) { is_expected.to eq([[:a], [:one]]) }
+      its(:sparse_tuples) { is_expected.to eq([]) }
+    end
+  end
+
+  describe '#to_df' do
+    let(:index) { DaruLite::MultiIndex.from_tuples([[:a, :one], [:b, :two]]) }
+
+    it 'names the vectors by level position when the index has no name' do
+      expect(index.to_df).to eq(DaruLite::DataFrame.new({ 0 => [:a, :b], 1 => [:one, :two] }))
+    end
+
+    it 'gives a frame with no rows and one vector per level for an empty index' do
+      empty = index.reorder([])
+      empty.name = %w[letter word]
+
+      expect(empty.to_df.shape).to eq([0, 2])
+      expect(empty.to_df.vectors.to_a).to eq(%w[letter word])
+    end
   end
 
   describe '#reorder' do

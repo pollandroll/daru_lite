@@ -111,16 +111,10 @@ module DaruLite
         kept_positions = @vectors.size.times.select do |position|
           yield(@data[position], vector_names[position])
         end
-        kept_names = kept_positions.map { |position| vector_names[position] }
 
-        @data = kept_positions.map { |position| @data[position] }
-        @vectors =
-          if @vectors.is_a?(DaruLite::MultiIndex)
-            # An empty result can't form a MultiIndex, so it falls back to a plain Index.
-            kept_names.any? ? DaruLite::MultiIndex.from_tuples(kept_names) : DaruLite::Index.new(kept_names)
-          else
-            @vectors.class.new(kept_names)
-          end
+        @data = @data.values_at(*kept_positions)
+        # Index#reorder builds the same kind of index, an empty MultiIndex included
+        @vectors = @vectors.reorder(kept_positions)
 
         self
       end
