@@ -16,16 +16,18 @@ module DaruLite
             sum_of_squares(m).quo(non_missing_size).to_f
           end
 
-          # Sample covariance with denominator (N-1)
+          # Sample covariance with denominator (N-1), N being the number of positions where both vectors have a
+          # value (neither nil nor NaN). NaN when N is less than 2.
           def covariance_sample(other)
             size == other.size or raise ArgumentError, 'size of both the vectors must be equal'
-            covariance_sum(other) / (non_missing_size - 1)
+            Statistics::Pairwise.covariance(@data, other.data, 1)
           end
 
-          # Population covariance with denominator (N)
+          # Population covariance with denominator (N), N being the number of positions where both vectors have a
+          # value (neither nil nor NaN). NaN when N is 0.
           def covariance_population(other)
             size == other.size or raise ArgumentError, 'size of both the vectors must be equal'
-            covariance_sum(other) / non_missing_size
+            Statistics::Pairwise.covariance(@data, other.data, 0)
           end
 
           def sum_of_squares(m = nil)
@@ -74,21 +76,6 @@ module DaruLite
           alias covariance covariance_sample
           alias sd standard_deviation_sample
           alias ss sum_of_squares
-
-          private
-
-          def covariance_sum(other)
-            self_mean = mean
-            other_mean = other.mean
-            @data
-              .zip(other.data).inject(0) do |res, (d, o)|
-                res + if !d || !o
-                        0
-                      else
-                        (d - self_mean) * (o - other_mean)
-                      end
-              end
-          end
         end
       end
     end

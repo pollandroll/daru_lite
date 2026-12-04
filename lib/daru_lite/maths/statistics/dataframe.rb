@@ -1,3 +1,5 @@
+require 'daru_lite/maths/statistics/pairwise'
+
 module DaruLite
   module Maths
     module Statistics
@@ -130,33 +132,21 @@ module DaruLite
         end
 
         # Calculate sample variance-covariance between the numeric vectors.
+        #
+        # Each pair of vectors uses only the rows where both values are present (neither nil nor NaN), so the
+        # variance of a vector uses all its present values. A pair with fewer than two such rows gives NaN.
         def covariance
-          cache = Hash.new do |h, (col, row)|
-            value = vector_cov(self[row], self[col])
-            h[[col, row]] = value
-            h[[row, col]] = value
-          end
-          vectors = numeric_vectors
-
-          mat_rows = vectors.collect do |row|
-            vectors.collect do |col|
-              row == col ? self[row].variance : cache[[col, row]]
-            end
-          end
-
-          DaruLite::DataFrame.rows(mat_rows, index: vectors, order: vectors)
+          pairwise_matrix { |vector1, vector2| vector1.covariance_sample(vector2) }
         end
 
         alias cov covariance
 
         # Calculate the correlation between the numeric vectors.
+        #
+        # Each pair of vectors uses only the rows where both values are present (neither nil nor NaN). A pair
+        # with fewer than two such rows, or in which either vector is constant over those rows, gives NaN.
         def correlation
-          standard_deviation = std.to_matrix
-          deviation_products = standard_deviation.transpose * standard_deviation
-          corr_arry = cov.to_matrix.combine(deviation_products) { |covariance, product| covariance / product }.to_a
-
-          names = numeric_vectors
-          DaruLite::DataFrame.rows(corr_arry, index: names, order: names)
+          pairwise_matrix { |vector1, vector2| Statistics::Pairwise.correlation(vector1.data, vector2.data) }
         end
 
         alias corr correlation
@@ -170,18 +160,17 @@ module DaruLite
           DaruLite::DataFrame.new(computed, index: @index, order: numerics.map(&:last), clone: false)
         end
 
-        def vector_cov(v1a, v2a)
-          sum_of_squares(v1a, v2a) / (v1a.size - 1)
-        end
+        # Build the symmetric matrix of the block's statistic over every pair of numeric vectors. Vectors are
+        # taken by position, so a label repeated by a MultiIndex or a CategoricalIndex keeps all its vectors.
+        def pairwise_matrix
+          positions = @data.each_index.select { |position| @data[position].numeric? }
+          vectors = @data.values_at(*positions)
+          cache = Hash.new do |h, (i, j)|
+            h[[i, j]] = h[[j, i]] = yield(vectors[i], vectors[j])
+          end
+          mat_rows = vectors.each_index.map { |i| vectors.each_index.map { |j| cache[[i, j]] } }
 
-        def sum_of_squares(v1, v2)
-          v1a = v1.reject_values(*DaruLite::MISSING_VALUES)
-          v2a = v2.reject_values(*DaruLite::MISSING_VALUES)
-          v1a.reset_index!
-          v2a.reset_index!
-          m1 = v1a.mean
-          m2 = v2a.mean
-          v1a.size.times.inject(0) { |ac, i| ac + ((v1a[i] - m1) * (v2a[i] - m2)) }
+          DaruLite::DataFrame.rows(mat_rows, index: @vectors.reorder(positions), order: @vectors.reorder(positions))
         end
 
         def compute_stats(method)
