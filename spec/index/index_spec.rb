@@ -130,6 +130,22 @@ describe DaruLite::Index do
       it { expect(idx.valid? :a, 1).to eq true }
       it { expect(idx.valid? :a, 3).to eq false }
     end
+
+    context "numeric labels" do
+      let(:idx) { DaruLite::Index.new [10, 20, 30] }
+
+      it "matches a label equal to an integer one" do
+        expect(idx.valid?(10.0)).to eq true
+      end
+
+      it "takes a number below the size as a position" do
+        expect(idx.valid?(1)).to eq true
+      end
+
+      it "rejects a number that is neither a label nor a position" do
+        expect(idx.valid?(40)).to eq false
+      end
+    end
   end
 
   context '#inspect' do

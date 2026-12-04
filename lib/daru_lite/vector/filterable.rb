@@ -64,10 +64,9 @@ module DaruLite
 
       # Keep only unique elements of the vector alongwith their indexes.
       def uniq
-        uniq_vector = @data.uniq
-        new_index   = uniq_vector.map { |element| index_of(element) }
+        positions = (0...size).uniq { |position| @data[position] }
 
-        DaruLite::Vector.new uniq_vector, name: @name, index: new_index
+        DaruLite::Vector.new @data.values_at(*positions), name: @name, index: positions.map { |pos| @index.key(pos) }
       end
 
       # Delete an element if block returns true. Destructive.

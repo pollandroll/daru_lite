@@ -235,6 +235,41 @@ describe DaruLite::MultiIndex do
     it "checks for non-existence of a middle layer incomplete tuple" do
       expect(index.include?([:c, :three])).to eq(false)
     end
+
+    it "flattens a nested tuple" do
+      expect(index.include?([[:a], [:one, :bar]])).to eq(true)
+    end
+
+    it "is false for a key that is not a tuple" do
+      expect(index.include?(:a)).to eq(false)
+    end
+
+    it "is false for an empty tuple" do
+      expect(index.include?([])).to eq(false)
+    end
+
+    it "finds a tuple the index repeats" do
+      repeated = described_class.from_tuples([[:a, 1], [:b, 1], [:a, 1]])
+
+      expect(repeated.include?([:a, 1])).to eq(true)
+    end
+
+    context "with numeric levels" do
+      let(:numeric) { described_class.from_tuples([[:a, 1], [:a, 2], [:b, 1]]) }
+
+      it "matches levels with eql?, so 1.0 does not match 1" do
+        expect([numeric.include?([:a, 1]), numeric.include?([:a, 1.0]), numeric.include?([:a])])
+          .to eq([true, false, true])
+      end
+    end
+
+    it "sees the remaining levels after #remove_layer" do
+      expect(index.include?([:a, :one, :bar])).to eq(true)
+
+      index.remove_layer(0)
+
+      expect([index.include?([:one, :bar]), index.include?([:two, :foo])]).to eq([true, true])
+    end
   end
 
   context "#key" do

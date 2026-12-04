@@ -41,18 +41,15 @@ module DaruLite
       def each_row
         return to_enum(:each_row) unless block_given?
 
-        @index.size.times do |pos|
-          yield row_at(pos)
-        end
-
-        self
+        each_row_with_index { |row, _index| yield row }
       end
 
       def each_row_with_index
         return to_enum(:each_row_with_index) unless block_given?
 
-        @index.each do |index|
-          yield access_row(index), index
+        # By position: a label repeated by the index would fetch all of its rows at once
+        @index.each_with_index do |index, position|
+          yield DaruLite::Vector.new(get_row_at(position), index: @vectors, name: index), index
         end
 
         self
@@ -211,8 +208,8 @@ module DaruLite
         block_given? or return to_enum(:recode_rows)
 
         dup.tap do |df|
-          df.each_row_with_index do |r, i|
-            df.row[i] = should_be_vector!(yield(r))
+          df.each_row.with_index do |row, position|
+            df.set_row_at([position], should_be_vector!(yield(row)))
           end
         end
       end

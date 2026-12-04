@@ -98,7 +98,9 @@ module DaruLite
     #   idx.valid? 3
     #   # => false
     def valid?(*indexes)
-      indexes.all? { |i| to_a.include?(i) || (i.is_a?(Numeric) && i < size) }
+      # The hash lookup misses a label that is == but not eql?, like 10 for 10.0: the scan catches it, and only
+      # runs for a key that is neither a label nor a position.
+      indexes.all? { |i| include?(i) || (i.is_a?(Numeric) && i < size) || to_a.include?(i) }
     end
 
     # Returns positions given indexes or positions

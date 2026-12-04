@@ -77,6 +77,11 @@
 * Fixed `DataFrame#where` and `Vector#where` raising `TypeError` on a `MultiIndex` row index
 * Fixed `DataFrame#sort!`, `#sort` and `#reorder_rows` rebuilding a category vector's categories from its values, which dropped
   unused categories and changed the order of an ordered category
+* [Breaking change] Faster `MultiIndex#include?` and full-tuple lookups, `Vector#reindex!`, `Index#valid?` (so
+  `df.row[x] =`, `#add_row`, `#map_rows!`), `Vector#uniq` and `DataFrame#each_row_with_index`, `#filter_rows` and
+  `#recode_rows`, which no longer scan the index for each row. The row iterators now walk positions: on an index that
+  repeats a label they yield one row per position instead of every row of that label (or raising), and `Vector#uniq`
+  keeps a NaN under the label of its first position instead of `nil`
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

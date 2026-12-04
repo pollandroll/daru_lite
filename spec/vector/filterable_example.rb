@@ -83,6 +83,25 @@ shared_examples_for 'a filterable Vector' do |dtype|
     it "keeps only unique values" do
       expect(subject).to eq(DaruLite::Vector.new [1, 2, 2.0, 3, 3.0], index: [:a, :b, :d, :e, :f])
     end
+
+    context "with a repeated NaN" do
+      let(:vector) { DaruLite::Vector.new([1.0, Float::NAN, 2.0, Float::NAN], index: [:p, :q, :r, :s]) }
+
+      it "keeps the NaN under the label of its first position" do
+        expect([subject.to_a.map { |v| v.nan? ? :nan : v }, subject.index.to_a])
+          .to eq([[1.0, :nan, 2.0], [:p, :q, :r]])
+      end
+    end
+
+    context "with a MultiIndex" do
+      let(:vector) do
+        DaruLite::Vector.new([5, 6, 5, 7], index: DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1], [:b, 2]]))
+      end
+
+      it "keeps the tuple of each first position" do
+        expect([subject.to_a, subject.index.to_a]).to eq([[5, 6, 7], [[:a, 1], [:a, 2], [:b, 2]]])
+      end
+    end
   end
 
   describe '#reject_values'do

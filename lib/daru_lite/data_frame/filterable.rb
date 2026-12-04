@@ -126,12 +126,10 @@ module DaruLite
 
       # Iterates over each row and retains it in a new DataFrame if the block returns
       # true for that row.
-      def filter_rows
-        return to_enum(:filter_rows) unless block_given?
+      def filter_rows(&block)
+        return to_enum(:filter_rows) unless block
 
-        keep_rows = @index.map { |index| yield access_row(index) }
-
-        where keep_rows
+        where map_rows(&block)
       end
 
       # Iterates over each vector and retains it in a new DataFrame if the block returns
