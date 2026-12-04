@@ -278,9 +278,9 @@ module DaruLite
       end
 
       # Fast path for a single row: skip Vector#at's per-call coercion and validation, which callers
-      # have already done. Category vectors store codes, so they still go through #at to decode them.
+      # have already done
       def get_row_at(position)
-        @data.map { |vector| vector.category? ? vector.at(position) : vector.data[position] }
+        @data.map { |vector| vector.value_at(position) }
       end
     end
   end

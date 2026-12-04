@@ -48,6 +48,21 @@ shared_examples_for 'a setable DataFrame' do
     context "incorrect size" do
       it { expect { df.row.set_at [1], ['x', 'y', 'z'] }.to raise_error SizeError }
     end
+
+    context "with a category vector given a value that is not a category" do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          a: DaruLite::Vector.new([1, 2, 3]),
+          b: DaruLite::Vector.new(%w[a b c], type: :category)
+        )
+      end
+
+      it "raises and leaves every vector as it was" do
+        expect { df.row.set_at [0, 1], ['x', 'z'] }.to raise_error ArgumentError
+        expect(df[:a].to_a).to eq [1, 2, 3]
+        expect(df[:b].to_a).to eq %w[a b c]
+      end
+    end
   end
 
   describe "#set_at" do
@@ -346,6 +361,39 @@ shared_examples_for 'a setable DataFrame' do
       }
     end
 
+    context 'with a category vector' do
+      subject(:data_frame) do
+        DaruLite::DataFrame.new(
+          x: DaruLite::Vector.new([1, 2, 3]),
+          c: DaruLite::Vector.new(%w[a b a], type: :category, categories: %w[b a])
+        )
+      end
+
+      it 'appends a value that is a category' do
+        data_frame.add_row [4, 'b']
+
+        expect(data_frame[:c].to_a).to eq %w[a b a b]
+        expect(data_frame[:c].categories).to eq %w[b a]
+        expect(data_frame[:c].index).to eq data_frame.index
+        expect(data_frame[:x].to_a).to eq [1, 2, 3, 4]
+        expect(data_frame.index.to_a).to eq [0, 1, 2, 3]
+      end
+
+      it 'appends a value that is not a category as a new last category' do
+        data_frame.add_row [4, 'z']
+
+        expect(data_frame[:c].to_a).to eq %w[a b a z]
+        expect(data_frame[:c].categories).to eq %w[b a z]
+        expect(data_frame[:c].type).to eq :category
+      end
+
+      it 'appends a missing value' do
+        data_frame.add_row [4, nil]
+
+        expect(data_frame[:c].to_a).to eq ['a', 'b', 'a', nil]
+      end
+    end
+
     it "allows adding rows after making empty DF by specfying only order" do
       df = DaruLite::DataFrame.new({}, order: [:a, :b, :c])
       df.add_row [1,2,3]
@@ -496,6 +544,45 @@ shared_examples_for 'a setable DataFrame' do
         expect{
           df.row[:one] = [1,2,3,4,5,6,7]
         }.to raise_error
+      end
+    end
+
+    context "with a category vector" do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          { x: DaruLite::Vector.new([1, 2, 3], index: %i[r s t]),
+            c: DaruLite::Vector.new(%w[a b a], type: :category, index: %i[r s t]) },
+          order: %i[x c]
+        )
+      end
+
+      it "modifies an existing row with a value that is a category" do
+        df.row[:s] = [9, 'a']
+
+        expect(df[:x].to_a).to eq [1, 9, 3]
+        expect(df[:c].to_a).to eq %w[a a a]
+        expect(df[:c].count('b')).to eq 0
+      end
+
+      it "modifies an existing row with a missing value" do
+        df.row[:s] = [9, nil]
+
+        expect(df[:c].to_a).to eq ['a', nil, 'a']
+      end
+
+      it "inserts a new row, a value that is not a category becoming one" do
+        df.row[:u] = [4, 'z']
+
+        expect(df.index.to_a).to eq %i[r s t u]
+        expect(df[:c].to_a).to eq %w[a b a z]
+        expect(df[:c].categories).to eq %w[a b z]
+      end
+
+      it "raises and leaves every vector as it was when an existing row gets a value that is not a category" do
+        expect { df.row[:s] = [9, 'z'] }
+          .to raise_error(ArgumentError, 'Cannot set a value that is not a category ("z"): add it with #add_category first')
+        expect(df[:x].to_a).to eq [1, 2, 3]
+        expect(df[:c].to_a).to eq %w[a b a]
       end
     end
 

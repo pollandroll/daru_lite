@@ -13,6 +13,20 @@ shared_examples_for 'an aggregatable DataFrame' do
         expect(subject.groups).to eq({["Kyiv"]=>[0]})
       end
     end
+
+    context "by a category vector" do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          c: DaruLite::Vector.new(%w[a b a], type: :category),
+          x: DaruLite::Vector.new([1, 2, 3])
+        )
+      end
+
+      it "groups the rows by the vector's values" do
+        expect(df.group_by(:c).groups).to eq({ ['a'] => [0, 2], ['b'] => [1] })
+        expect(df.group_by(:c).sum).to eq(DaruLite::DataFrame.new({ x: [4, 2] }, index: %w[a b]))
+      end
+    end
   end
 
   describe '#aggregate' do
