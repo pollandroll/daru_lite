@@ -17,12 +17,17 @@ module DaruLite
       # Additionally it tries to preserve the index. If the indices contain
       # common elements, #union will overwrite the according rows in the
       # first dataframe.
+      #
+      # The rows of this DataFrame whose label +other_df+ does not have come first, then the rows of +other_df+,
+      # each under its own label. The index keeps this DataFrame's index kind and name.
       def union(other_df)
-        index = (@index.to_a + other_df.index.to_a).uniq
-        df = row[*(@index.to_a - other_df.index.to_a)]
+        labels = @index.to_a
+        kept = labels.each_index.reject { |position| other_df.index.include?(labels[position]) }
 
-        df = df.concat(other_df)
-        df.index = @index.class.from_labels(index)
+        df = DaruLite::Core::Query.df_at_positions(self, kept, DaruLite::Index.new(kept.size)).concat(other_df)
+        index = @index.class.from_labels(labels.values_at(*kept) + other_df.index.to_a)
+        index.name = @index.name if @index.name
+        df.index = index
         df
       end
 
