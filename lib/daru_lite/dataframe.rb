@@ -377,7 +377,7 @@ module DaruLite
       delete_vectors(*existing_targets)
 
       new_names = vectors.to_a.map { |v| name_map[v] || v }
-      self.vectors = DaruLite::Index.new new_names
+      self.vectors = vectors_index_for(new_names)
     end
 
     # Renames the vectors and returns itself

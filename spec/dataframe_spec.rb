@@ -1248,6 +1248,58 @@ describe DaruLite::DataFrame do
       expect(@df.vectors.to_a).to eq([:a, :b, :c])
       expect(@df[:a]).to eq saved_vector
     end
+
+    context 'when the vectors index is named' do
+      subject { df.rename_vectors(a: :alpha) }
+
+      let(:df) { DaruLite::DataFrame.new({ a: [1, 2], b: [3, 4] }) }
+
+      before { df.vectors.name = 'columns' }
+
+      its(:name) { is_expected.to eq('columns') }
+    end
+
+    context 'with MultiIndex vectors' do
+      subject { df.rename_vectors(%i[a x] => %i[c z]) }
+
+      let(:df) do
+        DaruLite::DataFrame.new([[1, 2], [3, 4]], order: DaruLite::MultiIndex.from_tuples([%i[a x], %i[b y]]))
+      end
+
+      before { df.vectors.name = %w[first second] }
+
+      it { is_expected.to eq(DaruLite::MultiIndex.from_tuples([%i[c z], %i[b y]])) }
+      its(:name) { is_expected.to eq(%w[first second]) }
+
+      context 'when no vector is left' do
+        before { df.keep_vector_if { false } }
+
+        it { is_expected.to be_a(DaruLite::MultiIndex) & be_empty }
+        its(:name) { is_expected.to eq(%w[first second]) }
+      end
+    end
+
+    context 'with CategoricalIndex vectors' do
+      subject { df.rename_vectors(a: :z) }
+
+      let(:df) { DaruLite::DataFrame.new([[1, 2], [3, 4]], order: DaruLite::CategoricalIndex.new(%i[a b])) }
+
+      it { is_expected.to eq(DaruLite::Index.new(%i[z b])) }
+
+      context 'when a label is repeated' do
+        let(:df) do
+          DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new(%i[a a b]))
+        end
+
+        it { is_expected.to eq(DaruLite::CategoricalIndex.new(%i[z z b])) }
+
+        it 'keeps every vector, by position' do
+          subject
+
+          expect(df.data.map(&:to_a)).to eq([[1, 2], [3, 4], [5, 6]])
+        end
+      end
+    end
   end
 
   context "#add_level_to_vectors" do
