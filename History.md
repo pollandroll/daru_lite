@@ -212,6 +212,8 @@
   `Vector#covariance_sample` (`#covariance`) and `#covariance_population` follow the same rule: they centred each
   vector on the mean of all its own present values, did not skip NaN, and divided by the receiver's number of present
   values. The population covariance gives NaN when no position has both values
+* Added the internal `Index.from_labels` and `MultiIndex.from_labels`, which build an index of the receiver's class
+  from labels; `DataFrame#union` uses it instead of checking whether its index is a `MultiIndex`. No behaviour change
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

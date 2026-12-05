@@ -116,6 +116,13 @@ module DaruLite
       from_arrays tuples.transpose
     end
 
+    # A MultiIndex of the +labels+ tuples, as Index.from_labels gives an index of its own class
+    # @raise [ArgumentError] when there are no labels, as they give no levels
+    # @api private
+    def self.from_labels(labels)
+      from_tuples(labels)
+    end
+
     def self.try_from_tuples(tuples)
       from_tuples(tuples) if tuples.respond_to?(:first) && tuples.first.is_a?(Array)
     end

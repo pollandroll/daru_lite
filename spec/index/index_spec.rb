@@ -51,6 +51,20 @@ describe DaruLite::Index do
     end
   end
 
+  describe '.from_labels' do
+    it 'builds an Index of the labels' do
+      expect(described_class.from_labels(keys)).to eq(described_class.new(keys))
+    end
+
+    it 'builds an empty Index from no labels' do
+      expect(described_class.from_labels([])).to eq(described_class.new([]))
+    end
+
+    it 'builds a MultiIndex from tuples, like .new' do
+      expect(described_class.from_labels([[:a, 1], [:b, 2]])).to eq(DaruLite::MultiIndex.from_tuples([[:a, 1], [:b, 2]]))
+    end
+  end
+
   context "#initialize" do
     it "creates an Index from Array" do
       idx = DaruLite::Index.new ['speaker', 'mic', 'guitar', 'amp']

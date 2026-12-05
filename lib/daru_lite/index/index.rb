@@ -32,6 +32,13 @@ module DaruLite
         allocate.tap { |i| i.send(:initialize, *args, &) }
     end
 
+    # An index of this class holding +labels+, so that code rebuilding an index needs no check on its kind.
+    # Like .new, it gives a MultiIndex when DaruLite::Index is given tuples.
+    # @api private
+    def self.from_labels(labels)
+      new(labels)
+    end
+
     def self.coerce(maybe_index)
       maybe_index.is_a?(Index) ? maybe_index : DaruLite::Index.new(maybe_index)
     end

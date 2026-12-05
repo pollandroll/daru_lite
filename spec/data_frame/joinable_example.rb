@@ -100,6 +100,10 @@ shared_examples_for 'a joinable DataFrame' do
         df_union = df1.union df2
         expect(df_union.index.to_a).to eq v1 + v2
       end
+
+      it 'keeps the kind of index' do
+        expect(df1.union(df3).index).to be_an_instance_of(df1.index.class)
+      end
     end
 
     context 'with regular index' do
@@ -123,6 +127,19 @@ shared_examples_for 'a joinable DataFrame' do
         df1.index = DaruLite::MultiIndex.from_tuples([[:a, 1], [:b, 3], df1_df3_common_indice])
         df2.index = DaruLite::MultiIndex.from_tuples([*df2_df3_common_indices, [:c, 11]])
         df3.index = DaruLite::MultiIndex.from_tuples([df1_df3_common_indice, *df2_df3_common_indices])
+      end
+
+      it_behaves_like '#union'
+    end
+
+    context 'with categorical index' do
+      let(:df1_df3_common_indice) { :e }
+      let(:df2_df3_common_indices) { %i[f g] }
+
+      before do
+        df1.index = DaruLite::CategoricalIndex.new([:a, :b, df1_df3_common_indice])
+        df2.index = DaruLite::CategoricalIndex.new([*df2_df3_common_indices, :h])
+        df3.index = DaruLite::CategoricalIndex.new([df1_df3_common_indice, *df2_df3_common_indices])
       end
 
       it_behaves_like '#union'
