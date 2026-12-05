@@ -59,6 +59,14 @@ shared_examples_for 'a relabelable DataFrame' do
         end
 
         its(:vectors) { is_expected.to eq(DaruLite::CategoricalIndex.new(%i[a a b])) }
+
+        context 'when two other labels give the same name' do
+          let(:df) do
+            DaruLite::DataFrame.new([[1], [2], [3], [4]], order: DaruLite::CategoricalIndex.new(['a', 'a', :b, 'b']))
+          end
+
+          it { expect { subject }.to raise_error(ArgumentError, 'Labels must be unique, got duplicates: :b') }
+        end
       end
     end
 
