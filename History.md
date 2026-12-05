@@ -197,6 +197,12 @@
   positional
 * [Breaking change] A range given to `Vector#[]`, `DataFrame#row[]` or `Index#pos` returns a vector, a dataframe or
   an Array even when it covers a single label, e.g. `v[:a..:a]`, instead of the value or the row itself
+* [Breaking change] Faster `MultiIndex#include?` and full-tuple lookups, `Vector#reindex!`, `Vector#uniq`,
+  `Index#valid?` on an existing label (so `df.row[label] =` on an existing row), and `DataFrame#each_row_with_index`,
+  `#filter_rows`, `#map_rows!`, `#recode_rows` and `#vector_mean`, which no longer scan the index for each row. The
+  row methods now work by position: on an index that repeats a label they handle one row per position instead of
+  every row of that label (or raising), and `#verify` numbers rows by position. `Vector#uniq` keeps the index's
+  type and name, and keeps a NaN under the label of its first position instead of `nil`
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

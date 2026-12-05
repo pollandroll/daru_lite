@@ -55,6 +55,77 @@ shared_examples_for 'an iterable DataFrame' do
       expect(idxs).to eq([:one, :two, :three, :four, :five])
       expect(ret) .to eq(df)
     end
+
+    context "with a MultiIndex" do
+      let(:multi) do
+        DaruLite::DataFrame.new(
+          { x: [1, 2, 3] }, index: DaruLite::MultiIndex.from_tuples([[:a, 1], [:b, 1], [:a, 2]])
+        )
+      end
+
+      it "yields each row with its tuple" do
+        rows = multi.each_row_with_index.map { |row, idx| [row.to_a, row.name, idx] }
+
+        expect(rows).to eq([[[1], 'a1', [:a, 1]], [[2], 'b1', [:b, 1]], [[3], 'a2', [:a, 2]]])
+      end
+    end
+
+    context "with labels the index repeats" do
+      let(:expected) { [[DaruLite::Vector, [1, 4], 'a'], [DaruLite::Vector, [2, 5], 'b'], [DaruLite::Vector, [3, 6], 'a']] }
+
+      it "yields one row per position of a CategoricalIndex" do
+        categorical = DaruLite::DataFrame.new(
+          { x: [1, 2, 3], y: [4, 5, 6] }, index: DaruLite::CategoricalIndex.new(%w[a b a])
+        )
+
+        rows = categorical.each_row_with_index.map { |row, idx| [row.class, row.to_a, idx] }
+
+        expect(rows).to eq(expected)
+      end
+
+      it "yields one row per position of a MultiIndex" do
+        repeated = DaruLite::DataFrame.new(
+          { x: [1, 2, 3], y: [4, 5, 6] }, index: DaruLite::MultiIndex.from_tuples([['a', 1], ['b', 1], ['a', 1]])
+        )
+
+        rows = repeated.each_row_with_index.map { |row, idx| [row.class, row.to_a, idx] }
+
+        expect(rows).to eq(expected.map { |klass, values, label| [klass, values, [label, 1]] })
+      end
+
+      it "recodes each row in place" do
+        categorical = DaruLite::DataFrame.new(
+          { x: [1, 2, 3], y: [4, 5, 6] }, index: DaruLite::CategoricalIndex.new(%w[a b a])
+        )
+
+        recoded = categorical.recode_rows { |row| row * 10 }
+
+        expect([recoded[:x].to_a, recoded[:y].to_a, recoded.index.to_a])
+          .to eq([[10, 20, 30], [40, 50, 60], %w[a b a]])
+      end
+
+      [
+        DaruLite::CategoricalIndex.new(%w[a b a]),
+        DaruLite::MultiIndex.from_tuples([['a', 1], ['b', 1], ['a', 1]])
+      ].each do |index|
+        context "on a #{index.class}" do
+          let(:repeated) { DaruLite::DataFrame.new({ x: [1, 2, 3], y: [4, 5, 6] }, index: index) }
+
+          it "maps each row in place with #map_rows!" do
+            repeated.map_rows! { |row| row + row[:x] }
+
+            expect([repeated[:x].to_a, repeated[:y].to_a, repeated.index.to_a])
+              .to eq([[2, 4, 6], [5, 7, 9], index.to_a])
+          end
+
+          it "numbers the rows #verify reports by position" do
+            failing = ['x > 1', [:y], proc { |row| row[:x] > 1 }]
+
+            expect(repeated.verify(:x, failing)).to eq(['1 [1]: x > 1 (y=4)'])
+          end
+        end
+      end
+    end
   end
 
   describe "#each" do
