@@ -173,24 +173,6 @@ module DaruLite
       DaruLite::CategoricalIndex.new new_index.flatten
     end
 
-    # Takes positional values and returns subset of the self
-    #   capturing the categories at mentioned positions
-    # @param positions [Array<Integer>] positional values
-    # @return [object] index object
-    # @example
-    #   idx = DaruLite::CategoricalIndex.new [:a, :b, :a, :b, :c]
-    #   idx.at 0, 1
-    #   # => #<DaruLite::CategoricalIndex(2): {a, b}>
-    def at(*positions)
-      positions = preprocess_positions(*positions)
-      validate_positions(*positions)
-      if positions.is_a? Integer
-        index_from_pos(positions)
-      else
-        DaruLite::CategoricalIndex.new(positions.map { |p| index_from_pos(p) })
-      end
-    end
-
     # Add specified index values to the index object
     # @param indexes [Array<object>] index values to add
     # @return [DaruLite::CategoricalIndex] index object with added values
@@ -243,8 +225,7 @@ module DaruLite
     def pos_from_range(rng)
       raise ArgumentError, UNSUPPORTED_RANGE_MSG unless rng.begin.is_a?(Integer) && rng.end.is_a?(Integer)
 
-      # size.times.to_a[rng] clamps to valid positions; nil (fully out of range) -> []
-      size.times.to_a[rng] || []
+      positions_in_range(rng)
     end
 
     # Overrides Categorical#category_list: the index never changes, so decoding reads the

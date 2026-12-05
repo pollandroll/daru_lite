@@ -464,6 +464,15 @@ shared_examples_for 'an iterable DataFrame' do
       expect(ds1.merge(ds3)).to eq(exp)
     end
 
+    it "recodes a repeated name to one that is not already in use" do
+      df1 = DaruLite::DataFrame.new({ a: [1, 2], a_1: [3, 4] }, order: [:a, :a_1])
+      df2 = DaruLite::DataFrame.new({ a: [5, 6] })
+      merged = df1.merge(df2)
+
+      expect(merged.vectors.to_a).to eq [:a_2, :a_1, :a_3]
+      expect(merged.map(&:to_a)).to eq [[1, 2], [3, 4], [5, 6]]
+    end
+
     context "preserves type of vector names" do
       let(:df1) { DaruLite::DataFrame.new({'a'=> [1, 2, 3]}) }
       let(:df2) { DaruLite::DataFrame.new({:b=> [4, 5, 6]}) }
@@ -481,6 +490,99 @@ shared_examples_for 'an iterable DataFrame' do
       subject { df1.merge df2 }
 
       its(:index) { is_expected.to eq DaruLite::Index.new(index) }
+    end
+
+    context "with category vectors" do
+      let(:left_category) do
+        DaruLite::Vector.new(%w[x y x], type: :category, categories: %w[z y x], index: left_index).tap do |vector|
+          vector.base_category = 'y'
+          vector.coding_scheme = :deviation
+        end
+      end
+      let(:right_category) do
+        DaruLite::Vector.new(%w[low high low], type: :category, categories: %w[low mid high], ordered: true,
+                                                     index: right_index)
+      end
+      let(:left_index) { nil }
+      let(:right_index) { nil }
+      let(:df1) { DaruLite::DataFrame.new({ k: left_category, a: DaruLite::Vector.new([1, 2, 3]) }, order: [:k, :a]) }
+      let(:df2) { DaruLite::DataFrame.new({ a: DaruLite::Vector.new([4, 5, 6]), r: right_category }, order: [:a, :r]) }
+      subject { df1.merge df2 }
+
+      it "keeps a category vector of the left dataframe with its categories, unused ones included, in order" do
+        expect(subject[:k]).to be_category
+        expect(subject[:k].to_a).to eq %w[x y x]
+        expect(subject[:k].categories).to eq %w[z y x]
+        expect(subject[:k].ordered?).to be false
+      end
+
+      it "keeps the base category and the coding scheme" do
+        expect(subject[:k].base_category).to eq 'y'
+        expect(subject[:k].coding_scheme).to eq :deviation
+      end
+
+      it "keeps an ordered category vector of the right dataframe" do
+        expect(subject[:r]).to be_category
+        expect(subject[:r].to_a).to eq %w[low high low]
+        expect(subject[:r].categories).to eq %w[low mid high]
+        expect(subject[:r].ordered?).to be true
+        expect(subject[:r].max).to eq 'high'
+      end
+
+      it "names each vector after its recoded field" do
+        expect(subject.vectors.to_a).to eq [:k, :a_1, :a_2, :r]
+        expect(subject.map(&:name)).to eq [:k, :a_1, :a_2, :r]
+      end
+
+      it "leaves the vectors of the merged dataframes untouched" do
+        subject[:k].add_category 'w'
+        expect(df1[:k].categories).to eq %w[z y x]
+        expect(df1[:k].name).to eq :k
+        expect(df2[:a].name).to eq :a
+      end
+
+      context "when a category vector collides with another vector name" do
+        let(:df2) { DaruLite::DataFrame.new({ k: right_category }) }
+
+        it "keeps both category vectors under their recoded names" do
+          expect(subject.vectors.to_a).to eq [:k_1, :a, :k_2]
+          expect(subject[:k_1]).to be_category
+          expect(subject[:k_1].categories).to eq %w[z y x]
+          expect(subject[:k_2]).to be_category
+          expect(subject[:k_2].categories).to eq %w[low mid high]
+          expect(subject[:k_2].ordered?).to be true
+        end
+      end
+
+      context "when the dataframes have different indexes" do
+        let(:left_index) { %w[a b c] }
+        let(:right_index) { %w[c b a] }
+        let(:df1) { DaruLite::DataFrame.new({ k: left_category }) }
+        let(:df2) { DaruLite::DataFrame.new({ r: right_category }) }
+
+        it "pairs rows by position and keeps the category vectors" do
+          expect(subject.index.to_a).to eq [0, 1, 2]
+          expect(subject[:k].to_a).to eq %w[x y x]
+          expect(subject[:r].to_a).to eq %w[low high low]
+          expect(subject[:k]).to be_category
+          expect(subject[:r]).to be_category
+          expect(subject.row[0].to_a).to eq %w[x low]
+        end
+      end
+
+      context "when the dataframes share their index" do
+        let(:left_index) { %w[a b c] }
+        let(:right_index) { %w[a b c] }
+        let(:df1) { DaruLite::DataFrame.new({ k: left_category }) }
+        let(:df2) { DaruLite::DataFrame.new({ r: right_category }) }
+
+        it "keeps the index and the category vectors" do
+          expect(subject.index).to eq DaruLite::Index.new(%w[a b c])
+          expect(subject[:k].index).to eq DaruLite::Index.new(%w[a b c])
+          expect(subject[:k]).to be_category
+          expect(subject[:r]).to be_category
+        end
+      end
     end
   end
 
@@ -515,5 +617,48 @@ shared_examples_for 'an iterable DataFrame' do
     end
 
     it { is_expected.to eq(df_expected) }
+
+    it 'numbers the rows from 0 and leaves the receiver as it was' do
+      expect(subject.index).to eq(DaruLite::Index.new(5))
+      expect(subject.index.name).to be_nil
+      expect(df.size).to eq(3)
+    end
+
+    it 'names the vectors after the parent fields, _col_id and the pattern variables' do
+      expect(subject.vectors).to eq(DaruLite::Index.new(['id', '_col_id', 'color', 'value']))
+      expect(subject.map(&:name)).to eq(['id', '_col_id', 'color', 'value'])
+      expect(subject.map(&:type)).to eq(%i[object numeric object numeric])
+    end
+
+    context 'with several parent fields' do
+      subject { df.one_to_many(['id', 'name'], 'car_%v%n') }
+
+      its(:'vectors.to_a') { is_expected.to eq(['id', 'name', '_col_id', 'color', 'value']) }
+      it { expect(subject['name'].to_a).to eq(['george', 'george', 'fred', 'fred', 'fred']) }
+    end
+
+    context 'when a generated row has one missing value' do
+      let(:df) do
+        DaruLite::DataFrame.new(
+          { 'id' => [1, 2], 'x_a1' => [nil, nil], 'x_b1' => [false, nil], 'x_a2' => [3, nil], 'x_b2' => [nil, nil] },
+          order: ['id', 'x_a1', 'x_b1', 'x_a2', 'x_b2']
+        )
+      end
+
+      subject { df.one_to_many(['id'], 'x_%v%n') }
+
+      it 'keeps it, and skips only the rows whose values are all missing' do
+        expect(subject.to_a[0]).to eq(
+          [{ 'id' => 1, '_col_id' => 1, 'a' => nil, 'b' => false }, { 'id' => 1, '_col_id' => 2, 'a' => 3, 'b' => nil }]
+        )
+      end
+    end
+
+    context 'when no row is generated' do
+      subject { df.row_at(2..2).one_to_many(['id'], 'car_%v%n') }
+
+      its(:size) { is_expected.to eq(0) }
+      its(:'vectors.to_a') { is_expected.to eq(['id', '_col_id', 'color', 'value']) }
+    end
   end
 end

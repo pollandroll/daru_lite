@@ -36,6 +36,15 @@ shared_examples_for 'a fetchable Vector' do |dtype|
         )
       end
 
+      it "returns a vector for a Range that covers a single label" do
+        expect(vector[:obi..:obi]).to eq(
+          DaruLite::Vector.new([3], index: [:obi], name: :yoga, dtype:)
+        )
+        expect(vector[2..2]).to eq(
+          DaruLite::Vector.new([3], index: [:obi], name: :yoga, dtype:)
+        )
+      end
+
       it "returns a vector when specified numeric Range" do
         expect(vector[3..4]).to eq(
           DaruLite::Vector.new([4,5], name: :yoga, index: [:padme, :r2d2], dtype:)
@@ -53,6 +62,64 @@ shared_examples_for 'a fetchable Vector' do |dtype|
       it "raises exception for invalid index" do
         expect { vector[:foo] }.to raise_error(IndexError)
         expect { vector[:obi, :foo] }.to raise_error(IndexError)
+      end
+
+      context "with a range bound that is not a label of an unsorted index" do
+        it "raises for an unknown end" do
+          expect { vector[:anakin..:foo] }.to raise_error(IndexError, /:foo/)
+        end
+
+        it "raises for an unknown start" do
+          expect { vector[:foo..:obi] }.to raise_error(IndexError, /:foo/)
+          expect { vector[:foo..] }.to raise_error(IndexError, /:foo/)
+        end
+      end
+
+      context "with a range bound that is not a label of a sorted index" do
+        let(:vector) { DaruLite::Vector.new([1, 2, 3, 4], index: [:a, :b, :c, :d], dtype:) }
+
+        it "returns a vector when the bounds cover a single label" do
+          expect(vector[:aa..:bb]).to eq(DaruLite::Vector.new([2], index: [:b], dtype:))
+        end
+
+        it "slices from where the bound would sort" do
+          expect(vector[:b..:zz]).to eq(DaruLite::Vector.new([2, 3, 4], index: [:b, :c, :d], dtype:))
+          expect(vector[:a..:bb]).to eq(DaruLite::Vector.new([1, 2], index: [:a, :b], dtype:))
+          expect(vector[:zz..:c]).to eq(DaruLite::Vector.new([], index: [], dtype:))
+        end
+      end
+
+      context "with integer labels that are not their positions" do
+        let(:vector) { DaruLite::Vector.new([:w, :x, :y, :z], index: [3, 2, 1, 0], dtype:) }
+
+        it "reads an integer range whose bounds are labels as labels" do
+          expect(vector[2..1]).to eq(DaruLite::Vector.new([:x, :y], index: [2, 1], dtype:))
+          expect(vector[1..2]).to eq(DaruLite::Vector.new([], index: [], dtype:))
+          expect(vector[1..]).to eq(DaruLite::Vector.new([:y, :z], index: [1, 0], dtype:))
+        end
+
+        it "reads an integer range whose bounds are not both labels as positions" do
+          expect(vector[1..5]).to eq(DaruLite::Vector.new([:x, :y, :z], index: [2, 1, 0], dtype:))
+        end
+
+        it "keeps #head, #tail and #last positional" do
+          expect(vector.head(2)).to eq(DaruLite::Vector.new([:w, :x], index: [3, 2], dtype:))
+          expect(vector.tail(2)).to eq(DaruLite::Vector.new([:y, :z], index: [1, 0], dtype:))
+          expect(vector.last).to eq(:z)
+        end
+      end
+
+      context "with integer labels a range does not hold" do
+        let(:vector) { DaruLite::Vector.new([:a, :b, :c], index: [10, 20, 30], dtype:) }
+
+        it "reads the range as positions" do
+          expect(vector[0..1]).to eq(DaruLite::Vector.new([:a, :b], index: [10, 20], dtype:))
+          expect(vector[5..9]).to eq(DaruLite::Vector.new([], index: [], dtype:))
+        end
+
+        it "reads a range of labels as labels" do
+          expect(vector[10..20]).to eq(DaruLite::Vector.new([:a, :b], index: [10, 20], dtype:))
+        end
       end
     end
 
@@ -276,6 +343,61 @@ shared_examples_for 'a fetchable Vector' do |dtype|
         its(:to_a) { is_expected.to eq ['a'] }
         its(:'index.to_a') { is_expected.to eq [1] }
       end
+
+      context "negative position before the start" do
+        it { expect { dv.at(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "negative positions before the start" do
+        it { expect { dv.at(0, -4) }.to raise_error IndexError, '-4 is not a valid position.' }
+      end
+
+      context "range past the end" do
+        subject { dv.at 1..9 }
+
+        its(:to_a) { is_expected.to eq ['b', 'c'] }
+        its(:'index.to_a') { is_expected.to eq [0, :c] }
+      end
+
+      context "range starting past the end" do
+        subject { dv.at 5..9 }
+
+        it { is_expected.to be_a DaruLite::Vector }
+        it { is_expected.to be_empty }
+      end
+
+      context "unknown position type" do
+        it { expect { dv.at :c }.to raise_error ArgumentError, 'Unknown position type.' }
+      end
+
+      context "with a named index" do
+        before { idx.name = :labels }
+
+        it { expect(dv.at(0, 1).index.name).to eq :labels }
+      end
+
+      context "named vector" do
+        let(:dv) { DaruLite::Vector.new ['a', 'b', 'c'], index: idx, name: :letters }
+
+        it { expect(dv.at(0, 1).name).to eq :letters }
+        it { expect(dv.at(0..1).name).to eq :letters }
+      end
+
+      context "range starting before the start" do
+        subject { dv.at(-5..1) }
+
+        its(:to_a) { is_expected.to eq ['a', 'b'] }
+        its(:'index.to_a') { is_expected.to eq [1, 0] }
+      end
+
+      context "repeated position" do
+        it { expect { dv.at(0, -3) }.to raise_error ArgumentError, /position 0 is given more than once/ }
+      end
+
+      context "non-integer position among several" do
+        it { expect { dv.at(0.5, 1) }.to raise_error ArgumentError, 'Unknown position type.' }
+        it { expect { dv.at(nil, 0) }.to raise_error ArgumentError, 'Unknown position type.' }
+      end
     end
 
     context DaruLite::MultiIndex do
@@ -415,6 +537,14 @@ shared_examples_for 'a fetchable Vector' do |dtype|
     it 'does not fail on too large num' do
       expect(vector.head(3000)).to eq vector
     end
+
+    it 'takes nothing for zero' do
+      expect(vector.head(0)).to be_empty
+    end
+
+    it 'takes all but the last values for a negative num' do
+      expect(vector.head(-18).to_a).to eq [1, 2]
+    end
   end
 
   describe '#tail' do
@@ -430,6 +560,26 @@ shared_examples_for 'a fetchable Vector' do |dtype|
 
     it 'does not fail on too large num' do
       expect(vector.tail(3000)).to eq vector
+    end
+
+    it 'takes nothing for zero' do
+      expect(vector.tail(0)).to be_empty
+    end
+
+    it 'takes all but the first values for a negative num' do
+      expect(vector.tail(-18).to_a).to eq [19, 20]
+    end
+
+    context 'with a MultiIndex' do
+      let(:multi) do
+        DaruLite::Vector.new([1, 2, 3], index: DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1]]))
+      end
+
+      it 'reads by position, with nothing for zero' do
+        expect([multi.head(0), multi.tail(0)]).to all(be_empty)
+        expect(multi.head(-1).index.to_a).to eq [[:a, 1], [:a, 2]]
+        expect(multi.tail(-1).index.to_a).to eq [[:a, 2], [:b, 1]]
+      end
     end
   end
 

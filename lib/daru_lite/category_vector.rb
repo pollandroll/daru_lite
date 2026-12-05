@@ -216,13 +216,10 @@ module DaruLite
     #   #   2   a
     #   #   3   1
     def at(*positions)
-      original_positions = positions
-      positions = coerce_positions(*positions)
-      validate_positions(*positions)
-
+      positions = @index.normalize_positions(*positions)
       return category_from_position(positions) if positions.is_a? Integer
 
-      at_positions positions, @index.at(*original_positions)
+      at_positions positions, @index.reorder(positions)
     end
 
     # Modifies values at specified indexes/positions.
@@ -268,8 +265,7 @@ module DaruLite
     #   #   3   1
     #   #   4   c
     def set_at(positions, val)
-      validate_positions(*positions)
-      positions.map { |pos| modify_category_at pos, val }
+      @index.normalize_position_list(positions).each { |pos| modify_category_at pos, val }
       self
     end
 
@@ -519,12 +515,19 @@ module DaruLite
     end
 
     # Like #reorder!, but leaves the index as is, for DataFrame#sort!. Moves the codes and recomputes
-    # each category's positions instead of decoding and re-encoding every value.
+    # each category's positions instead of decoding and re-encoding every value. The order may leave
+    # positions out, which drops their values and keeps every category, and a position past the end
+    # gives a missing value, as Array#values_at does.
     # @api private
     def reorder_values!(order)
       @array = @array.values_at(*order)
       keys = @cat_hash.keys
-      @cat_hash = @cat_hash.transform_values { [] }
+      if @array.include?(nil)
+        keys |= [nil]
+        missing = keys.index(nil)
+        @array.map! { |code| code || missing }
+      end
+      @cat_hash = keys.to_h { |key| [key, []] }
       @array.each_with_index { |code, position| @cat_hash[keys[code]] << position }
       self
     end
@@ -899,9 +902,9 @@ module DaruLite
     # base category and coding scheme. Missing values (nil or NaN) are stored, as they are no categories.
     # @raise [ArgumentError] when a value is neither a category nor a missing value
     # @api private
-    def build_like(values, index)
+    def build_like(values, index, name: @name)
       assert_categories!(values)
-      CategoryVector.new(values, index: index, name: @name, categories: categories, ordered: @ordered)
+      CategoryVector.new(values, index: index, name: name, categories: categories, ordered: @ordered)
                     .inherit_coding(self)
     end
 
