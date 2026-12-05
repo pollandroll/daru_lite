@@ -203,6 +203,15 @@
   row methods now work by position: on an index that repeats a label they handle one row per position instead of
   every row of that label (or raising), and `#verify` numbers rows by position. `Vector#uniq` keeps the index's
   type and name, and keeps a NaN under the label of its first position instead of `nil`
+* [Breaking change] Fixed `DataFrame#cov` and `#corr` pairing values from different rows when vectors have missing
+  values (nil or NaN) in different rows, which gave wrong results, or raised `IndexError` when the vectors missed a
+  different number of values. Each pair of vectors now uses only the rows where both values are present, and gives
+  NaN when fewer than two rows have both. `#corr` also computes each pair's standard deviations on those rows,
+  and no longer gives 0 or Infinity for values of very large or very small magnitude. Both keep every vector of a
+  label repeated by a `MultiIndex` or a `CategoricalIndex`, where they raised `NoMethodError`.
+  `Vector#covariance_sample` (`#covariance`) and `#covariance_population` follow the same rule: they centred each
+  vector on the mean of all its own present values, did not skip NaN, and divided by the receiver's number of present
+  values. The population covariance gives NaN when no position has both values
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

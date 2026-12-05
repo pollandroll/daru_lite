@@ -1,3 +1,4 @@
+require 'daru_lite/maths/statistics/pairwise'
 require 'daru_lite/maths/statistics/vector/descriptive'
 require 'daru_lite/maths/statistics/vector/extrema'
 require 'daru_lite/maths/statistics/vector/dispersion'
