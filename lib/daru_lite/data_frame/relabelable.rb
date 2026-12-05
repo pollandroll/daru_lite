@@ -16,7 +16,8 @@ module DaruLite
         names = vectors.to_a.map do |name|
           multi_index ? name.map { |level| symbolize_label(level) } : symbolize_label(name)
         end
-        ensure_unique_labels!(names) if names.uniq.size < vectors.to_a.uniq.size
+        # A name counts as repeated only when it comes from more than one label
+        ensure_unique_labels!(names.zip(vectors.to_a).uniq.map(&:first))
 
         self.vectors = vectors_index_for(names)
 

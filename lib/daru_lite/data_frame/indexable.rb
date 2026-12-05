@@ -155,8 +155,6 @@ module DaruLite
       #   df.add_missing_vectors([:b, :c]).vectors.to_a #=> [:a, :b, :c]
       def add_missing_vectors(names)
         missing = names.to_a.uniq - @vectors.to_a
-        return dup if missing.empty?
-
         all_vectors = vectors_index_for(@vectors.to_a + missing)
         added = missing.map { |name| DaruLite::Vector.new(Array.new(nrows), index: @index.dup, name: name) }
 
