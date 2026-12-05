@@ -387,6 +387,25 @@ shared_examples_for 'an indexable DataFrame' do
         end
       end
     end
+
+    context 'with CategoricalIndex vectors' do
+      let(:df) { DaruLite::DataFrame.new([[1, 2], [3, 4]], order: DaruLite::CategoricalIndex.new(%i[a b])) }
+      let(:names) { %i[c] }
+
+      its(:vectors) { is_expected.to eq(DaruLite::Index.new(%i[a b c])) }
+
+      context 'when a label is repeated' do
+        let(:df) do
+          DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new(%i[a a b]))
+        end
+
+        its(:vectors) { is_expected.to eq(DaruLite::CategoricalIndex.new(%i[a a b c])) }
+
+        it 'keeps every vector, by position' do
+          expect(subject.data.map(&:to_a)).to eq([[1, 2], [3, 4], [5, 6], [nil, nil]])
+        end
+      end
+    end
   end
 
   describe "#vectors=" do

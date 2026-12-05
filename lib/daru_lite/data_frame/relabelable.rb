@@ -18,9 +18,7 @@ module DaruLite
         end
         ensure_unique_labels!(names) if names.uniq.size < vectors.to_a.uniq.size
 
-        symbolized = multi_index ? DaruLite::MultiIndex.from_tuples(names) : DaruLite::Index.new(names)
-        symbolized.name = vectors.name if vectors.name
-        self.vectors = symbolized
+        self.vectors = vectors_index_for(names)
 
         self
       end

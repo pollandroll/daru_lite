@@ -157,10 +157,7 @@ module DaruLite
         missing = names.to_a.uniq - @vectors.to_a
         return dup if missing.empty?
 
-        # Built by position: a MultiIndex may repeat a tuple, which cannot be looked up by name.
-        all_names = @vectors.to_a + missing
-        all_vectors = @vectors.is_a?(MultiIndex) ? MultiIndex.from_tuples(all_names) : DaruLite::Index.new(all_names)
-        all_vectors.name = @vectors.name if @vectors.name
+        all_vectors = vectors_index_for(@vectors.to_a + missing)
         added = missing.map { |name| DaruLite::Vector.new(Array.new(nrows), index: @index.dup, name: name) }
 
         DaruLite::DataFrame.new(
@@ -194,6 +191,27 @@ module DaruLite
       end
 
       private
+
+      # The vectors index rebuilt from +names+, by position, keeping its name. A MultiIndex stays one: with no
+      # names its levels are emptied. Otherwise a plain Index, or a CategoricalIndex when a name is repeated, as
+      # it is the only kind that can hold one.
+      def vectors_index_for(names)
+        if @vectors.is_a?(MultiIndex) && names.empty?
+          return MultiIndex.new(levels: Array.new(@vectors.width) { [] }, labels: Array.new(@vectors.width) { [] },
+                                name: @vectors.name)
+        end
+
+        index =
+          if @vectors.is_a?(MultiIndex)
+            MultiIndex.from_tuples(names)
+          elsif names.uniq.size == names.size
+            DaruLite::Index.new(names)
+          else
+            DaruLite::CategoricalIndex.new(names)
+          end
+        index.name = @vectors.name if @vectors.name
+        index
+      end
 
       # The position of each label of new_index in the row index, or a position past the last row, which
       # reads as a row of nils, for a new label. A plain Index is looked up by label only: Index#pos reads a
