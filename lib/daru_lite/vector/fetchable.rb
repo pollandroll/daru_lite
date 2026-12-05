@@ -46,14 +46,12 @@ module DaruLite
 
       # The first +q+ values, or all but the last -q values when +q+ is negative
       def head(q = 10)
-        q.positive? ? self[0..(q - 1)] : at(0...q)
+        slice_positions(0, q.negative? ? size + q : q)
       end
 
       # The last +q+ values, or all but the first -q values when +q+ is negative
       def tail(q = 10)
-        return self[[size - q, 0].max..(size - 1)] if q.positive?
-
-        at((q.zero? ? size : -q)..)
+        q.negative? ? slice_positions(-q, size + q) : slice_positions([size - q, 0].max, q)
       end
 
       def last(q = 1)
@@ -156,6 +154,15 @@ module DaruLite
       end
 
       private
+
+      # Up to +count+ values from position +from+, read by position on every kind of index. A plain Index gives a
+      # single value as itself.
+      def slice_positions(from, count)
+        positions = from...(from + count.clamp(0, [size - from, 0].max))
+        return at(positions.begin) if positions.one? && @index.instance_of?(DaruLite::Index)
+
+        at(positions)
+      end
 
       def split_value(key, v)
         if v.nil?
