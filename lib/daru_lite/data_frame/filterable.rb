@@ -102,10 +102,13 @@ module DaruLite
         end
       end
 
+      # Keeps the rows for which the block returns a truthy value, in place, and returns the positions
+      # of the removed ones.
       def keep_row_if
-        @index.size.times
-              .reject { |position| yield(row_at(position)) }
-              .reverse_each { |position| delete_at_position(position) }
+        kept, removed = @index.size.times.partition { |position| yield(row_at(position)) }
+        reorder_rows_in_place!(kept)
+
+        removed
       end
 
       def keep_vector_if
@@ -128,12 +131,10 @@ module DaruLite
 
       # Iterates over each row and retains it in a new DataFrame if the block returns
       # true for that row.
-      def filter_rows
-        return to_enum(:filter_rows) unless block_given?
+      def filter_rows(&block)
+        return to_enum(:filter_rows) unless block
 
-        keep_rows = @index.map { |index| yield access_row(index) }
-
-        where keep_rows
+        where map_rows(&block)
       end
 
       # Iterates over each vector and retains it in a new DataFrame if the block returns

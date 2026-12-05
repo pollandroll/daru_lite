@@ -158,7 +158,7 @@ module DaruLite
 
         return indexes
       end
-      return preprocess_positions(first) || [] if first.is_a?(Range)
+      return positions_in_range(first) if first.is_a?(Range)
       # Several tuples: the positions of each in turn, a duplicated one giving several
       return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
 
@@ -181,26 +181,6 @@ module DaruLite
       end
     end
 
-    # Takes positional values and returns subset of the self
-    #   capturing the indexes at mentioned positions
-    # @param positions [Array<Integer>] positional values
-    # @return [object] index object
-    # @example
-    #   idx = DaruLite::MultiIndex.from_tuples [[:a, :one], [:a, :two], [:b, :one], [:b, :two]]
-    #   idx.at 0, 1
-    #   # => #<DaruLite::MultiIndex(2x2)>
-    #   #   a one
-    #   #     two
-    def at(*positions)
-      positions = preprocess_positions(*positions)
-      validate_positions(*positions)
-      if positions.is_a? Integer
-        key(positions)
-      else
-        DaruLite::MultiIndex.from_tuples(positions.map { |v| key(v) })
-      end
-    end
-
     def add(*indexes)
       DaruLite::MultiIndex.from_tuples(to_a + [indexes])
     end
@@ -219,8 +199,7 @@ module DaruLite
       # MultiIndex.from_tuples cannot build an empty index: keep the levels, with no labels
       return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }, name: name) if new_order.empty?
 
-      from = to_a
-      MultiIndex.from_tuples(new_order.map { |i| from[i] }).tap { |index| index.name = name if name }
+      MultiIndex.from_tuples(tuples_at(new_order)).tap { |index| index.name = name if name }
     end
 
     def try_retrieve_from_integer(int)
@@ -243,6 +222,10 @@ module DaruLite
     # @param key [Array] a full or left-anchored partial tuple
     # @return [Array<Integer>] matching positions, in ascending order
     def positions_for(key)
+      # A full tuple is one hash lookup; a missing one goes on, so that an unknown component still raises
+      found = tuple_positions[key] if key.size == width
+      return found.dup if found
+
       cached = positions_cache[key]
       return cached.dup if cached
 
@@ -313,9 +296,15 @@ module DaruLite
       @level_keys ||= @levels.map(&:keys)
     end
 
+    # Every full tuple with its positions, in ascending order
+    def tuple_positions
+      @tuple_positions ||= DaruLite::Core::GroupBy.group_by_index_to_positions(each_with_index)
+    end
+
     def reset_caches
       @positions_cache = nil
       @level_keys = nil
+      @tuple_positions = nil
     end
 
     # Freeze the stored key and its strings so a caller mutating its own key cannot corrupt the cache.
@@ -351,13 +340,13 @@ module DaruLite
 
     private :find_all_indexes, :multi_index_from_multiple_selections, :retrieve_from_range,
             :retrieve_from_tuples, :retrieve_from_tuple, :validate_name, :compute_positions_for,
-            :positions_cache, :level_keys, :reset_caches, :cache_key_for
+            :positions_cache, :level_keys, :tuple_positions, :reset_caches, :cache_key_for
 
+    # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key
     def key(index)
-      raise ArgumentError, "Key #{index} is too large" if index >= @labels[0].size
+      return nil unless index.is_a?(Numeric) && index.between?(-size, size - 1)
 
-      keys = level_keys
-      @labels.each_with_index.map { |label, i| keys[i][label[index]] }
+      tuples_at([index]).first
     end
 
     def dup
@@ -384,9 +373,12 @@ module DaruLite
     def include?(tuple)
       return false unless tuple.is_a? Enumerable
 
-      @labels[0...tuple.flatten.size]
+      flat = tuple.flatten
+      return tuple_positions.key?(flat.to_a) if flat.size == width
+
+      @labels[0...flat.size]
         .transpose
-        .include?(tuple.flatten.each_with_index.map { |e, i| @levels[i][e] })
+        .include?(flat.each_with_index.map { |e, i| @levels[i][e] })
     end
 
     def size
@@ -412,10 +404,19 @@ module DaruLite
     end
 
     def to_a
+      tuples_at
+    end
+
+    # The tuples at +positions+ (all of them by default), decoded one level at a time
+    def tuples_at(positions = nil)
       keys = level_keys
-      columns = @labels.each_with_index.map { |label, i| label.map { |position| keys[i][position] } }
+      columns = @labels.each_with_index.map do |label, i|
+        codes = positions ? positions.map { |position| label[position] } : label
+        codes.map { |code| keys[i][code] }
+      end
       columns.first.zip(*columns.drop(1))
     end
+    private :tuples_at
 
     def values
       Array.new(size) { |i| i }

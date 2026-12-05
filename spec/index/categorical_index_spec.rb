@@ -303,6 +303,39 @@ describe DaruLite::CategoricalIndex do
     context "invalid positions" do
       it { expect { idx.at 2, 5 }.to raise_error IndexError }
     end
+
+    context "negative position before the start" do
+      it { expect { idx.at(-6) }.to raise_error IndexError, '-6 is not a valid position.' }
+    end
+
+    context "range past the end" do
+      subject { idx.at 3..9 }
+
+      it { is_expected.to eq described_class.new([1, :c]) }
+    end
+
+    context "range starting past the end" do
+      subject { idx.at 7..9 }
+
+      it { is_expected.to be_a described_class }
+      it { is_expected.to be_empty }
+    end
+
+    context "unknown position type" do
+      it { expect { idx.at :a }.to raise_error ArgumentError, 'Unknown position type.' }
+    end
+
+    context "with a name" do
+      before { idx.name = :letters }
+
+      it { expect(idx.at(0, 1).name).to eq :letters }
+    end
+
+    context "repeated position" do
+      subject { idx.at 3, -2 }
+
+      it { is_expected.to eq described_class.new([1, 1]) }
+    end
   end
 
   context "#add" do
@@ -335,6 +368,13 @@ describe DaruLite::CategoricalIndex do
     context "multiple indexes" do
       it { expect(idx.valid? :a, 1).to eq true }
       it { expect(idx.valid? :a, 1, 5).to eq false }
+    end
+
+    context "numeric categories" do
+      let(:idx) { described_class.new [10, :a, 10] }
+
+      it { expect(idx.valid? 10.0).to eq true }
+      it { expect(idx.valid? 20).to eq false }
     end
   end
 

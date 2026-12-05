@@ -98,7 +98,9 @@ module DaruLite
     #   idx.valid? 3
     #   # => false
     def valid?(*indexes)
-      indexes.all? { |i| to_a.include?(i) || (i.is_a?(Numeric) && i < size) }
+      # The hash lookup misses a label that is == but not eql?, like 10 for 10.0: the scan catches it, and only
+      # runs for a key that is neither a label nor a position.
+      indexes.all? { |i| include?(i) || (i.is_a?(Numeric) && i.real? && i < size) || to_a.include?(i) }
     end
 
     # Returns positions given indexes or positions
@@ -110,7 +112,8 @@ module DaruLite
     #   x.pos :a, 1
     #   # => [0, 1]
     def pos(*indexes)
-      indexes = preprocess_range(indexes.first) if indexes.first.is_a? Range
+      # A range gives an Array, even of a single position
+      return preprocess_range(indexes.first).map { |index| @relation_hash[index] } if indexes.first.is_a? Range
 
       if indexes.size == 1
         numeric_pos indexes.first
@@ -143,13 +146,39 @@ module DaruLite
     #   idx.at 0, 1
     #   # => #<DaruLite::Index(2): {a, b}>
     def at(*positions)
-      positions = preprocess_positions(*positions)
-      validate_positions(*positions)
-      if positions.is_a? Integer
-        key(positions)
-      else
-        self.class.new(positions.map { |v| key(v) })
-      end
+      positions = normalize_positions(*positions)
+      positions.is_a?(Integer) ? key(positions) : reorder(positions)
+    end
+
+    # Turns the arguments of a positional lookup (#at) into positions of this index and checks them
+    # @param positions [Array<Integer>] one Integer, one Range, or several Integers. A negative one counts from the end
+    # @return [Integer, Array<Integer>] the position when given one Integer, otherwise the Array of positions,
+    #   each in 0...size. A range is cut at both ends of the index, so one outside it gives no positions
+    # @raise [IndexError] when a position is not in -size...size
+    # @raise [ArgumentError] when a position is not an Integer, or a range bound neither an Integer nor nil
+    # @example
+    #   idx = DaruLite::Index.new [:a, :b, :c]
+    #   idx.normalize_positions 1..9
+    #   # => [1, 2]
+    #   idx.normalize_positions 0, -1
+    #   # => [0, 2]
+    def normalize_positions(*positions)
+      return positions.map { |position| normalize_position(position) } unless positions.size == 1
+
+      position = positions.first
+      position.is_a?(Range) ? positions_in_range(position) : normalize_position(position)
+    end
+
+    # Like #normalize_positions, for setters that take their positions as one argument
+    # @param positions [Array<Integer>, Range, Integer]
+    # @return [Array<Integer>] the positions, each in 0...size
+    # @example
+    #   idx = DaruLite::Index.new [:a, :b, :c]
+    #   idx.normalize_position_list 0..-2
+    #   # => [0, 1]
+    def normalize_position_list(positions)
+      positions = [positions] if positions.is_a?(Range)
+      Array(normalize_positions(*positions))
     end
 
     def inspect(threshold = 20)
@@ -161,20 +190,12 @@ module DaruLite
       end
     end
 
+    # Positions from label +start+ to label +en+, both included; a nil bound leaves that side open.
+    # On a sorted index, a bound that is not a label falls where it would sort; on an unsorted one it gives nil.
     def slice(*args)
-      start = args[0]
-      en = args[1]
-
-      start_idx = @relation_hash[start]
-      en_idx    = @relation_hash[en]
-
-      if start_idx.nil?
-        nil
-      elsif en_idx.nil?
-        Array(start_idx..(size - 1))
-      else
-        Array(start_idx..en_idx)
-      end
+      Array(label_range_positions(args[0], args[1]))
+    rescue IndexError
+      nil
     end
 
     # Without +en+, slices from +start+ to the end of the index
@@ -270,9 +291,15 @@ module DaruLite
       self
     end
 
+    # @raise [ArgumentError] when a position is given more than once: an Index cannot repeat a label
     def reorder(new_order)
-      from = to_a
-      self.class.new(new_order.map { |i| from[i] }).tap { |index| index.name = name }
+      index = self.class.new(new_order.map { |i| key(i) })
+      if index.size < new_order.size
+        repeated = new_order.tally.find { |_, count| count > 1 }.first
+        raise ArgumentError, "position #{repeated} is given more than once, but an Index cannot repeat a label"
+      end
+
+      index.tap { |idx| idx.name = name }
     end
 
     # Sorts a `Index`, according to its values. Defaults to ascending order
@@ -322,18 +349,56 @@ module DaruLite
       end
     end
 
+    # The labels a range covers. Integer bounds that are not both labels are read as positions, as #pos reads
+    # an integer that is not a label; any other bound is a label.
     def preprocess_range(rng)
-      start   = rng.begin
-      en      = rng.end
+      start = rng.begin
+      en = rng.end
+      bounds = [start, en].compact
 
-      if start.is_a?(Integer) && en.is_a?(Integer)
-        @keys[start..en]
+      if bounds.all?(Integer) && !bounds.all? { |bound| include?(bound) }
+        @keys[start..en] || []
       else
-        start_idx = @relation_hash[start]
-        en_idx    = @relation_hash[en]
-
-        @keys[start_idx..en_idx]
+        positions = label_range_positions(start, en)
+        # By length, since an end before the start would otherwise count from the end of the index
+        @keys[positions.begin, positions.size]
       end
+    end
+
+    # @raise [IndexError] when a bound is not a label and the index is not sorted
+    def label_range_positions(start, en)
+      start_pos = start.nil? ? 0 : label_bound_position(start, :start)
+      en_pos = en.nil? ? size - 1 : label_bound_position(en, :end)
+
+      start_pos..en_pos
+    end
+
+    # The position of a label, or where it would sort among the labels of a sorted index: the first position
+    # at or after it for a start bound, the last one at or before it for an end bound
+    def label_bound_position(label, side)
+      return @relation_hash[label] if include?(label)
+
+      order = label_sort_direction || raise(unknown_label_error(label))
+      # The first position whose label sorts after +label+, or level with it for a start bound
+      after = @keys.bsearch_index do |key|
+        comparison = (key <=> label) || raise(unknown_label_error(label))
+        side == :start ? comparison * order >= 0 : (comparison * order).positive?
+      end || size
+
+      side == :start ? after : after - 1
+    end
+
+    # 1 when the labels are in ascending order, -1 when descending, nil otherwise
+    def label_sort_direction
+      return @label_sort_direction if defined?(@label_sort_direction)
+
+      @label_sort_direction = [1, -1].find do |order|
+        @keys.each_cons(2).all? { |a, b| (a <=> b) == -order }
+      end
+    end
+
+    def unknown_label_error(label)
+      IndexError.new("Specified index #{label.inspect} does not exist")
     end
 
     def by_range(rng)
@@ -348,27 +413,24 @@ module DaruLite
       @relation_hash[key] if @relation_hash.key?(key)
     end
 
-    # Raises IndexError when one of the positions is an invalid position
-    def validate_positions(*positions)
-      positions.each do |pos|
-        raise IndexError, "#{pos} is not a valid position." if pos >= size || pos < -size
-      end
+    # The position in 0...size of +position+, which counts from the end when negative
+    def normalize_position(position)
+      raise ArgumentError, 'Unknown position type.' unless position.is_a?(Integer)
+      raise IndexError, "#{position} is not a valid position." unless position.between?(-size, size - 1)
+
+      position.negative? ? position + size : position
     end
 
-    # Preprocess ranges, integers and array in appropriate ways
-    def preprocess_positions(*positions)
-      if positions.size == 1
-        case positions.first
-        when Integer
-          positions.first
-        when Range
-          size.times.to_a[positions.first]
-        else
-          raise ArgumentError, 'Unkown position type.'
-        end
-      else
-        positions
-      end
+    # The positions +range+ spans, cut at both ends of the index. Negative bounds count from the end
+    def positions_in_range(range)
+      first = range.begin || 0
+      last = range.end || -1
+      raise ArgumentError, 'Unknown position type.' unless first.is_a?(Integer) && last.is_a?(Integer)
+
+      first += size if first.negative?
+      last += size if last.negative?
+      last -= 1 if range.end && range.exclude_end?
+      (first.clamp(0, size)..[last, size - 1].min).to_a
     end
 
     def numeric_pos(key)
@@ -377,7 +439,7 @@ module DaruLite
       elsif key.is_a?(Numeric) && key < size && key >= -size
         key
       else
-        raise IndexError, "Specified index #{key.inspect} does not exist"
+        raise unknown_label_error(key)
       end
     end
   end

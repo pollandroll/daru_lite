@@ -24,17 +24,16 @@ module DaruLite
       #   #   2   3   c
       def row_at(*positions)
         original_positions = positions
-        positions = coerce_positions(*positions, nrows)
-        validate_positions(*positions, nrows)
+        positions = @index.normalize_positions(*positions)
 
         if positions.is_a? Integer
           row = get_rows_for([positions])
-          DaruLite::Vector.new(row, index: @vectors, name: @index.at(positions))
+          DaruLite::Vector.new(row, index: @vectors, name: @index.key(positions))
         else
           new_rows = get_rows_for(original_positions)
           DaruLite::DataFrame.new(
             new_rows,
-            index: @index.at(*original_positions),
+            index: @index.reorder(positions),
             order: @vectors,
             name: @name
           )
@@ -61,34 +60,33 @@ module DaruLite
           return row_at(*positions) if axis == :row
         end
 
-        original_positions = positions
-        positions = coerce_positions(*positions, ncols)
-        validate_positions(*positions, ncols)
+        positions = @vectors.normalize_positions(*positions)
 
         if positions.is_a? Integer
           @data[positions].dup
         else
           DaruLite::DataFrame.new positions.map { |pos| @data[pos].dup },
                                   index: @index,
-                                  order: @vectors.at(*original_positions),
+                                  order: @vectors.reorder(positions),
                                   name: @name
         end
       end
 
       # The first ten elements of the DataFrame
       #
-      # @param [Fixnum] quantity (10) The number of elements to display from the top.
+      # @param [Fixnum] quantity (10) The number of elements to display from the top. When negative,
+      #   all the rows but the last -quantity
       def head(quantity = 10)
-        row.at 0..(quantity - 1)
+        row_at(0...quantity)
       end
       alias first head
 
       # The last ten elements of the DataFrame
       #
-      # @param [Fixnum] quantity (10) The number of elements to display from the bottom.
+      # @param [Fixnum] quantity (10) The number of elements to display from the bottom. When negative,
+      #   all the rows but the first -quantity
       def tail(quantity = 10)
-        start = [-quantity, -size].max
-        row.at start..-1
+        row_at((quantity.zero? ? nrows : -quantity)..)
       end
       alias last tail
 
@@ -283,22 +281,6 @@ module DaruLite
       # have already done
       def get_row_at(position)
         @data.map { |vector| vector.value_at(position) }
-      end
-
-      # coerce ranges, integers and array in appropriate ways
-      def coerce_positions(*positions, size)
-        if positions.size == 1
-          case positions.first
-          when Integer
-            positions.first
-          when Range
-            size.times.to_a[positions.first]
-          else
-            raise ArgumentError, 'Unknown position type.'
-          end
-        else
-          positions
-        end
       end
     end
   end

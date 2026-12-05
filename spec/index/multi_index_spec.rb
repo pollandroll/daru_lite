@@ -235,6 +235,41 @@ describe DaruLite::MultiIndex do
     it "checks for non-existence of a middle layer incomplete tuple" do
       expect(index.include?([:c, :three])).to eq(false)
     end
+
+    it "flattens a nested tuple" do
+      expect(index.include?([[:a], [:one, :bar]])).to eq(true)
+    end
+
+    it "is false for a key that is not a tuple" do
+      expect(index.include?(:a)).to eq(false)
+    end
+
+    it "is false for an empty tuple" do
+      expect(index.include?([])).to eq(false)
+    end
+
+    it "finds a tuple the index repeats" do
+      repeated = described_class.from_tuples([[:a, 1], [:b, 1], [:a, 1]])
+
+      expect(repeated.include?([:a, 1])).to eq(true)
+    end
+
+    context "with numeric levels" do
+      let(:numeric) { described_class.from_tuples([[:a, 1], [:a, 2], [:b, 1]]) }
+
+      it "matches levels with eql?, so 1.0 does not match 1" do
+        expect([numeric.include?([:a, 1]), numeric.include?([:a, 1.0]), numeric.include?([:a])])
+          .to eq([true, false, true])
+      end
+    end
+
+    it "sees the remaining levels after #remove_layer" do
+      expect(index.include?([:a, :one, :bar])).to eq(true)
+
+      index.remove_layer(0)
+
+      expect([index.include?([:one, :bar]), index.include?([:two, :foo])]).to eq([true, true])
+    end
   end
 
   context "#key" do
@@ -243,9 +278,19 @@ describe DaruLite::MultiIndex do
     end
 
     it "returns nil for non-existent pointer number" do
-      expect {
-        index.key(100)
-      }.to raise_error ArgumentError
+      expect(index.key(100)).to be_nil
+    end
+
+    it "returns nil for a negative pointer number before the start" do
+      expect(index.key(-100)).to be_nil
+    end
+
+    it "returns nil for a non-numeric argument" do
+      expect(index.key(nil)).to be_nil
+    end
+
+    it "counts a negative pointer number from the end" do
+      expect(index.key(-1)).to eq index.to_a.last
     end
   end
 
@@ -749,6 +794,43 @@ describe DaruLite::MultiIndex do
 
     context "invalid positions" do
       it { expect { idx.at 2, 4 }.to raise_error IndexError }
+    end
+
+    context "negative position before the start" do
+      it { expect { idx.at(-5) }.to raise_error IndexError, '-5 is not a valid position.' }
+    end
+
+    context "range past the end" do
+      subject { idx.at 2..9 }
+
+      it { is_expected.to be_a described_class }
+      its(:to_a) { is_expected.to eq [[:b, :two, :baz], [:b, :one, :foo]] }
+    end
+
+    [4..9, 6..9].each do |range|
+      context "range #{range} starting at or past the end" do
+        subject { idx.at range }
+
+        it { is_expected.to be_a described_class }
+        it { is_expected.to be_empty }
+        its(:levels) { is_expected.to eq idx.levels }
+      end
+    end
+
+    context "unknown position type" do
+      it { expect { idx.at [:b, :one, :bar] }.to raise_error ArgumentError, 'Unknown position type.' }
+    end
+
+    context "with level names" do
+      before { idx.name = %i[first second third] }
+
+      it { expect(idx.at(0, 1).name).to eq %i[first second third] }
+    end
+
+    context "repeated position" do
+      subject { idx.at 0, 0 }
+
+      its(:to_a) { is_expected.to eq [[:b, :one, :bar], [:b, :one, :bar]] }
     end
   end
 

@@ -64,11 +64,9 @@ module DaruLite
       # * +max_missing+ - The maximum number of elements in the row that can be
       # zero for the mean calculation to happen. Default to 0.
       def vector_mean(max_missing = 0)
-        mean_vec = DaruLite::Vector.new [0] * size, index: @index, name: "mean_#{@name}"
+        means = each_row.map { |row| row.count_values(*DaruLite::MISSING_VALUES) > max_missing ? nil : row.mean }
 
-        each_row_with_index.with_object(mean_vec) do |(row, i), memo|
-          memo[i] = row.count_values(*DaruLite::MISSING_VALUES) > max_missing ? nil : row.mean
-        end
+        DaruLite::Vector.new means, index: @index, name: "mean_#{@name}"
       end
 
       # Returns a vector, based on a calculation on the vectors of the dataframe.

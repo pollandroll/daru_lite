@@ -136,6 +136,30 @@ describe DaruLite::Index do
       it { expect(idx.valid? :a, 1).to eq true }
       it { expect(idx.valid? :a, 3).to eq false }
     end
+
+    context "numeric labels" do
+      let(:idx) { DaruLite::Index.new [10, 20, 30] }
+
+      it "matches a label equal to an integer one" do
+        expect(idx.valid?(10.0)).to eq true
+      end
+
+      it "takes a number below the size as a position" do
+        expect(idx.valid?(1)).to eq true
+      end
+
+      it "rejects a number that is neither a label nor a position" do
+        expect(idx.valid?(40)).to eq false
+      end
+
+      it "matches a complex number equal to a label" do
+        expect(idx.valid?(Complex(10, 0))).to eq true
+      end
+
+      it "rejects a complex number that is not a label" do
+        expect(idx.valid?(Complex(1, 1))).to eq false
+      end
+    end
   end
 
   context '#inspect' do
@@ -207,11 +231,75 @@ describe DaruLite::Index do
 
       expect(@mixed_id['a'..'c']).to eq([0, 1, 2])
 
-      # returns nil if first index is invalid
+      # returns nil if a bound is not a label of an unsorted index
       expect(@mixed_id.slice('d', 5)).to be_nil
+      expect(@mixed_id.slice('c', 6)).to be_nil
 
-      # returns positions till the end if first index is present
-      expect(@mixed_id.slice('c', 6)).to eq([2, 3, 4, 5, 6, 7])
+      # returns positions till the end without an end
+      expect(@mixed_id.slice('c', nil)).to eq([2, 3, 4, 5, 6, 7])
+    end
+
+    context "with a range on an unsorted index" do
+      let(:idx) { described_class.new [:a, :c, :b, :d] }
+
+      it { expect(idx[:c..:b]).to eq [1, 2] }
+      it { expect(idx[:b..:c]).to eq [] }
+      it { expect(idx[:c..]).to eq [1, 2, 3] }
+      it { expect(idx[..:b]).to eq [0, 1, 2] }
+
+      it "returns nil for an unknown end" do
+        expect(idx[:c..:zz]).to be_nil
+      end
+
+      it "returns nil for an unknown start" do
+        expect(idx[:zz..:b]).to be_nil
+        expect(idx[:zz..]).to be_nil
+      end
+    end
+
+    context "with a range on a sorted index" do
+      let(:idx) { described_class.new ['a', 'b', 'c', 'd'] }
+
+      it "places an unknown end where it would sort" do
+        expect(idx['b'..'zz']).to eq [1, 2, 3]
+        expect(idx['a'..'bb']).to eq [0, 1]
+      end
+
+      it "places an unknown start where it would sort" do
+        expect(idx['0'..'b']).to eq [0, 1]
+        expect(idx['bb'..'c']).to eq [2]
+        expect(idx['zz'..'c']).to eq []
+      end
+
+      it "returns nil for a bound that does not compare with the labels" do
+        expect(idx[:a..:b]).to be_nil
+      end
+    end
+
+    context "with a range on a descending index" do
+      let(:idx) { described_class.new ['d', 'c', 'b', 'a'] }
+
+      it "places unknown bounds where they would sort" do
+        expect(idx['zz'..'b']).to eq [0, 1, 2]
+        expect(idx['cc'..'bb']).to eq [1]
+        expect(idx['c'..'0']).to eq [1, 2, 3]
+      end
+    end
+
+    context "with an integer range on integer labels" do
+      it "reads the bounds as labels" do
+        idx = described_class.new [3, 2, 1, 0]
+
+        expect(idx[2..1]).to eq [1, 2]
+        expect(idx[1..2]).to eq []
+      end
+
+      it "places bounds that are not labels where they would sort" do
+        idx = described_class.new [10, 20, 30]
+
+        expect(idx[15..25]).to eq [1]
+        expect(idx[0..1]).to eq []
+      end
     end
 
     it "returns multiple keys if specified multiple indices" do
@@ -264,6 +352,43 @@ describe DaruLite::Index do
       its(:size) { is_expected.to eq 3 }
       it { is_expected.to eq [1, 2, 3] }
     end
+
+    context "range that covers a single label" do
+      it { expect(idx.pos :b..:b).to eq [1] }
+      it { expect(described_class.new(['a', 'b']).pos('a'..'ab')).to eq [0] }
+    end
+
+    context "range with an unknown label" do
+      let(:idx) { described_class.new [:a, :c, :b, :d] }
+
+      it { expect { idx.pos :c..:zz }.to raise_error(IndexError, /:zz/) }
+      it { expect { idx.pos :zz..:b }.to raise_error(IndexError, /:zz/) }
+      it { expect { idx.pos :zz.. }.to raise_error(IndexError, /:zz/) }
+    end
+
+    context "range with unknown labels on a sorted index" do
+      let(:idx) { described_class.new [:a, :b, :c, :d] }
+
+      it { expect(idx.pos :b..:zz).to eq [1, 2, 3] }
+      it { expect(idx.pos :zz..:c).to eq [] }
+    end
+
+    context "integer range whose bounds are labels" do
+      let(:idx) { described_class.new [3, 2, 1, 0] }
+
+      it { expect(idx.pos 2..1).to eq [1, 2] }
+      it { expect(idx.pos 1..2).to eq [] }
+      it { expect(idx.pos 1..).to eq [2, 3] }
+    end
+
+    context "integer range whose bounds are not both labels" do
+      let(:idx) { described_class.new [10, 20, 30] }
+
+      it { expect(idx.pos 0..1).to eq [0, 1] }
+      it { expect(idx.pos 10..20).to eq [0, 1] }
+      it { expect(idx.pos 1..).to eq [1, 2] }
+      it { expect(idx.pos 5..9).to eq [] }
+    end
   end
 
   context "#subset" do
@@ -302,6 +427,20 @@ describe DaruLite::Index do
 
     context "without an end" do
       it { expect(idx.subset_slice(:b).to_a).to eq [:b, :c, :d] }
+    end
+
+    context "with an unknown label on an unsorted index" do
+      let(:idx) { described_class.new [:a, :c, :b, :d] }
+
+      it { expect { idx.subset_slice(:c, :zz) }.to raise_error(IndexError, /:zz/) }
+      it { expect { idx.subset_slice(:zz, :b) }.to raise_error(IndexError, /:zz/) }
+    end
+
+    context "with integer labels" do
+      let(:idx) { described_class.new [3, 2, 1, 0] }
+
+      it { expect(idx.subset_slice(2, 1).to_a).to eq [2, 1] }
+      it { expect(idx.subset_slice(1, 2).to_a).to eq [] }
     end
   end
 
@@ -351,6 +490,86 @@ describe DaruLite::Index do
     context "invalid positions" do
       it { expect { idx.at 2, 3 }.to raise_error IndexError }
     end
+
+    context "negative position before the start" do
+      it { expect { idx.at(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    end
+
+    context "range past the end" do
+      subject { idx.at 1..9 }
+
+      it { is_expected.to eq described_class.new([:b, 1]) }
+    end
+
+    context "range starting past the end" do
+      subject { idx.at 5..9 }
+
+      it { is_expected.to be_a described_class }
+      it { is_expected.to be_empty }
+    end
+
+    context "unknown position type" do
+      it { expect { idx.at :a }.to raise_error ArgumentError, 'Unknown position type.' }
+    end
+
+    context "with a name" do
+      before { idx.name = :letters }
+
+      it { expect(idx.at(0, 1).name).to eq :letters }
+    end
+
+    context "range starting before the start" do
+      subject { idx.at(-5..1) }
+
+      it { is_expected.to eq described_class.new([:a, :b]) }
+    end
+
+    context "repeated position" do
+      it 'raises because an Index cannot repeat a label' do
+        expect { idx.at(0, 1, -3) }.to raise_error ArgumentError, /position 0 is given more than once/
+      end
+    end
+  end
+
+  describe "#normalize_positions" do
+    let(:idx) { described_class.new [:a, :b, 1] }
+
+    it { expect(idx.normalize_positions(1)).to eq 1 }
+    it { expect(idx.normalize_positions(-3)).to eq 0 }
+    it { expect(idx.normalize_positions(0, -1)).to eq [0, 2] }
+    it { expect(idx.normalize_positions(1..-1)).to eq [1, 2] }
+    it { expect(idx.normalize_positions(1..9)).to eq [1, 2] }
+    it { expect(idx.normalize_positions(5..9)).to eq [] }
+    it { expect(idx.normalize_positions(-5..1)).to eq [0, 1] }
+    it { expect(idx.normalize_positions(-99..-50)).to eq [] }
+    it { expect(idx.normalize_positions(0..-9)).to eq [] }
+    it { expect(idx.normalize_positions(0...2)).to eq [0, 1] }
+    it { expect(idx.normalize_positions(1..)).to eq [1, 2] }
+    it { expect(idx.normalize_positions(..1)).to eq [0, 1] }
+    it { expect(idx.normalize_positions(-2...)).to eq [1, 2] }
+    it { expect(idx.normalize_positions).to eq [] }
+    it { expect { idx.normalize_positions(3) }.to raise_error IndexError, '3 is not a valid position.' }
+    it { expect { idx.normalize_positions(-4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    it { expect { idx.normalize_positions(0, -4) }.to raise_error IndexError, '-4 is not a valid position.' }
+    it { expect { idx.normalize_positions(:a) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(:a..:b) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(0.5, 1) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(:x, :y) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(nil, 0) }.to raise_error ArgumentError, 'Unknown position type.' }
+    it { expect { idx.normalize_positions(0..1, 2) }.to raise_error ArgumentError, 'Unknown position type.' }
+  end
+
+  describe "#normalize_position_list" do
+    let(:idx) { described_class.new [:a, :b, 1] }
+
+    it { expect(idx.normalize_position_list([1])).to eq [1] }
+    it { expect(idx.normalize_position_list([0, -1])).to eq [0, 2] }
+    it { expect(idx.normalize_position_list(-1)).to eq [2] }
+    it { expect(idx.normalize_position_list(1..9)).to eq [1, 2] }
+    it { expect(idx.normalize_position_list(0..-1)).to eq [0, 1, 2] }
+    it { expect(idx.normalize_position_list([0..1])).to eq [0, 1] }
+    it { expect(idx.normalize_position_list([])).to eq [] }
+    it { expect { idx.normalize_position_list([3]) }.to raise_error IndexError, '3 is not a valid position.' }
   end
 
   # This context validate DaruLite::Index is like an enumerable.

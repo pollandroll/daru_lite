@@ -83,6 +83,43 @@ shared_examples_for 'a filterable Vector' do |dtype|
     it "keeps only unique values" do
       expect(subject).to eq(DaruLite::Vector.new [1, 2, 2.0, 3, 3.0], index: [:a, :b, :d, :e, :f])
     end
+
+    context "with a repeated NaN" do
+      let(:vector) { DaruLite::Vector.new([1.0, Float::NAN, 2.0, Float::NAN], index: [:p, :q, :r, :s]) }
+
+      it "keeps the NaN under the label of its first position" do
+        expect([subject.to_a.map { |v| v.nan? ? :nan : v }, subject.index.to_a])
+          .to eq([[1.0, :nan, 2.0], [:p, :q, :r]])
+      end
+    end
+
+    context "with a MultiIndex" do
+      let(:vector) do
+        DaruLite::Vector.new([5, 6, 5, 7], index: DaruLite::MultiIndex.from_tuples([[:a, 1], [:a, 2], [:b, 1], [:b, 2]]))
+      end
+
+      it "keeps the tuple of each first position" do
+        expect([subject.to_a, subject.index.to_a]).to eq([[5, 6, 7], [[:a, 1], [:a, 2], [:b, 2]]])
+      end
+    end
+
+    context "with a CategoricalIndex that repeats a label" do
+      let(:index) { DaruLite::CategoricalIndex.new(%w[a b a a]).tap { |idx| idx.name = 'k' } }
+      let(:vector) { DaruLite::Vector.new([5, 6, 5, 7], index: index) }
+
+      it "keeps the index type, its labels and its name" do
+        expect([subject.to_a, subject.index.class, subject.index.to_a, subject.index.name])
+          .to eq([[5, 6, 7], DaruLite::CategoricalIndex, %w[a b a], 'k'])
+      end
+    end
+
+    context "with a named index" do
+      let(:vector) { DaruLite::Vector.new([5, 6, 5], index: DaruLite::Index.new(%i[p q r], name: 'k')) }
+
+      it "keeps the index name" do
+        expect([subject.index.to_a, subject.index.name]).to eq([%i[p q], 'k'])
+      end
+    end
   end
 
   describe '#reject_values'do
