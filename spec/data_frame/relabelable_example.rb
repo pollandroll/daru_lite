@@ -35,6 +35,39 @@ shared_examples_for 'a relabelable DataFrame' do
 
         its('vectors.to_a') { is_expected.to eq([%i[a x], %i[a x]]) }
       end
+
+      context 'when no vector is left' do
+        before do
+          df.vectors.name = %w[first second]
+          df.keep_vector_if { false }
+        end
+
+        its(:vectors) { is_expected.to be_a(DaruLite::MultiIndex) & be_empty }
+        its('vectors.levels') { is_expected.to eq([[], []]) }
+        its('vectors.name') { is_expected.to eq(%w[first second]) }
+      end
+    end
+
+    context 'with CategoricalIndex vectors' do
+      let(:df) { DaruLite::DataFrame.new([[1, 2], [3, 4]], order: DaruLite::CategoricalIndex.new(%w[a b])) }
+
+      its(:vectors) { is_expected.to eq(DaruLite::Index.new(%i[a b])) }
+
+      context 'when a label is repeated' do
+        let(:df) do
+          DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new(%w[a a b]))
+        end
+
+        its(:vectors) { is_expected.to eq(DaruLite::CategoricalIndex.new(%i[a a b])) }
+
+        context 'when two other labels give the same name' do
+          let(:df) do
+            DaruLite::DataFrame.new([[1], [2], [3], [4]], order: DaruLite::CategoricalIndex.new(['a', 'a', :b, 'b']))
+          end
+
+          it { expect { subject }.to raise_error(ArgumentError, 'Labels must be unique, got duplicates: :b') }
+        end
+      end
     end
 
     context 'when the vectors index is named' do

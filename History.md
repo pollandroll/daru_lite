@@ -217,6 +217,10 @@
   rows whose label the other frame lacks now come first, then the other frame's rows, each under its own label.
   `#union` no longer raises for a label repeated by a `CategoricalIndex`, when a single receiver row is kept, or when
   the other frame has every label of a `MultiIndex`, and it keeps the receiver's index name
+* Fixed `DataFrame#add_missing_vectors` raising `IndexError`, and `#symbolize_vectors!` raising `ArgumentError`, when
+  a `CategoricalIndex` of vectors repeats a label: the result keeps every vector under a `CategoricalIndex`. With
+  unique labels both still give a plain `Index`. `#symbolize_vectors!` no longer raises `ArgumentError` on an empty
+  `MultiIndex` of vectors: it keeps an empty `MultiIndex` with its level names and no level values
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
