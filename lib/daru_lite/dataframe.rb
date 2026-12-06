@@ -628,8 +628,7 @@ module DaruLite
       @data[@vectors[name]] = v
     end
 
-    # Names the vector after +name+ joined into one String, but stores it under +name+ itself, the tuple a MultiIndex
-    # needs
+    # Keeps +name+ as the key: a MultiIndex needs the tuple, not its joined String
     def insert_vector_in_empty(name, vector)
       vector_name = coerce_name(name)
       vec =

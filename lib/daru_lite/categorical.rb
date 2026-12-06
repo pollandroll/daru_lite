@@ -53,6 +53,8 @@ module DaruLite
     private
 
     def initialize_core_attributes(data)
+      # As an Array: a Vector's #each_with_index yields its labels, not positions
+      data = data.to_a
       # Map each category to the positions where it occurs
       categories = data.each_with_index.group_by(&:first)
       # One NaN object for every NaN, so that they share one key: NaN is not eql? to another NaN

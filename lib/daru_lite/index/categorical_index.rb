@@ -13,8 +13,7 @@ module DaruLite
     #   DaruLite::CategoricalIndex.new [:a, 1, :a, 1, :c]
     #   # => #<DaruLite::CategoricalIndex(5): {a, 1, a, 1, c}>
     def initialize(indexes)
-      # A Vector's #each_with_index yields its labels, not positions
-      initialize_core_attributes indexes.to_a
+      initialize_core_attributes indexes
       # Frozen and never mutated, so #dup shares them between copies
       @cat_hash.each_value(&:freeze).freeze
       @array.freeze

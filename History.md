@@ -1,8 +1,8 @@
 # Unreleased
 * Fixed `DataFrame#[]=` raising `TypeError` when it adds a new tuple to an empty DataFrame with a `MultiIndex` of
   vectors: the tuple was joined into one String before it was added to the vectors
-* Fixed `CategoricalIndex.new` given a Vector with a non-default index: it took the vector's labels for positions,
-  so `pos`, `reindex` and row lookups on the index failed or read the wrong rows
+* Fixed `CategoricalIndex.new` and category vectors built from a Vector with a non-default index: they took the
+  vector's labels for positions, so `pos`, `reindex`, `index_of` and row lookups failed or read the wrong rows
 * [Breaking change] `DataFrame#sort` and `#sort!` no longer rescue every error a `by:` block raises: only an error
   on a nil value is turned into a nil key, and only with `handle_nils: true`. A block that raises on any other
   value, or on a nil without `handle_nils`, now raises instead of leaving those rows in a silent, arbitrary order
