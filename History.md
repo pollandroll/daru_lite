@@ -1,6 +1,39 @@
 # Unreleased
 * `DataFrame#sort` and `#sort!` are about 10 times faster on large frames: each row's sort key is built once
   instead of on every comparison, so a `by:` block is now called once per row
+* Fixed `Vector#delete_at` and `#concat` on a category vector with a `CategoricalIndex` that repeats a label:
+  they left an index shorter than the values. `Vector#concat` on such an index overwrote a value instead of
+  appending one. Both keep the index's class and name
+* A category vector stores every NaN as `Float::NAN`, so `#count`, `#count_values`, `#include_values?`,
+  `#positions`, `#reject_values` and `#replace_values` find NaN values whichever NaN object they are given; each
+  NaN computed or parsed was its own key, which none of them found. `CategoricalIndex#include?`, `#pos` and `#[]`
+  find a NaN label the same way, and so does a category vector loaded with `Marshal.load`
+* `Index#add` and `MultiIndex#add` keep the index's name: `Index#add` on a named index
+  returned an unnamed one, and `MultiIndex#add` an unnamed `MultiIndex`. A tuple added to an empty named `Index`
+  still makes an unnamed `MultiIndex`
+* `#lt`, `#lteq`, `#mt`, `#mteq` (and `#<`, `#<=`, `#>`, `#>=`) of a category vector rank the other vector's values
+  by this vector's categories, and `#eq` and `#not_eq` compare values: they compared the codes of each vector's own
+  categories. Comparing with a vector that is not a category vector now works instead of raising `NoMethodError`,
+  and comparing with a vector of another size raises `SizeError`. A value equal to a category under `==` ranks as
+  it (`2.0` as `2`). As in pandas, no value is equal to a missing value (nil or NaN), a missing value included:
+  `#eq` with one is false and `#not_eq` true
+* Fixed `Vector#sample_with_replacement` and `#sample_without_replacement` on a vector with a missing value: they
+  never drew one value and drew another twice as often, and without replacement could return a value twice
+* [Breaking change] `DataFrame.new` aligns vectors on the given `:index` by label, as pandas does, with nil where a
+  vector lacks a label, whether or not the vectors share one index. Vectors that shared an index kept it under an
+  `:index` with other labels, so the values stayed in their order and looking one up by the frame's labels raised
+  `IndexError`. A vector that has none of the labels of the `:index` raises `ArgumentError`, where pandas would make
+  it all missing: give the vector that index, or pass its values as an Array to take them by position. With
+  `clone: false`, aligned columns are copies, so the caller's vectors keep their index
+* Fixed `DataFrame#[]=` on an empty DataFrame sharing the inserted vector's values, so that changing the column
+  changed the vector
+* `DataFrame#concat` and `#join` keep a category vector one when every source of the column is a category vector
+  with the same categories and order flag (in the same order when ordered), as pandas does; otherwise the column is
+  a plain `Vector`. They always made it a `Vector`
+* `DataFrame.new` with a Hash that mixes vectors and arrays keeps a category vector one, padded with nil to the
+  index's size like an array: it made it a `Vector`
+* Deprecated `DataFrame#update`, which raised `NoMethodError` when `DaruLite.lazy_update` was set: it now does
+  nothing, and `DaruLite.lazy_update` has no effect
 * [Breaking change] Removed `DaruLite::Accessors::ArrayWrapper`. `Vector#data` now returns the Array of the
   vector's values: replace `vector.data.data` with `vector.data`. The wrapper's `mean`, `sum`, `product`, `max` and
   `min`, which skipped missing values, are gone with it: call them on the vector instead

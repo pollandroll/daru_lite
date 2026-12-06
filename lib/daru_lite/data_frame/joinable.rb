@@ -10,7 +10,9 @@ module DaruLite
           get_vector_anyways(v).dup.concat(other_df.get_vector_anyways(v))
         end
 
-        DaruLite::DataFrame.new(data, order: vectors)
+        # A category vector stays one, with the categories of both
+        sources = vectors.to_h { |v| [v, [self, other_df].filter_map { |df| df[v] if df.vectors.include?(v) }] }
+        DaruLite::DataFrame.new(data, order: vectors).restore_categories!(sources)
       end
 
       # Concatenates another DataFrame as #concat.

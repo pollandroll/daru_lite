@@ -261,8 +261,10 @@ module DaruLite
       @size.zero?
     end
 
+    # The index with +indexes+ added at the end, of the same class and with the same name. A tuple added to an
+    # empty Index makes a MultiIndex, which takes no single name.
     def add(*indexes)
-      DaruLite::Index.new(to_a + indexes)
+      self.class.from_labels(to_a + indexes).tap { |index| index.name = name if name && index.instance_of?(self.class) }
     end
 
     # Takes a positional value and returns a new Index without the element at given position

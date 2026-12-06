@@ -633,6 +633,7 @@ describe DaruLite::Vector do
     it { expect { vector.recode(:array) { |v| v } }.to output(/DEPRECATION: The dtype argument of Vector#recode/).to_stderr }
     it { expect { vector.recode!(:array) { |v| v } }.to output(/DEPRECATION: The dtype argument of Vector#recode/).to_stderr }
     it { expect { vector.recode { |v| v } }.not_to output.to_stderr }
+    it { expect { DaruLite::DataFrame.new({ a: [1] }).update }.to output(/DEPRECATION: DataFrame#update/).to_stderr }
   end
 
   context '#where clause when Nan, nil data value is present' do

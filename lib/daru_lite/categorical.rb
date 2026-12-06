@@ -55,11 +55,26 @@ module DaruLite
     def initialize_core_attributes(data)
       # Map each category to the positions where it occurs
       categories = data.each_with_index.group_by(&:first)
+      # One NaN object for every NaN, so that they share one key: NaN is not eql? to another NaN
+      if categories.keys.any? { |value| DaruLite.nan?(value) }
+        data = data.map { |value| canonical_value(value) }
+        categories = data.each_with_index.group_by(&:first)
+      end
       @cat_hash = categories.transform_values { |group| group.map(&:last) }
 
       # Store every value as the integer code of its category
       map_cat_int = categories.keys.each_with_index.to_h
       @array = map_cat_int.values_at(*data)
+    end
+
+    # Float::NAN for any NaN, the value itself otherwise: the form values are stored and looked up in
+    def canonical_value(value)
+      DaruLite.nan?(value) ? Float::NAN : value
+    end
+
+    # The positions where +value+ occurs, none when it is not stored
+    def positions_of(value)
+      @cat_hash.fetch(canonical_value(value), [])
     end
 
     # The values in code order, for decoding: the value coded n is category_list[n]
@@ -72,7 +87,7 @@ module DaruLite
     end
 
     def int_from_cat(category)
-      category_list.index category
+      category_list.index canonical_value(category)
     end
 
     def category_from_position(position)

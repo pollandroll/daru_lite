@@ -371,13 +371,14 @@ describe "Arel-like syntax" do
 
       context "with a category vector and a CategoricalIndex" do
         let(:df) do
+          index = DaruLite::CategoricalIndex.new(%i[p q p r])
           DaruLite::DataFrame.new(
             [
-              DaruLite::Vector.new(%w[x y x z], type: :category, categories: %w[z y x]),
-              DaruLite::Vector.new([1, 2, 3, 4])
+              DaruLite::Vector.new(%w[x y x z], type: :category, categories: %w[z y x], index: index),
+              DaruLite::Vector.new([1, 2, 3, 4], index: index)
             ],
             order: %i[a b],
-            index: DaruLite::CategoricalIndex.new(%i[p q p r])
+            index: index
           )
         end
 

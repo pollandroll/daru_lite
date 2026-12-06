@@ -121,6 +121,17 @@ shared_examples_for 'a setable DataFrame' do
   end
 
   describe "#[]=" do
+    context "on an empty DataFrame" do
+      it "copies the values of the vector it inserts" do
+        vector = DaruLite::Vector.new([1, 2])
+        df = DaruLite::DataFrame.new({})
+        df[:a] = vector
+        df[:a].set_at([1], 77)
+
+        expect(vector.to_a).to eq([1, 2])
+      end
+    end
+
     context DaruLite::Index do
       let(:df) do
         DaruLite::DataFrame.new(

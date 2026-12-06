@@ -605,6 +605,20 @@ describe DaruLite::Vector do
     end
   end
 
+  context "sampling a vector with a missing value" do
+    let(:vec) { DaruLite::Vector.new([1, 2, nil, 4, 5]) }
+
+    it "draws every value that is not missing, each once, without replacement" do
+      srand(1)
+      expect(vec.sample_without_replacement(4).sort).to eq([1, 2, 4, 5])
+    end
+
+    it "draws every value that is not missing with replacement" do
+      srand(1)
+      expect(vec.sample_with_replacement(200).uniq.sort).to eq([1, 2, 4, 5])
+    end
+  end
+
   context "#sample_without_replacement" do
     it "calculates sample_without_replacement" do
       vec =  DaruLite::Vector.new(
