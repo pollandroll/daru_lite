@@ -706,6 +706,19 @@ describe DaruLite::Index do
     it 'have same names' do
       expect(subject.name).to eq idx.name
     end
+
+    it 'shares the lookup tables' do
+      expect(subject.relation_hash).to equal idx.relation_hash
+    end
+
+    it 'renames independently' do
+      subject.name = 'gear'
+      expect(idx.name).to eq 'instruments'
+    end
+
+    it 'returns a copy of its labels that can be changed without touching the original' do
+      expect { subject.to_a << 'drums' }.not_to change(idx, :to_a)
+    end
   end
 
   describe "#==" do

@@ -14,14 +14,10 @@ module DaruLite
     #   # => #<DaruLite::CategoricalIndex(5): {a, 1, a, 1, c}>
     def initialize(indexes)
       initialize_core_attributes indexes
-      @category_list = categories
-    end
-
-    # Duplicates the index object and return it
-    # @return [DaruLite::CategoricalIndex] duplicated index object
-    def dup
-      # Improve it by intializing index by hash
-      DaruLite::CategoricalIndex.new to_a
+      # Frozen and never mutated, so #dup shares them between copies
+      @cat_hash.each_value(&:freeze).freeze
+      @array.freeze
+      @category_list = categories.freeze
     end
 
     # Returns true index or category is valid

@@ -579,7 +579,8 @@ module DaruLite
     # A vector like this one, as #build_like gives it, of the values at +positions+, labelled with +index+
     # @api private
     def at_positions(positions, index)
-      build_like(@data.values_at(*positions), index)
+      # Array#values_at takes a range as is: splatting it would first build an array of every position
+      build_like(positions.is_a?(Range) ? @data.values_at(positions) : @data.values_at(*positions), index)
     end
 
     # The value at +position+, without #at's coercion and validation

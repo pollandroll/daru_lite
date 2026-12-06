@@ -86,7 +86,7 @@ module DaruLite
       raise ArgumentError, 'Incorrect labels and levels' if incorrect_fields?(labels, levels)
 
       @labels = labels
-      @levels = levels.map { |e| e.map.with_index.to_h }
+      @levels = levels.map { |e| e.map.with_index.to_h.freeze }
       self.name = opts[:name] unless opts[:name].nil?
     end
 
@@ -202,11 +202,12 @@ module DaruLite
       reorder(positions)
     end
 
+    # The new index gets its own name array, which #remove_layer deletes from
     def reorder(new_order)
       # MultiIndex.from_tuples cannot build an empty index: keep the levels, with no labels
-      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }, name: name) if new_order.empty?
+      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }, name: name&.dup) if new_order.empty?
 
-      MultiIndex.from_tuples(tuples_at(new_order)).tap { |index| index.name = name if name }
+      MultiIndex.from_tuples(tuples_at(new_order)).tap { |index| index.name = name.dup if name }
     end
 
     def try_retrieve_from_integer(int)
@@ -230,8 +231,8 @@ module DaruLite
     # @return [Array<Integer>] matching positions, in ascending order
     def positions_for(key)
       # A full tuple is one hash lookup; a missing one goes on, so that an unknown component still raises
-      found = tuple_positions[key] if key.size == width
-      return found.dup if found
+      found = tuple_positions[tuple_code(key)] if key.size == width
+      return found.is_a?(Integer) ? [found] : found.dup if found
 
       cached = positions_cache[key]
       return cached.dup if cached
@@ -303,9 +304,39 @@ module DaruLite
       @level_keys ||= @levels.map(&:keys)
     end
 
-    # Every full tuple with its positions, in ascending order
+    # Every full tuple, keyed by #tuple_code, with its position, or its positions in ascending order
+    # when it repeats. Integer keys and values avoid a tuple and a positions array per row.
     def tuple_positions
-      @tuple_positions ||= DaruLite::Core::GroupBy.group_by_index_to_positions(each_with_index)
+      @tuple_positions ||= tuple_codes.each_with_index.with_object({}) do |(code, position), table|
+        case (found = table[code])
+        when nil then table[code] = position
+        when Integer then table[code] = [found, position]
+        else found << position
+        end
+      end.freeze
+    end
+
+    # The code of every row's tuple: its level codes read as the digits of one Integer
+    def tuple_codes
+      codes = @labels.first.dup
+      @labels.drop(1).each_with_index do |label, i|
+        radix = @levels[i + 1].size
+        codes.map!.with_index { |code, position| (code * radix) + label[position] }
+      end
+      codes
+    end
+
+    # The code of a full tuple, as #tuple_codes gives it, or nil when a component is no level value
+    def tuple_code(tuple)
+      code = 0
+      tuple.each_with_index do |component, depth|
+        level = @levels[depth]
+        digit = level[component]
+        return nil if digit.nil?
+
+        code = (code * level.size) + digit
+      end
+      code
     end
 
     def reset_caches
@@ -347,7 +378,8 @@ module DaruLite
 
     private :find_all_indexes, :multi_index_from_multiple_selections, :retrieve_from_range,
             :retrieve_from_tuples, :retrieve_from_tuple, :validate_name, :compute_positions_for,
-            :positions_cache, :level_keys, :tuple_positions, :reset_caches, :cache_key_for
+            :positions_cache, :level_keys, :tuple_positions, :reset_caches, :cache_key_for,
+            :tuple_codes, :tuple_code
 
     # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key
     def key(index)
@@ -356,8 +388,13 @@ module DaruLite
       tuples_at([index]).first
     end
 
-    def dup
-      MultiIndex.new levels: levels.dup, labels: labels.dup, name: @name&.dup
+    # A copy shares the level tables, the label arrays and the lookup caches, which never change once
+    # built. It gets its own outer arrays and name, which #remove_layer deletes from.
+    def initialize_copy(source)
+      super
+      @levels = @levels.dup
+      @labels = @labels.dup
+      @name = @name&.dup
     end
 
     def drop_left_level(by = 1)
@@ -381,7 +418,7 @@ module DaruLite
       return false unless tuple.is_a? Enumerable
 
       flat = tuple.flatten
-      return tuple_positions.key?(flat.to_a) if flat.size == width
+      return tuple_positions.key?(tuple_code(flat)) if flat.size == width
 
       @labels[0...flat.size]
         .transpose

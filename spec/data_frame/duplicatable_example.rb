@@ -22,6 +22,10 @@ shared_examples_for 'a duplicatable DataFrame' do
 
         expect(df.map(&:to_a)).to eq(original)
       end
+
+      it "shares the receiver's row index tables" do
+        expect(subject.index.relation_hash).to equal(df.index.relation_hash)
+      end
     end
 
     context DaruLite::MultiIndex do

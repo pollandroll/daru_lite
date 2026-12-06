@@ -818,7 +818,7 @@ module DaruLite
         elsif opts[:clone] == false
           source.dup
         else
-          source.map { |vector| copy_vector(vector, @index) }
+          copy_on_row_index(source)
         end
     end
 
@@ -846,6 +846,19 @@ module DaruLite
       else
         DaruLite::Index.new(source.map { |vector| vector.index.to_a }.flatten.uniq.sort)
       end
+    end
+
+    # Copies of +vectors+, which share one set of labels, on the frame's row index when it has those labels,
+    # so the columns share one index instead of each keeping its own, as after #dup or #where
+    def copy_on_row_index(vectors)
+      return vectors.map(&:dup) unless vectors.first&.index == @index
+
+      vectors.map { |vector| copy_vector(vector, row_index_named(vector.index.name)) }
+    end
+
+    # The row index, or a copy of it that shares its tables, under +name+: a column keeps its index's name
+    def row_index_named(name)
+      name == @index.name ? @index : @index.dup.tap { |copy| copy.name = name }
     end
 
     # A copy of +vector+, of the same kind, aligned on @index by label, nil where the vector has no such label
@@ -893,9 +906,7 @@ module DaruLite
       elsif opts[:clone] != false
         # Each copy is named after its column label, so that extraction (df[:b], df[:a, :one]) returns
         # a vector named after its column whatever the source vector was called.
-        @data = columns.zip(names).map do |column, name|
-          copy_vector(column, @index).tap { |copy| copy.name = coerce_name(name) }
-        end
+        @data = copy_on_row_index(columns).zip(names).map { |copy, name| copy.tap { copy.name = coerce_name(name) } }
       else
         # Shared vectors are stored as is (never renamed: they belong to the caller), ordered by
         # column label so @data stays parallel to @vectors.

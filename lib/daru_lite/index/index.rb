@@ -72,8 +72,9 @@ module DaruLite
     #   => #<DaruLite::Index(5): index_name {one, one, 1, 2, two}>
     def initialize(index, opts = {})
       index = guess_index index
+      # Frozen and never mutated, so #dup shares them between copies: only the name is per copy.
       @relation_hash = index.each_with_index.to_h.freeze
-      @keys = @relation_hash.keys
+      @keys = @relation_hash.keys.freeze
       @size = @relation_hash.size
       @name = opts[:name]
     end
@@ -81,6 +82,7 @@ module DaruLite
     def ==(other)
       return true if equal?(other)
       return false if self.class != other.class || other.size != @size
+      return true if @relation_hash.equal?(other.relation_hash)
 
       @keys == other.to_a &&
         @relation_hash.values == other.relation_hash.values
@@ -257,10 +259,6 @@ module DaruLite
 
     def empty?
       @size.zero?
-    end
-
-    def dup
-      DaruLite::Index.new @keys, name: @name
     end
 
     # The index with +indexes+ added at the end, of the same class and with the same name. A tuple added to an
