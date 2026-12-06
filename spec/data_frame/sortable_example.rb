@@ -283,6 +283,33 @@ shared_examples_for 'a sortable DataFrame' do
           index: [1, 2, 4, 5, 0, 3])
         )
       end
+
+      it "calls the by block once per row" do
+        calls = []
+        df.sort!([:a, :c], by: { c: lambda { |c| calls << c; c.size } }, ascending: [true, false])
+
+        expect(calls).to match_array(['a','aa','aaa','aaaa','aaaaa','aaaaaa'])
+        expect(df[:c].to_a).to eq(['aaa','aa','aaaaaa','aaaaa','a','aaaa'])
+      end
+
+      it "sorts strings in descending order after a tie" do
+        d = DaruLite::DataFrame.new({a: [1,2,1,2,1], b: ['x','y','z',nil,'y']})
+
+        expect(d.sort!([:a, :b], ascending: [true, false], handle_nils: true).index.to_a).to eq([2, 4, 0, 3, 1])
+      end
+
+      it "raises what the by block raises on a nil when nils are not handled" do
+        d = DaruLite::DataFrame.new({b: ['aaa', 'aa', nil]})
+
+        expect { d.sort!([:b], by: { b: lambda { |b| b.length } }) }.to raise_error(NoMethodError)
+      end
+
+      it "raises what the by block raises on a value that is not nil, even when nils are handled" do
+        d = DaruLite::DataFrame.new({b: ['aaa', 'boom', nil]})
+        by = lambda { |b| b == 'boom' ? raise(ArgumentError, 'boom') : b.length }
+
+        expect { d.sort!([:b], by: { b: by }, handle_nils: true) }.to raise_error(ArgumentError, 'boom')
+      end
     end
 
     context DaruLite::MultiIndex do
@@ -356,6 +383,10 @@ shared_examples_for 'a sortable DataFrame' do
       it "sorts an ordered vector the same way" do
         df[:c].ordered = true
         expect(df.sort([:c])[:x].to_a).to eq [2, 5, 4, 1, 3, 6]
+      end
+
+      it "gives a by block the values, not their codes" do
+        expect(df.sort([:c], by: { c: lambda { |c| -c.ord if c.is_a?(String) } }, handle_nils: true)[:x].to_a).to eq [2, 5, 4, 1, 3, 6]
       end
     end
   end
