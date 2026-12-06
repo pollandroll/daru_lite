@@ -312,6 +312,13 @@ describe "Arel-like syntax" do
           ).to eq(answer)
       end
 
+      it "shares one set of row index tables between the result's columns" do
+        result = @df.where(@df[:number].gt(2))
+        result.each_vector do |vector|
+          expect(vector.index.relation_hash).to equal(result.index.relation_hash)
+        end
+      end
+
       let(:dv) { DaruLite::Vector.new([1,11,32,Float::NAN,nil]) }
       it "handles empty data" do
         expect(dv.where(dv.lt(14))).to eq(DaruLite::Vector.new([1,11]))

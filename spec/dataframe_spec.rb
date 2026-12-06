@@ -292,6 +292,16 @@ describe DaruLite::DataFrame do
         expect(df[:c].object_id).to eq(c.object_id)
       end
 
+      it "gives every copied vector the frame's row index when the vectors' indexes match" do
+        a = DaruLite::Vector.new([1, 2, 3], index: %i[x y z])
+        b = DaruLite::Vector.new([4, 5, 6], index: %i[x y z])
+
+        [{ a: a, b: b }, [a, b]].each do |source|
+          df = DaruLite::DataFrame.new(source)
+          df.each_vector { |vector| expect(vector.index).to equal(df.index) }
+        end
+      end
+
       it "does not rename the caller's vectors when clone: false" do
         v = DaruLite::Vector.new([1, 2, 3], name: :orig)
         DaruLite::DataFrame.new({ col: v }, clone: false)

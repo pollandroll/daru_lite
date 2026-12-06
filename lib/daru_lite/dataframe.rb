@@ -800,7 +800,7 @@ module DaruLite
         if !clone
           source.dup
         elsif vectors_have_same_index
-          source.map(&:dup)
+          source.map { |vector| copy_on_row_index(vector) }
         else
           source.zip(@vectors.to_a).map { |vector, name| reindex_vector(vector, name) }
         end
@@ -814,6 +814,12 @@ module DaruLite
       else
         DaruLite::Index.new(source.map { |vector| vector.index.to_a }.flatten.uniq.sort)
       end
+    end
+
+    # A copy of +vector+ on the frame's row index when it has the same labels, so the columns share one
+    # index instead of each keeping its own, as after #dup or #where
+    def copy_on_row_index(vector)
+      vector.index == @index ? copy_vector(vector, @index) : vector.dup
     end
 
     # A copy of +vector+, of the same kind, aligned on @index by label, nil where the vector has no such label
@@ -895,7 +901,7 @@ module DaruLite
         # avoids matching indexes of vectors if all the supplied vectors
         # have the same index.
         if vectors_have_same_index
-          column.dup.tap { |copy| copy.name = coerce_name(name) }
+          copy_on_row_index(column).tap { |copy| copy.name = coerce_name(name) }
         else
           reindex_vector(column, coerce_name(name))
         end

@@ -23,20 +23,15 @@ module DaruLite
       #   #   1   2   b
       #   #   2   3   c
       def row_at(*positions)
-        original_positions = positions
         positions = @index.normalize_positions(*positions)
 
         if positions.is_a? Integer
           row = get_rows_for([positions])
           DaruLite::Vector.new(row, index: @vectors, name: @index.key(positions))
         else
-          new_rows = get_rows_for(original_positions)
-          DaruLite::DataFrame.new(
-            new_rows,
-            index: @index.reorder(positions),
-            order: @vectors,
-            name: @name
-          )
+          DaruLite::Core::Query.df_at_positions(self, positions, @index.reorder(positions)).tap do |df|
+            df.name = @name
+          end
         end
       end
 
