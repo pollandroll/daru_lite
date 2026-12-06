@@ -231,7 +231,7 @@ module DaruLite
     def positions_for(key)
       # A full tuple is one hash lookup; a missing one goes on, so that an unknown component still raises
       found = tuple_positions[tuple_code(key)] if key.size == width
-      return Array(found) if found
+      return found.is_a?(Integer) ? [found] : found.dup if found
 
       cached = positions_cache[key]
       return cached.dup if cached
@@ -306,11 +306,7 @@ module DaruLite
     # Every full tuple, keyed by #tuple_code, with its position, or its positions in ascending order
     # when it repeats. Integer keys and values avoid a tuple and a positions array per row.
     def tuple_positions
-      @tuple_positions ||= build_tuple_positions
-    end
-
-    def build_tuple_positions
-      tuple_codes.each_with_index.with_object({}) do |(code, position), table|
+      @tuple_positions ||= tuple_codes.each_with_index.with_object({}) do |(code, position), table|
         case (found = table[code])
         when nil then table[code] = position
         when Integer then table[code] = [found, position]
@@ -321,11 +317,12 @@ module DaruLite
 
     # The code of every row's tuple: its level codes read as the digits of one Integer
     def tuple_codes
-      first, *rest = @labels
-      rest.each_with_index.inject(first) do |codes, (label, i)|
+      codes = @labels.first.dup
+      @labels.drop(1).each_with_index do |label, i|
         radix = @levels[i + 1].size
-        codes.zip(label).map { |code, digit| (code * radix) + digit }
+        codes.map!.with_index { |code, position| (code * radix) + label[position] }
       end
+      codes
     end
 
     # The code of a full tuple, as #tuple_codes gives it, or nil when a component is no level value
@@ -381,7 +378,7 @@ module DaruLite
     private :find_all_indexes, :multi_index_from_multiple_selections, :retrieve_from_range,
             :retrieve_from_tuples, :retrieve_from_tuple, :validate_name, :compute_positions_for,
             :positions_cache, :level_keys, :tuple_positions, :reset_caches, :cache_key_for,
-            :build_tuple_positions, :tuple_codes, :tuple_code
+            :tuple_codes, :tuple_code
 
     # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key
     def key(index)

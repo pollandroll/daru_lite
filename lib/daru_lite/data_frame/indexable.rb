@@ -94,8 +94,7 @@ module DaruLite
         # A label that matches several rows, such as a partial MultiIndex key, keeps the row by row path
         return reindex_row_by_row(new_index) unless positions.all?(Integer)
 
-        DaruLite::Core::Query.df_at_positions(self, positions, new_index).tap do |df|
-          df.name = @name
+        DaruLite::Core::Query.df_at_positions(self, positions, new_index, name: @name).tap do |df|
           # A vector's own name may differ from its label: name it after the order, a MultiIndex tuple joined
           df.data.zip(@vectors.to_a) { |vector, name| vector.name = coerce_name(name) }
         end

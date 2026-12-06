@@ -392,6 +392,13 @@ describe DaruLite::MultiIndex do
       expect(idx.include?([:a, :x])).to be false
     end
 
+    it "returns positions the caller can change without changing the index" do
+      idx = described_class.from_tuples([[:a, :x], [:a, :x], [:b, :y]])
+      idx.positions_for([:a, :x]) << 2
+
+      expect(idx.positions_for([:a, :x])).to eq [0, 1]
+    end
+
     it "finds a tuple whose component is a level value of another level only" do
       expect(index.include?([:one, :a, :bar])).to be false
     end
