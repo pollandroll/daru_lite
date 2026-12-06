@@ -45,7 +45,7 @@ module DaruLite
         raise NotImplementedError, 'Cannot rename blank vectors under a MultiIndex' if vectors.is_a?(MultiIndex)
 
         names = replace_blank_labels(vectors.to_a, label)
-        self.vectors = DaruLite::Index.new(names, name: vectors.name) unless names == vectors.to_a
+        self.vectors = vectors_index_for(names) unless names == vectors.to_a
 
         self
       end

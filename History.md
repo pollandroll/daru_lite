@@ -221,6 +221,10 @@
   a `CategoricalIndex` of vectors repeats a label: the result keeps every vector under a `CategoricalIndex`. With
   unique labels both still give a plain `Index`. `#symbolize_vectors!` no longer raises `ArgumentError` on an empty
   `MultiIndex` of vectors: it keeps an empty `MultiIndex` with its level names and no level values
+* [Breaking change] `DataFrame#rename_vectors` (and `#rename_vectors!`) keeps the name of the vectors index, and
+  the level names of a `MultiIndex`, which it dropped; an empty `MultiIndex` stays one instead of becoming a plain
+  `Index`. It and `#rename_blank_vectors!` no longer raise `ArgumentError` when a `CategoricalIndex` of vectors
+  repeats a label: the result keeps every vector under a `CategoricalIndex`
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and

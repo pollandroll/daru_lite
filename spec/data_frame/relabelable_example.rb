@@ -169,6 +169,20 @@ shared_examples_for 'a relabelable DataFrame' do
 
       it { expect { subject }.to raise_error(NotImplementedError) }
     end
+
+    context 'with CategoricalIndex vectors' do
+      let(:df) { DaruLite::DataFrame.new([[1, 2], [3, 4]], order: DaruLite::CategoricalIndex.new([:a, nil])) }
+
+      its(:vectors) { is_expected.to eq(DaruLite::Index.new(%i[a none])) }
+
+      context 'when a label is repeated' do
+        let(:df) do
+          DaruLite::DataFrame.new([[1, 2], [3, 4], [5, 6]], order: DaruLite::CategoricalIndex.new([:a, :a, nil]))
+        end
+
+        its(:vectors) { is_expected.to eq(DaruLite::CategoricalIndex.new(%i[a a none])) }
+      end
+    end
   end
 
   describe '#rename_blank_rows!' do
