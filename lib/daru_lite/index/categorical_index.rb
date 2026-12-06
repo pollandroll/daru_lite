@@ -56,7 +56,7 @@ module DaruLite
 
     # Returns the position(s) of the given category/categories or position(s).
     # Mirrors Index#[] but resolves against the categorical structure
-    # (@cat_hash / @array) instead of @relation_hash, which CategoricalIndex
+    # (@cat_hash / @array) instead of the label lookup of Index, which CategoricalIndex
     # never populates.
     # @param keys [Array<object>] categories or positions to look up
     # @return [Integer, Array<Integer>, nil] position(s), or nil if absent
@@ -191,7 +191,7 @@ module DaruLite
     end
 
     # Single-key position lookup, resolved against the categorical structure.
-    # Overrides Index#numeric_pos, which reads the never-populated @relation_hash.
+    # Overrides Index#numeric_pos, which reads the label lookup CategoricalIndex never builds.
     # @raise [IndexError] when the key is neither a valid category nor position
     def numeric_pos(key)
       pos(key)

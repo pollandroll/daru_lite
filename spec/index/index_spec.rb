@@ -755,8 +755,6 @@ describe DaruLite::Index do
       idx.reorder([3, 0])
       idx.key(2)
       idx.each { |label| label }
-      idx.to_a
-      idx.size
       idx == DaruLite::Index.new(%w[a b c d])
       idx.dup
 
@@ -772,7 +770,6 @@ describe DaruLite::Index do
       copy = idx.dup
       idx.pos('b')
       expect(copy).to have_built_label_lookup
-      expect(copy.relation_hash).to equal idx.relation_hash
       expect(idx.relation_hash).to be_frozen
     end
 

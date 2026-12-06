@@ -15,7 +15,7 @@ module DaruLite
         @keys = keys
         @repeated = !labels.nil?
         @to_h = labels.each_with_index.to_h.freeze if labels
-        @sequential = sequential
+        @sequential = labels ? false : sequential
       end
 
       # The position of +label+, or nil when it is not a label. Like a Hash lookup, 1.0 does not find label 1.
@@ -23,10 +23,6 @@ module DaruLite
         return to_h[label] unless sequential?
 
         label if label.is_a?(Integer) && label >= 0 && label < @keys.size
-      end
-
-      def key?(label)
-        !self[label].nil?
       end
 
       # A frozen Hash from label to position, built on the first call
@@ -45,10 +41,11 @@ module DaruLite
       private
 
       def sequential?
-        if @sequential.nil?
-          @sequential = !@repeated && @keys.each_with_index.all? { |key, position| key.equal?(position) }
-        end
-        @sequential
+        return @sequential unless @sequential.nil?
+
+        # The ends rule most indexes out at once; eql? keeps 1.0 from passing for 1
+        size = @keys.size
+        @sequential = @keys.first.equal?(0) && @keys.last.equal?(size - 1) && @keys.eql?((0...size).to_a)
       end
     end
 
@@ -129,19 +126,17 @@ module DaruLite
     #   => #<DaruLite::Index(5): index_name {one, one, 1, 2, two}>
     def initialize(index, opts = {})
       labels = guess_index index
-      # Frozen and never mutated, so #dup shares them between copies: only the name is per copy.
-      @keys = (index.is_a?(Integer) ? labels : distinct_labels(labels)).freeze
-      @size = @keys.size
-      @label_positions = LabelPositions.new(
-        @keys, labels: (labels if @size < labels.size), sequential: (true if index.is_a?(Integer))
-      )
-      @name = opts[:name]
+      if index.is_a?(Integer)
+        assign_keys(labels, opts[:name], sequential: true)
+      else
+        keys = distinct_labels(labels)
+        assign_keys(keys, opts[:name], labels: (labels if keys.size < labels.size))
+      end
     end
 
     def ==(other)
       return true if equal?(other)
       return false if self.class != other.class || other.size != @size
-      return true if @keys.equal?(other.keys)
       return false unless @keys == other.keys
       # Positions follow from the labels, unless labels were repeated
       return true unless @label_positions.repeated_labels? || other.label_positions.repeated_labels?
@@ -294,7 +289,7 @@ module DaruLite
     end
 
     def include?(index)
-      @label_positions.key? index
+      !@label_positions[index].nil?
     end
 
     # @note Do not use it to check for Float::NAN as
@@ -362,6 +357,8 @@ module DaruLite
 
     # @raise [ArgumentError] when a position is given more than once: an Index cannot repeat a label
     def reorder(new_order)
+      return reorder_distinct(new_order) if instance_of?(Index) && distinct_positions?(new_order)
+
       index = self.class.new(new_order.map { |i| key(i) })
       if index.size < new_order.size
         repeated = new_order.tally.find { |_, count| count > 1 }.first
@@ -401,13 +398,38 @@ module DaruLite
 
     private
 
-    # Each label once, at its first place. As a Hash key would be, a String label is a frozen copy, so
-    # changing the caller's string leaves the index alone.
+    # Frozen and never mutated, so #dup shares them between copies: only the name is per copy
+    def assign_keys(keys, name, **lookup)
+      @keys = keys.freeze
+      @size = @keys.size
+      @label_positions = LabelPositions.new(@keys, **lookup)
+      @name = name
+    end
+
+    # Each label once, at its first place, each String a frozen copy (see #frozen_label)
     def distinct_labels(labels)
       distinct = labels.uniq
       return distinct if distinct.none?(String)
 
-      distinct.map! { |label| label.is_a?(String) && !label.frozen? ? label.dup.freeze : label }
+      distinct.map! { |label| frozen_label(label) }
+    end
+
+    # As a Hash key would be, a String label is a frozen copy, so changing the caller's string leaves the
+    # index alone
+    def frozen_label(label)
+      label.is_a?(String) && !label.frozen? ? label.dup.freeze : label
+    end
+
+    # True when +positions+ are Integers in 0...size, none repeated: the labels they pick are then distinct
+    def distinct_positions?(positions)
+      return true if positions.empty?
+
+      positions.all?(Integer) && positions.min >= 0 && positions.max < size && positions.uniq.size == positions.size
+    end
+
+    # #reorder for positions that pick distinct labels, which are already frozen and need no new check
+    def reorder_distinct(positions)
+      Index.allocate.tap { |index| index.send(:assign_keys, @keys.values_at(*positions), name) }
     end
 
     # The positions of the values in sorted order
