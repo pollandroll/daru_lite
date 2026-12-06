@@ -674,6 +674,12 @@ describe DaruLite::Index do
     it { expect(index.add(:d)).to eq(described_class.new([:a, :b, :c, :d])) }
     it { expect(index.add(:d, :e)).to eq(described_class.new([:a, :b, :c, :d, :e])) }
     it { expect { index.add(:d) }.not_to(change(index, :to_a)) }
+    it { expect(described_class.new(%i[a b], name: :n).add(:c).name).to eq :n }
+
+    it 'makes an empty named index a MultiIndex for a tuple' do
+      index = described_class.new([], name: :n)
+      expect(index.add([:a, 1])).to be_a DaruLite::MultiIndex
+    end
   end
 
   context '#to_df' do

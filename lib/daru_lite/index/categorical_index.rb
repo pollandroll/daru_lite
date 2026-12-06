@@ -24,7 +24,7 @@ module DaruLite
     # @param index [object] the index value to look for
     # @return [true, false] true if index is included, false otherwise
     def include?(index)
-      @cat_hash.include? index
+      positions_of(index).any?
     end
 
     # Returns positions given categories or positions
@@ -42,7 +42,7 @@ module DaruLite
 
       positions = indexes.map do |index|
         if include? index
-          @cat_hash[index]
+          positions_of(index)
         elsif index.is_a?(Numeric) && index < @array.size
           index
         else
@@ -167,17 +167,6 @@ module DaruLite
       new_index = positions.map { |pos| index_from_pos pos }
 
       DaruLite::CategoricalIndex.new new_index.flatten
-    end
-
-    # Add specified index values to the index object
-    # @param indexes [Array<object>] index values to add
-    # @return [DaruLite::CategoricalIndex] index object with added values
-    # @example
-    #   idx = DaruLite::CategoricalIndex.new [:a, :b, :a, :b, :c]
-    #   idx.add :d
-    #   # => #<DaruLite::CategoricalIndex(6): {a, b, a, b, c, d}>
-    def add(*indexes)
-      DaruLite::CategoricalIndex.new(to_a + indexes)
     end
 
     private
