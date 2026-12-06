@@ -32,6 +32,12 @@
   index's size like an array: it made it a `Vector`
 * Deprecated `DataFrame#update`, which raised `NoMethodError` when `DaruLite.lazy_update` was set: it now does
   nothing, and `DaruLite.lazy_update` has no effect
+* `DataFrame#join` is about 20 times faster (0.08s instead of 1.7s to join 200,000 rows to 1,000 on one
+  Integer key): it groups each frame's rows by key in a Hash and sorts the distinct keys once, instead of
+  building one Hash per row and sorting the rows. Rows come out in the same key order; rows that share a key now
+  keep their order in their DataFrame instead of an arbitrary one
+* Fixed `DataFrame#join` with `indicator:` raising `NoMethodError` for an inner, left or right join that drops
+  unmatched rows, and with several `on:` vectors raising `NoMethodError` when a NaN key had to be compared
 * [Breaking change] Removed `DaruLite::Accessors::ArrayWrapper`. `Vector#data` now returns the Array of the
   vector's values: replace `vector.data.data` with `vector.data`. The wrapper's `mean`, `sum`, `product`, `max` and
   `min`, which skipped missing values, are gone with it: call them on the vector instead

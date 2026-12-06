@@ -154,6 +154,34 @@ describe DaruLite::DataFrame do
       expect(left.join(right, on: [:key], how: :inner)).to eq answer
     end
 
+    it "adds the indicator to a join that drops unmatched rows" do
+      left = @left.join(@right, how: :left, on: [:name], indicator: :my_indicator)
+      expect(left[:my_indicator].to_a).to eq [:left_only, :both, :both, :left_only]
+
+      inner = @left.join(@right, how: :inner, on: [:name], indicator: :my_indicator)
+      expect(inner[:my_indicator].to_a).to eq [:both, :both]
+    end
+
+    it "matches Integer and Float keys that are equal" do
+      left = DaruLite::DataFrame.new({ key: [1, 2.5, 3], a: [:x, :y, :z] })
+      right = DaruLite::DataFrame.new({ key: [3.0, 2.5, 1.0], b: [:p, :q, :r] })
+
+      answer = DaruLite::DataFrame.new({
+        a: [:x, :y, :z],
+        key: [1, 2.5, 3],
+        b: [:r, :q, :p]
+      }, order: [:a, :key, :b])
+      expect(left.join(right, how: :inner, on: [:key])).to eq answer
+    end
+
+    it "keeps the order of the rows that share a key" do
+      left = DaruLite::DataFrame.new({ key: Array.new(40) { |i| i % 2 }, a: (0...40).to_a })
+      right = DaruLite::DataFrame.new({ key: [1, 0], b: [:one, :zero] })
+
+      joined = left.join(right, how: :inner, on: [:key])
+      expect(joined[:a].to_a).to eq((0...40).step(2).to_a + (1...40).step(2).to_a)
+    end
+
     it "raises if :on field are absent in one of dataframes" do
       @right.vectors = DaruLite::Index.new [:id, :other_name]
       expect { @left.join(@right, how: :right, on: [:name]) }.to \
