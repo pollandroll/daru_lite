@@ -563,13 +563,19 @@ module DaruLite
       not_eq: :!=
     }.each do |method, operator|
       define_method(method) do |other|
-        mod = DaruLite::Core::Query
         if other.is_a?(DaruLite::Vector)
+          raise SizeError, "Cannot compare vectors of sizes #{size} and #{other.size}" if other.size != size
+
           # By value: the codes of two vectors refer to their own category lists
-          mod.apply_vector_operator operator, to_a, other.to_a
+          equal = to_a.zip(other.to_a).map do |value, other_value|
+            !DaruLite.missing?(value) && !DaruLite.missing?(other_value) && value == other_value
+          end
         else
-          mod.apply_scalar_operator operator, @array, int_from_cat(other)
+          # No value equals a missing one, a missing value included
+          code = int_from_cat(other) unless DaruLite.missing?(other)
+          equal = @array.map { |value_code| !code.nil? && value_code == code }
         end
+        DaruLite::Core::Query::BoolArray.new(operator == :== ? equal : equal.map(&:!))
       end
     end
 
@@ -899,16 +905,16 @@ module DaruLite
     def self._load(data) # :nodoc:
       allocate.tap do |vector|
         STATE_VARIABLES.zip(Marshal.load(data)) { |variable, value| vector.instance_variable_set(variable, value) }
+        vector.send(:canonicalize_nan_key!)
       end
     end
 
-    # A category vector holding +values+ with +index+, with this vector's name, categories (or the given
-    # ones, which must include the base category), their order, base category and coding scheme. Missing
-    # values (nil or NaN) are stored, as they are no categories.
+    # A category vector holding +values+ with +index+, with this vector's name, categories, their order,
+    # base category and coding scheme. Missing values (nil or NaN) are stored, as they are no categories.
     # @raise [ArgumentError] when a value is neither a category nor a missing value
     # @api private
-    def build_like(values, index, name: @name, categories: self.categories)
-      assert_categories!(values, categories)
+    def build_like(values, index, name: @name)
+      assert_categories!(values)
       CategoryVector.new(values, index: index, name: name, categories: categories, ordered: @ordered)
                     .inherit_coding(self)
     end
@@ -932,8 +938,8 @@ module DaruLite
     # Raises ArgumentError unless every value is a category or a missing value, the values that
     # #[]=, #set_at and #apply_where take
     # @api private
-    def assert_categories!(values, allowed = categories)
-      unknown = values.uniq.reject { |value| DaruLite.missing?(value) } - allowed
+    def assert_categories!(values)
+      unknown = values.uniq.reject { |value| DaruLite.missing?(value) } - categories
       return if unknown.empty?
 
       raise ArgumentError, "Cannot set a value that is not a category (#{unknown.map(&:inspect).join(', ')}): " \
@@ -983,6 +989,11 @@ module DaruLite
       end
     end
 
+    # Marshal loads a NaN as a new Float, which the lookups by Float::NAN miss
+    def canonicalize_nan_key!
+      @cat_hash = @cat_hash.transform_keys { |category| canonical_value(category) }
+    end
+
     def append_value(value)
       value = canonical_value(value)
       @cat_hash[value] ||= []
@@ -1003,8 +1014,10 @@ module DaruLite
 
     # The position of +category+ among the categories that are not missing, as #non_missing_codes gives it
     def comparable_code(category, ranks = category_ranks)
+      # The Hash matches with eql?: fall back to ==, so that 2.0 finds the category 2
       ranks.fetch(category) do
-        raise ArgumentError, "Cannot compare with a value that is not a category: #{category.inspect}"
+        ranks.find { |known, _| known == category }&.last or
+          raise ArgumentError, "Cannot compare with a value that is not a category: #{category.inspect}"
       end
     end
 

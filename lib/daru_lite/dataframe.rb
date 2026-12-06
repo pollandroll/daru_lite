@@ -511,23 +511,28 @@ module DaruLite
     end
 
     # Turns back into a category vector each column whose +sources+ (a Hash from column name to the vectors its
-    # values come from) include one, for the operations that rebuild columns from values. The categories are
-    # those of every category source, the first one's first; the order flag, base category and coding scheme
-    # are the first one's.
+    # values come from) are all category vectors of one kind, for the operations that rebuild columns from
+    # values. Like pandas, a column keeps its categories only when every source has the same ones and the same
+    # order flag (in the same order when ordered); the base category and coding scheme are the first source's.
     # @api private
     def restore_categories!(sources)
       @vectors.to_a.each_with_index do |name, position|
-        categorical = Array(sources[name]).grep(DaruLite::CategoryVector)
-        next if categorical.empty?
+        first, *others = sources[name]
+        next unless first.is_a?(DaruLite::CategoryVector) && others.all? { |other| same_categories?(first, other) }
 
         vector = @data[position]
-        categories = categorical.flat_map(&:categories).uniq
-        @data[position] = categorical.first.build_like(vector.to_a, vector.index, name: vector.name, categories:)
+        @data[position] = first.build_like(vector.to_a, vector.index, name: vector.name)
       end
       self
     end
 
     private
+
+    def same_categories?(vector, other)
+      return false unless other.is_a?(DaruLite::CategoryVector) && other.ordered? == vector.ordered?
+
+      vector.ordered? ? other.categories == vector.categories : other.categories.to_set == vector.categories.to_set
+    end
 
     def headers
       DaruLite::Index.new(Array(index.name) + @vectors.to_a)
@@ -805,32 +810,32 @@ module DaruLite
       @vectors = Index.coerce(vectors)
 
       vectors_have_same_index = vectors_share_index?(source)
-
-      clone = opts[:clone] != false
-      clone = true unless index || vectors_have_same_index
-
       @index = deduce_index_from_vectors(index, source, vectors_have_same_index)
-      relabel = relabel_shared_index?(index, source, vectors_have_same_index)
 
       @data =
-        if !clone && !relabel
+        if !on_frame_index?(source, vectors_have_same_index)
+          source.zip(@vectors.to_a).map { |vector, name| align_on_index(vector, name) }
+        elsif opts[:clone] == false
           source.dup
-        elsif vectors_have_same_index
-          source.map { |vector| copy_on_index(vector) }
         else
-          source.zip(@vectors.to_a).map { |vector, name| reindex_vector(vector, name) }
+          source.map { |vector| copy_vector(vector, @index) }
         end
     end
 
-    # True when vectors that share one index are given another one, of the same size: their values are then
-    # relabelled by position, so each vector carries the frame's index rather than its former one
-    def relabel_shared_index?(index, source, vectors_have_same_index)
-      !index.nil? && vectors_have_same_index && source.first.size == @index.size && source.first.index != @index
+    # True when every vector already has the frame's index. Otherwise each vector is aligned on it by label
+    def on_frame_index?(source, vectors_have_same_index)
+      vectors_have_same_index && source.first.index == @index
     end
 
-    # A copy of +vector+ under @index, which every column shares, when the sizes match
-    def copy_on_index(vector)
-      vector.size == @index.size ? copy_vector(vector, @index) : vector.dup
+    # Like pandas, a copy of +vector+ aligned on @index by label, whatever :clone says, nil where the vector
+    # lacks a label. Unlike pandas, a vector that has none of the labels raises instead of becoming all nil.
+    def align_on_index(vector, name)
+      if @index.size.positive? && vector.size.positive? && vector.index.to_a.none? { |label| @index.include?(label) }
+        raise ArgumentError, "None of the labels of the vector #{name.inspect} are in the index: give the vector " \
+                             'that index, or pass its values as an Array to take them by position'
+      end
+
+      reindex_vector(vector, name)
     end
 
     def deduce_index_from_vectors(index, source, vectors_have_same_index)
@@ -877,20 +882,20 @@ module DaruLite
 
     def initialize_from_hash_with_vectors(source, index, opts)
       vectors_have_same_index = vectors_share_index?(source.values)
-
-      clone = opts[:clone] != false
-      clone = true unless index || vectors_have_same_index
-
       @index = deduce_index_from_vectors(index, source.values, vectors_have_same_index)
-      relabel = relabel_shared_index?(index, source.values, vectors_have_same_index)
 
       # MultiIndex#to_a is costly: compute the column labels once.
       names = @vectors.to_a
       columns = source_vectors_for(source, names)
 
-      # A relabelled vector is copied even with clone: false: changing its index would change the caller's
-      if clone || relabel
-        @data = clone_vectors columns, names, vectors_have_same_index
+      if !on_frame_index?(source.values, vectors_have_same_index)
+        @data = columns.zip(names).map { |column, name| align_on_index(column, coerce_name(name)) }
+      elsif opts[:clone] != false
+        # Each copy is named after its column label, so that extraction (df[:b], df[:a, :one]) returns
+        # a vector named after its column whatever the source vector was called.
+        @data = columns.zip(names).map do |column, name|
+          copy_vector(column, @index).tap { |copy| copy.name = coerce_name(name) }
+        end
       else
         # Shared vectors are stored as is (never renamed: they belong to the caller), ordered by
         # column label so @data stays parallel to @vectors.
@@ -917,29 +922,17 @@ module DaruLite
       raise ArgumentError, ":order includes vectors not present in the source: #{missing.map(&:inspect).join(', ')}"
     end
 
-    # Each copy is named after its column label, so that extraction (df[:b], df[:a, :one]) returns
-    # a vector named after its column whatever the source vector was called.
-    def clone_vectors(columns, names, vectors_have_same_index)
-      columns.zip(names).map do |column, name|
-        # avoids matching indexes of vectors if all the supplied vectors
-        # have the same index.
-        if vectors_have_same_index
-          copy_on_index(column).tap { |copy| copy.name = coerce_name(name) }
-        else
-          reindex_vector(column, coerce_name(name))
-        end
-      end
-    end
-
     def initialize_from_hash_with_arrays(source, index, _opts)
       @index = Index.coerce(index || source.values[0].size)
 
       @vectors.each do |name|
         column = source[name]
-        # A vector among the arrays keeps its kind, so a category vector stays one; it is read by position
+        # A vector among the arrays keeps its kind, so a category vector stays one; it is read by position and,
+        # like an array, padded with nil up to the index's size
         @data <<
           if column.is_a?(DaruLite::Vector)
-            column.build_like(column.to_a.dup, @index, name: coerce_name(name))
+            values = column.to_a.dup.fill(nil, column.size...@index.size)
+            column.build_like(values, @index, name: coerce_name(name))
           else
             DaruLite::Vector.new(column.dup, name: coerce_name(name), index: @index)
           end

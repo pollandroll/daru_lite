@@ -292,30 +292,41 @@ describe DaruLite::DataFrame do
         expect(df[:c].object_id).to eq(c.object_id)
       end
 
-      it "relabels vectors that share one index with the given index" do
+      # Like pandas, vectors are aligned on the given index by label, nil where they lack a label
+      it "aligns vectors that share one index on the given index by label" do
         df = DaruLite::DataFrame.new(
-          { a: DaruLite::Vector.new([:x, :y, :z]), b: DaruLite::Vector.new([1, 2, 3]) }, index: [:p, :q, :r]
+          { a: DaruLite::Vector.new([:x, :y], index: [:p, :q]), b: DaruLite::Vector.new([1, 2], index: [:p, :q]) },
+          index: [:q, :r]
         )
 
-        expect(df[:a].index).to eq(DaruLite::Index.new([:p, :q, :r]))
-        expect(df[:a][:q]).to eq(:y)
-        expect(df[:b][:r]).to eq(3)
+        expect(df[:a].index).to eq(DaruLite::Index.new([:q, :r]))
+        expect(df[:a].to_a).to eq([:y, nil])
+        expect(df[:b][:q]).to eq(2)
       end
 
-      it "relabels a copy of the caller's vectors when clone: false" do
-        a = DaruLite::Vector.new([1, 2])
-        df = DaruLite::DataFrame.new({ a: a }, index: [:p, :q], clone: false)
+      it "aligns a copy of the caller's vectors when clone: false" do
+        a = DaruLite::Vector.new([1, 2], index: [:p, :q])
+        df = DaruLite::DataFrame.new({ a: a }, index: [:q, :p], clone: false)
 
-        expect(df[:a][:q]).to eq(2)
-        expect(a.index).to eq(DaruLite::Index.new(2))
+        expect(df[:a].to_a).to eq([2, 1])
+        expect(a.index).to eq(DaruLite::Index.new([:p, :q]))
       end
 
-      it "relabels vectors given in an Array that share one index" do
+      it "aligns vectors given in an Array that share one index" do
         df = DaruLite::DataFrame.new(
-          [DaruLite::Vector.new([1, 2]), DaruLite::Vector.new([3, 4])], order: [:a, :b], index: [:p, :q]
+          [DaruLite::Vector.new([1, 2], index: [:p, :q]), DaruLite::Vector.new([3, 4], index: [:p, :q])],
+          order: [:a, :b], index: [:q, :p]
         )
 
-        expect(df[:b][:q]).to eq(4)
+        expect(df[:b].to_a).to eq([4, 3])
+      end
+
+      # Unlike pandas, which would make it all nil
+      it "raises for a vector that has none of the labels of the given index" do
+        expect { DaruLite::DataFrame.new({ a: DaruLite::Vector.new([1, 2]) }, index: [:p, :q]) }
+          .to raise_error(ArgumentError, /None of the labels of the vector :a are in the index/)
+        expect { DaruLite::DataFrame.new([DaruLite::Vector.new([1, 2])], order: [:a], index: [:p, :q]) }
+          .to raise_error(ArgumentError, /None of the labels/)
       end
 
       it "does not rename the caller's vectors when clone: false" do
@@ -1402,12 +1413,13 @@ describe DaruLite::DataFrame do
 
   context "#bootstrap" do
     let(:source) do
+      index = %i[v w x y z]
       DaruLite::DataFrame.new(
         [
-          DaruLite::Vector.new([10, 20, 30, 40, 50]),
-          DaruLite::Vector.new(%w[s m l m s], type: :category, categories: %w[s m l xl], ordered: true)
+          DaruLite::Vector.new([10, 20, 30, 40, 50], index: index),
+          DaruLite::Vector.new(%w[s m l m s], type: :category, categories: %w[s m l xl], ordered: true, index: index)
         ],
-        order: %i[a b], index: %i[v w x y z]
+        order: %i[a b], index: index
       )
     end
 

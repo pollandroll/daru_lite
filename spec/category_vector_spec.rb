@@ -2176,6 +2176,12 @@ describe DaruLite::CategoryVector do
       dv.replace_values 0.0 / 0.0, 3
       expect(dv.to_a).to eq [1, 3, 2, 3]
     end
+
+    it 'finds them after a Marshal round trip' do
+      loaded = Marshal.load(Marshal.dump(dv)) # rubocop:disable Security/MarshalLoad
+      expect(loaded.count(Float::NAN)).to eq 2
+      expect(loaded.include_values?(0.0 / 0.0)).to be true
+    end
   end
 
   context 'comparing with another vector' do
@@ -2200,6 +2206,27 @@ describe DaruLite::CategoryVector do
       expect(dv.eq(other).to_a).to eq [true, false]
       expect(dv.not_eq(other).to_a).to eq [false, true]
     end
+
+    it 'raises for a vector of another size' do
+      expect { dv.eq(DaruLite::Vector.new(%i[lo hi lo])) }.to raise_error SizeError
+    end
+  end
+
+  # Like pandas, no value equals a missing one, a missing value included
+  context 'testing equality with a missing value' do
+    let(:dv) { DaruLite::Vector.new [1, Float::NAN, nil], type: :category }
+
+    it { expect(dv.eq(dv).to_a).to eq [true, false, false] }
+    it { expect(dv.not_eq(dv).to_a).to eq [false, true, true] }
+    it { expect(dv.eq(Float::NAN).to_a).to eq [false, false, false] }
+    it { expect(dv.eq(nil).to_a).to eq [false, false, false] }
+    it { expect(dv.not_eq(Float::NAN).to_a).to eq [true, true, true] }
+  end
+
+  it 'ranks a value equal to a category under ==' do
+    dv = DaruLite::Vector.new [1, 2, 3], type: :category, ordered: true
+    expect(dv.lt(2.0).to_a).to eq [true, false, false]
+    expect(dv.lt(DaruLite::Vector.new([2.0, 2.0, 2.0])).to_a).to eq [true, false, false]
   end
 
   describe 'methods inherited from DaruLite::Vector' do
@@ -2557,40 +2584,90 @@ describe DaruLite::DataFrame, "categorical" do
 
     it { expect(df[:k]).to be_a DaruLite::CategoryVector }
     it { expect(df[:k].to_a).to eq %i[a b] }
+
+    it 'pads a shorter category vector with nil, as it pads an array' do
+      df = DaruLite::DataFrame.new({ a: [1, 2, 3], k: DaruLite::Vector.new(%i[x y], type: :category) })
+      expect(df[:k]).to be_a DaruLite::CategoryVector
+      expect(df[:k].to_a).to eq [:x, :y, nil]
+    end
   end
 
+  # Like pandas: a column stays a category vector only when every source has the same categories and order flag
   context '#concat' do
     let(:df1) do
       DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category, ordered: true),
                                 v: DaruLite::Vector.new([1, 2]) })
     end
     let(:df2) do
-      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[c], type: :category), v: DaruLite::Vector.new([3]) })
+      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[b], type: :category, categories: %i[a b], ordered: true),
+                                v: DaruLite::Vector.new([3]) })
     end
     subject(:column) { df1.concat(df2)[:k] }
 
     it { is_expected.to be_a DaruLite::CategoryVector }
-    it { expect(column.to_a).to eq %i[a b c] }
-    it { expect(column.categories).to eq %i[a b c] }
+    it { expect(column.to_a).to eq %i[a b b] }
+    it { expect(column.categories).to eq %i[a b] }
     it { expect(column).to be_ordered }
+
+    it 'keeps unordered categories that are the same in another order, in the first order' do
+      df1 = DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category) })
+      df2 = DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[b], type: :category, categories: %i[b a]) })
+      expect(df1.concat(df2)[:k].categories).to eq %i[a b]
+    end
+
+    it 'keeps a category vector that the other DataFrame lacks, filled with nil' do
+      df = DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category), v: [1, 2] })
+      column = df.concat(DaruLite::DataFrame.new({ v: [3] }))[:k]
+      expect(column).to be_a DaruLite::CategoryVector
+      expect(column.to_a).to eq [:a, :b, nil]
+    end
+
+    it 'gives a plain vector with a plain vector holding other values' do
+      column = df1.concat(DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[c]) }))[:k]
+      expect(column).to be_an_instance_of DaruLite::Vector
+      expect(column.to_a).to eq %i[a b c]
+    end
+
+    it 'gives a plain vector with other categories' do
+      df2 = DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[c], type: :category, ordered: true) })
+      expect(df1.concat(df2)[:k]).to be_an_instance_of DaruLite::Vector
+    end
+
+    it 'gives a plain vector with the same categories in another order when ordered' do
+      df2 = DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[b], type: :category, categories: %i[b a], ordered: true) })
+      expect(df1.concat(df2)[:k]).to be_an_instance_of DaruLite::Vector
+    end
+
+    it 'gives a plain vector when only one side is ordered' do
+      df2 = DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category) })
+      expect(df1.concat(df2)[:k]).to be_an_instance_of DaruLite::Vector
+    end
   end
 
   context '#join' do
     let(:left) do
-      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category),
+      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category, categories: %i[a b c]),
                                 x: DaruLite::Vector.new(%i[p q], type: :category) })
     end
     let(:right) do
-      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[b c], type: :category), y: DaruLite::Vector.new([3, 4]) })
+      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[b c], type: :category, categories: %i[a b c]),
+                                y: DaruLite::Vector.new([3, 4]) })
     end
     subject(:joined) { left.join(right, on: [:k], how: :outer) }
 
-    it 'keeps the category vectors, with the categories of both sides for a key' do
+    it 'keeps the category vectors, a key only when both sides have the same categories' do
       expect(joined[:k]).to be_a DaruLite::CategoryVector
       expect(joined[:k].categories).to eq %i[a b c]
       expect(joined[:x]).to be_a DaruLite::CategoryVector
-      expect(joined[:x].categories).to eq %i[p q]
+      expect(joined[:x].to_a).to eq [:p, :q, nil]
       expect(joined[:y]).to be_an_instance_of DaruLite::Vector
+    end
+
+    it 'gives a plain key when the other side holds it as a plain vector' do
+      right = DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[b d]), y: DaruLite::Vector.new([3, 4]) })
+      key = left.join(right, on: [:k], how: :outer)[:k]
+      expect(key).to be_an_instance_of DaruLite::Vector
+      expect(key.to_a).to eq %i[a b d]
     end
   end
 

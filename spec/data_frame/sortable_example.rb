@@ -70,7 +70,7 @@ shared_examples_for 'a sortable DataFrame' do
     context 'with a category vector' do
       let(:df) do
         DaruLite::DataFrame.new(
-          [DaruLite::Vector.new(%w[x y x], type: :category), DaruLite::Vector.new([1, 2, 3])],
+          [DaruLite::Vector.new(%w[x y x], type: :category, index:), DaruLite::Vector.new([1, 2, 3], index:)],
           order: %i[a b], index:
         )
       end
@@ -308,7 +308,10 @@ shared_examples_for 'a sortable DataFrame' do
     context "with a category vector that is not a sort key" do
       let(:df) do
         DaruLite::DataFrame.new(
-          [DaruLite::Vector.new([3, 1, 2]), DaruLite::Vector.new(%w[c a b], type: :category, categories: %w[c b a z], ordered: true)],
+          [
+            DaruLite::Vector.new([3, 1, 2], index: %i[x y z]),
+            DaruLite::Vector.new(%w[c a b], type: :category, categories: %w[c b a z], ordered: true, index: %i[x y z])
+          ],
           order: %i[a b], index: %i[x y z]
         )
       end
