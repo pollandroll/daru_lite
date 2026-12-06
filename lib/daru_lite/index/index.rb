@@ -2,6 +2,56 @@ module DaruLite
   class Index # rubocop:disable Metrics/ClassLength
     include Enumerable
 
+    # The label-to-position lookup of an Index. The Hash behind it is built on the first lookup, not with the
+    # index, and copies of the index share this object, so they build it at most once between them. An index
+    # whose labels are its positions (0...size) answers lookups without ever building it.
+    # @api private
+    class LabelPositions
+      # @param keys [Array] the frozen, distinct labels
+      # @param labels [Array, nil] the labels as given, when they repeat: the position of a repeated label is
+      #   then its last one among them, which does not follow from +keys+, so the Hash is built at once
+      # @param sequential [true, nil] true when +keys+ are known to be 0...size, nil to find out on first use
+      def initialize(keys, labels: nil, sequential: nil)
+        @keys = keys
+        @repeated = !labels.nil?
+        @to_h = labels.each_with_index.to_h.freeze if labels
+        @sequential = sequential
+      end
+
+      # The position of +label+, or nil when it is not a label. Like a Hash lookup, 1.0 does not find label 1.
+      def [](label)
+        return to_h[label] unless sequential?
+
+        label if label.is_a?(Integer) && label >= 0 && label < @keys.size
+      end
+
+      def key?(label)
+        !self[label].nil?
+      end
+
+      # A frozen Hash from label to position, built on the first call
+      def to_h
+        @to_h ||= @keys.each_with_index.to_h.freeze
+      end
+
+      def built?
+        !@to_h.nil?
+      end
+
+      def repeated_labels?
+        @repeated
+      end
+
+      private
+
+      def sequential?
+        if @sequential.nil?
+          @sequential = !@repeated && @keys.each_with_index.all? { |key, position| key.equal?(position) }
+        end
+        @sequential
+      end
+    end
+
     # It so happens that over riding the .new method in a super class also
     # tampers with the default .new method for class that inherit from the
     # super class (Index in this case). Thus we first alias the original
@@ -46,12 +96,19 @@ module DaruLite
     def each(&block)
       return to_enum(:each) unless block
 
-      @relation_hash.each_key(&block)
+      @keys.each(&block)
       self
     end
 
-    attr_reader :relation_hash, :size
+    attr_reader :size
     attr_accessor :name
+
+    # A frozen Hash from each label to its position. It is built on the first call and shared with copies of
+    # the index; lookups through the index itself do not need it when the labels are 0...size.
+    # @return [Hash, nil] nil for a subclass that keeps its labels another way
+    def relation_hash
+      @label_positions&.to_h
+    end
 
     # @example
     #
@@ -71,21 +128,25 @@ module DaruLite
     #   idx = DaruLite::Index.new [:one, 'one', 1, 2, :two], name: "index_name"
     #   => #<DaruLite::Index(5): index_name {one, one, 1, 2, two}>
     def initialize(index, opts = {})
-      index = guess_index index
+      labels = guess_index index
       # Frozen and never mutated, so #dup shares them between copies: only the name is per copy.
-      @relation_hash = index.each_with_index.to_h.freeze
-      @keys = @relation_hash.keys.freeze
-      @size = @relation_hash.size
+      @keys = (index.is_a?(Integer) ? labels : distinct_labels(labels)).freeze
+      @size = @keys.size
+      @label_positions = LabelPositions.new(
+        @keys, labels: (labels if @size < labels.size), sequential: (true if index.is_a?(Integer))
+      )
       @name = opts[:name]
     end
 
     def ==(other)
       return true if equal?(other)
       return false if self.class != other.class || other.size != @size
-      return true if @relation_hash.equal?(other.relation_hash)
+      return true if @keys.equal?(other.keys)
+      return false unless @keys == other.keys
+      # Positions follow from the labels, unless labels were repeated
+      return true unless @label_positions.repeated_labels? || other.label_positions.repeated_labels?
 
-      @keys == other.to_a &&
-        @relation_hash.values == other.relation_hash.values
+      relation_hash.values == other.relation_hash.values
     end
 
     def [](key, *rest)
@@ -122,7 +183,7 @@ module DaruLite
     #   # => [0, 1]
     def pos(*indexes)
       # A range gives an Array, even of a single position
-      return preprocess_range(indexes.first).map { |index| @relation_hash[index] } if indexes.first.is_a? Range
+      return preprocess_range(indexes.first).map { |index| @label_positions[index] } if indexes.first.is_a? Range
 
       if indexes.size == 1
         numeric_pos indexes.first
@@ -233,7 +294,7 @@ module DaruLite
     end
 
     def include?(index)
-      @relation_hash.key? index
+      @label_positions.key? index
     end
 
     # @note Do not use it to check for Float::NAN as
@@ -281,13 +342,14 @@ module DaruLite
     end
 
     def _dump(*)
-      Marshal.dump(relation_hash: @relation_hash)
+      Marshal.dump(keys: @keys)
     end
 
     def self._load(data)
       h = Marshal.load data
 
-      DaruLite::Index.new(h[:relation_hash].keys)
+      # Dumps made before the lookup became lazy hold the whole Hash
+      DaruLite::Index.new(h[:keys] || h[:relation_hash].keys)
     end
 
     # Provide an Index for sub vector produced
@@ -333,7 +395,20 @@ module DaruLite
       DaruLite::DataFrame.new(name => to_a)
     end
 
+    protected
+
+    attr_reader :keys, :label_positions
+
     private
+
+    # Each label once, at its first place. As a Hash key would be, a String label is a frozen copy, so
+    # changing the caller's string leaves the index alone.
+    def distinct_labels(labels)
+      distinct = labels.uniq
+      return distinct if distinct.none?(String)
+
+      distinct.map! { |label| label.is_a?(String) && !label.frozen? ? label.dup.freeze : label }
+    end
 
     # The positions of the values in sorted order
     def sort_order(ascending)
@@ -383,7 +458,8 @@ module DaruLite
     # The position of a label, or where it would sort among the labels of a sorted index: the first position
     # at or after it for a start bound, the last one at or before it for an end bound
     def label_bound_position(label, side)
-      return @relation_hash[label] if include?(label)
+      position = @label_positions[label]
+      return position if position
 
       order = label_sort_direction || raise(unknown_label_error(label))
       # The first position whose label sorts after +label+, or level with it for a start bound
@@ -417,7 +493,7 @@ module DaruLite
     end
 
     def by_single_key(key)
-      @relation_hash[key] if @relation_hash.key?(key)
+      @label_positions[key]
     end
 
     # The position in 0...size of +position+, which counts from the end when negative
@@ -441,13 +517,11 @@ module DaruLite
     end
 
     def numeric_pos(key)
-      if @relation_hash.key?(key)
-        @relation_hash[key]
-      elsif key.is_a?(Numeric) && key < size && key >= -size
-        key
-      else
-        raise unknown_label_error(key)
-      end
+      position = @label_positions[key]
+      return position if position
+      raise unknown_label_error(key) unless key.is_a?(Numeric) && key < size && key >= -size
+
+      key
     end
   end
 end
