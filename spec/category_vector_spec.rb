@@ -2128,6 +2128,80 @@ describe DaruLite::CategoryVector do
     end
   end
 
+  context '#delete_at keeping the labels a CategoricalIndex repeats' do
+    let(:dv) do
+      DaruLite::Vector.new %w[a b c], type: :category, index: DaruLite::CategoricalIndex.new(%i[x y x])
+    end
+    before { dv.delete_at :y }
+
+    it 'keeps a CategoricalIndex the size of the values' do
+      expect(dv.index).to be_a DaruLite::CategoricalIndex
+      expect(dv.index.to_a).to eq %i[x x]
+      expect(dv.to_a).to eq %w[a c]
+    end
+  end
+
+  context '#concat on a CategoricalIndex that repeats a label' do
+    let(:dv) do
+      DaruLite::Vector.new %w[a b], type: :category, index: DaruLite::CategoricalIndex.new(%i[x x])
+    end
+    before { dv.concat 'a', :y }
+
+    it 'keeps a CategoricalIndex the size of the values' do
+      expect(dv.index).to be_a DaruLite::CategoricalIndex
+      expect(dv.index.to_a).to eq %i[x x y]
+      expect(dv.to_a).to eq %w[a b a]
+    end
+  end
+
+  context 'NaN values that are distinct objects' do
+    let(:dv) { DaruLite::Vector.new [1, 0.0 / 0.0, 2, 0.0 / 0.0], type: :category }
+
+    it 'stores every NaN under one key' do
+      expect(dv.count(Float::NAN)).to eq 2
+      expect(dv.count(0.0 / 0.0)).to eq 2
+      expect(dv.count_values(0.0 / 0.0)).to eq 2
+      expect(dv.include_values?(0.0 / 0.0)).to be true
+      expect(dv.positions(0.0 / 0.0)).to eq [1, 3]
+      expect(dv.reject_values(Float::NAN).to_a).to eq [1, 2]
+    end
+
+    it 'counts the NaN values set or appended later' do
+      dv[0] = 0.0 / 0.0
+      dv.concat 0.0 / 0.0, 4
+      expect(dv.count(Float::NAN)).to eq 4
+    end
+
+    it 'replaces them all' do
+      dv.replace_values 0.0 / 0.0, 3
+      expect(dv.to_a).to eq [1, 3, 2, 3]
+    end
+  end
+
+  context 'comparing with another vector' do
+    let(:dv) { DaruLite::Vector.new %i[lo hi], type: :category, categories: %i[lo hi], ordered: true }
+
+    it 'ranks the other values by this vector\'s categories' do
+      other = DaruLite::Vector.new %i[hi lo], type: :category, categories: %i[hi lo], ordered: true
+      expect(dv.lt(other).to_a).to eq [true, false]
+      expect(dv.mt(other).to_a).to eq [false, true]
+    end
+
+    it 'compares with a vector that is not a category vector' do
+      expect(dv.lt(DaruLite::Vector.new([:hi, nil])).to_a).to eq [true, false]
+    end
+
+    it 'raises for a value that is not a category' do
+      expect { dv.lt(DaruLite::Vector.new(%i[zz hi])) }.to raise_error ArgumentError
+    end
+
+    it 'tests equality by value' do
+      other = DaruLite::Vector.new %i[lo lo], type: :category, categories: %i[hi lo]
+      expect(dv.eq(other).to_a).to eq [true, false]
+      expect(dv.not_eq(other).to_a).to eq [false, true]
+    end
+  end
+
   describe 'methods inherited from DaruLite::Vector' do
     let(:dv) do
       DaruLite::Vector.new(
@@ -2478,6 +2552,48 @@ describe DaruLite::CategoryVector do
 end
 
 describe DaruLite::DataFrame, "categorical" do
+  context 'built from a Hash that mixes a category vector and arrays' do
+    let(:df) { DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category), v: [1, 2] }) }
+
+    it { expect(df[:k]).to be_a DaruLite::CategoryVector }
+    it { expect(df[:k].to_a).to eq %i[a b] }
+  end
+
+  context '#concat' do
+    let(:df1) do
+      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category, ordered: true),
+                                v: DaruLite::Vector.new([1, 2]) })
+    end
+    let(:df2) do
+      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[c], type: :category), v: DaruLite::Vector.new([3]) })
+    end
+    subject(:column) { df1.concat(df2)[:k] }
+
+    it { is_expected.to be_a DaruLite::CategoryVector }
+    it { expect(column.to_a).to eq %i[a b c] }
+    it { expect(column.categories).to eq %i[a b c] }
+    it { expect(column).to be_ordered }
+  end
+
+  context '#join' do
+    let(:left) do
+      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[a b], type: :category),
+                                x: DaruLite::Vector.new(%i[p q], type: :category) })
+    end
+    let(:right) do
+      DaruLite::DataFrame.new({ k: DaruLite::Vector.new(%i[b c], type: :category), y: DaruLite::Vector.new([3, 4]) })
+    end
+    subject(:joined) { left.join(right, on: [:k], how: :outer) }
+
+    it 'keeps the category vectors, with the categories of both sides for a key' do
+      expect(joined[:k]).to be_a DaruLite::CategoryVector
+      expect(joined[:k].categories).to eq %i[a b c]
+      expect(joined[:x]).to be_a DaruLite::CategoryVector
+      expect(joined[:x].categories).to eq %i[p q]
+      expect(joined[:y]).to be_an_instance_of DaruLite::Vector
+    end
+  end
+
   context "#to_category" do
     let(:df) do
       DaruLite::DataFrame.new({

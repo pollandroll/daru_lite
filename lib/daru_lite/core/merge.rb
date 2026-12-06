@@ -1,6 +1,6 @@
 module DaruLite
   module Core
-    class MergeFrame
+    class MergeFrame # rubocop:disable Metrics/ClassLength
       LEFT_RIGHT_COMBINATIONS = {
         #       left   right
         inner: [false, false],
@@ -40,6 +40,7 @@ module DaruLite
         @right_key_values = @right.map(&key_sanitizer)
 
         @left_keys, @right_keys = merge_keys(left_df, right_df, on)
+        @column_sources = column_sources(left_df, right_df)
       end
 
       def join
@@ -52,7 +53,7 @@ module DaruLite
           row(lkey, rkey).tap { |r| res << r if r }
         end
 
-        DaruLite::DataFrame.new(res, order: dataframe_vector_names)
+        DaruLite::DataFrame.new(res, order: dataframe_vector_names).restore_categories!(@column_sources)
       end
 
       private
@@ -67,6 +68,13 @@ module DaruLite
         @on = opts[:on]
         @keep_left, @keep_right = extract_left_right(opts[:how])
         @indicator = opts[:indicator]
+      end
+
+      # The vectors each column of the result takes its values from, so that a category vector stays one
+      def column_sources(left_df, right_df)
+        left_keys.to_h { |from, to| [to, [left_df[from]]] }
+                 .merge(on.to_h { |col| [col, [left_df[col], right_df[col]]] })
+                 .merge(right_keys.to_h { |from, to| [to, [right_df[from]]] })
       end
 
       def dataframe_vector_names

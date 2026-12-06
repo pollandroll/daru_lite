@@ -59,7 +59,7 @@ module DaruLite
     #   dv.index_of :a
     #   # => :x
     def index_of(element)
-      @index.key(@cat_hash.fetch(element, []).first)
+      @index.key(positions_of(element).first)
     end
 
     # Returns the first occurrence of each value, with its label, keeping the categories
@@ -85,7 +85,7 @@ module DaruLite
     def concat(element, index)
       raise IndexError, 'Expected new unique index' if @index.include? index
 
-      @index |= [index]
+      @index = index_with_label_appended(index)
       append_value element
       self
     end
@@ -99,7 +99,8 @@ module DaruLite
     def delete_at(index)
       kept = (0...size).to_a - Array(@index.pos(index))
       reorder_values! kept
-      @index = DaruLite::Index.new(@index.to_a.values_at(*kept))
+      # #reorder keeps the index's class and name: a plain Index would merge the labels a CategoricalIndex repeats
+      @index = @index.reorder(kept)
       self
     end
 
@@ -146,7 +147,7 @@ module DaruLite
       raise ArgumentError, "Invalid category #{category}" unless
         categories.include?(category) || DaruLite.missing?(category)
 
-      @cat_hash.fetch(category, []).size
+      positions_of(category).size
     end
 
     # Returns a vector storing count/frequency of each category
@@ -564,15 +565,18 @@ module DaruLite
       define_method(method) do |other|
         mod = DaruLite::Core::Query
         if other.is_a?(DaruLite::Vector)
-          mod.apply_vector_operator operator, to_ints, other.to_ints
+          # By value: the codes of two vectors refer to their own category lists
+          mod.apply_vector_operator operator, to_a, other.to_a
         else
           mod.apply_scalar_operator operator, @array, int_from_cat(other)
         end
       end
     end
 
-    # Order comparisons follow the order of the categories. A missing value (nil or NaN), on either side,
-    # is neither less nor more than anything: its comparisons are false.
+    # Order comparisons follow the order of this vector's categories, against a value or every value of
+    # another vector of the same size. A missing value (nil or NaN) held by either vector is neither less nor
+    # more than anything: its comparisons are false. Comparing with a missing value or a value that is not
+    # one of the categories raises ArgumentError.
     {
       lt: :<,
       lteq: :<=,
@@ -580,13 +584,15 @@ module DaruLite
       mteq: :>=
     }.each do |method, operator|
       define_method(method) do |other|
+        ranks = category_ranks
         others =
           if other.is_a?(DaruLite::Vector)
             raise SizeError, "Cannot compare vectors of sizes #{size} and #{other.size}" if other.size != size
 
-            other.non_missing_codes
+            # Ranked by this vector's categories, not the other's
+            other.to_a.map { |value| DaruLite.missing?(value) ? nil : comparable_code(value, ranks) }
           else
-            Array.new(size, comparable_code(other))
+            Array.new(size, comparable_code(other, ranks))
           end
         DaruLite::Core::Query::BoolArray.new(
           non_missing_codes.zip(others).map do |code, other_code|
@@ -670,7 +676,7 @@ module DaruLite
     #   dv.include_values? nil, Float::NAN
     #   # => true
     def include_values?(*values)
-      values.any? { |v| @cat_hash.include?(v) && !@cat_hash[v].empty? }
+      values.any? { |v| positions_of(v).any? }
     end
 
     # Return a vector with specified values removed
@@ -694,8 +700,7 @@ module DaruLite
     #   dv.count_values nil
     #   # => 2
     def count_values(*values)
-      values.filter_map { |v| @cat_hash[v].size if @cat_hash.include? v }
-            .sum
+      values.map { |v| canonical_value(v) }.uniq.sum { |v| positions_of(v).size }
     end
 
     # Replaces specified values with a new value
@@ -722,8 +727,7 @@ module DaruLite
     end
 
     def positions(*values)
-      values &= @cat_hash.keys
-      values.flat_map { |v| @cat_hash[v] }.sort
+      values.map { |v| canonical_value(v) }.uniq.flat_map { |v| positions_of(v) }.sort
     end
 
     # @return [Symbol] always +:category+
@@ -898,12 +902,13 @@ module DaruLite
       end
     end
 
-    # A category vector holding +values+ with +index+, with this vector's name, categories, their order,
-    # base category and coding scheme. Missing values (nil or NaN) are stored, as they are no categories.
+    # A category vector holding +values+ with +index+, with this vector's name, categories (or the given
+    # ones, which must include the base category), their order, base category and coding scheme. Missing
+    # values (nil or NaN) are stored, as they are no categories.
     # @raise [ArgumentError] when a value is neither a category nor a missing value
     # @api private
-    def build_like(values, index, name: @name)
-      assert_categories!(values)
+    def build_like(values, index, name: @name, categories: self.categories)
+      assert_categories!(values, categories)
       CategoryVector.new(values, index: index, name: name, categories: categories, ordered: @ordered)
                     .inherit_coding(self)
     end
@@ -927,8 +932,8 @@ module DaruLite
     # Raises ArgumentError unless every value is a category or a missing value, the values that
     # #[]=, #set_at and #apply_where take
     # @api private
-    def assert_categories!(values)
-      unknown = values.uniq.reject { |value| DaruLite.missing?(value) } - categories
+    def assert_categories!(values, allowed = categories)
+      unknown = values.uniq.reject { |value| DaruLite.missing?(value) } - allowed
       return if unknown.empty?
 
       raise ArgumentError, "Cannot set a value that is not a category (#{unknown.map(&:inspect).join(', ')}): " \
@@ -979,6 +984,7 @@ module DaruLite
     end
 
     def append_value(value)
+      value = canonical_value(value)
       @cat_hash[value] ||= []
       @cat_hash[value] << size
       @array << int_from_cat(value)
@@ -990,13 +996,16 @@ module DaruLite
       @cat_hash.keys.map { |category| DaruLite.missing?(category) ? nil : rank += 1 }
     end
 
-    # The position of +category+ among the categories that are not missing, as #non_missing_codes gives it
-    def comparable_code(category)
-      code = int_from_cat(category)
-      rank = non_missing_ranks[code] if code
-      raise ArgumentError, "Cannot compare with a value that is not a category: #{category.inspect}" if rank.nil?
+    # Each category that is not missing, mapped to its position among them, as #non_missing_codes gives it
+    def category_ranks
+      categories.reject { |category| DaruLite.missing?(category) }.each_with_index.to_h
+    end
 
-      rank
+    # The position of +category+ among the categories that are not missing, as #non_missing_codes gives it
+    def comparable_code(category, ranks = category_ranks)
+      ranks.fetch(category) do
+        raise ArgumentError, "Cannot compare with a value that is not a category: #{category.inspect}"
+      end
     end
 
     # Keeps +category+ as the base category, unless it is missing or no longer a category: then the first
@@ -1012,6 +1021,7 @@ module DaruLite
 
     # Maps the values as +old_to_new+ says, keeping the order of the categories and adding the new ones after
     def recode_categories(old_to_new)
+      old_to_new = old_to_new.to_h { |old, new| [canonical_value(old), new] }
       old_categories = categories
       data = to_a.map do |cat|
         old_to_new.include?(cat) ? old_to_new[cat] : cat
@@ -1157,6 +1167,7 @@ module DaruLite
     end
 
     def modify_category_at(pos, category)
+      category = canonical_value(category)
       unless @cat_hash.key?(category)
         assert_categories! [category]
         @cat_hash[category] = []

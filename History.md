@@ -1,4 +1,27 @@
 # Unreleased
+* Fixed `Vector#delete_at` and `#concat` on a category vector with a `CategoricalIndex` that repeats a label:
+  they left an index shorter than the values. `Vector#concat` on such an index overwrote a value instead of
+  appending one. Both keep the index's class and name
+* A category vector stores every NaN as `Float::NAN`, so `#count`, `#count_values`, `#include_values?`,
+  `#positions`, `#reject_values` and `#replace_values` find NaN values whichever NaN object they are given; each
+  NaN computed or parsed was its own key, which none of them found. `CategoricalIndex#include?`, `#pos` and `#[]`
+  find a NaN label the same way
+* `Index#add` and `MultiIndex#add` keep the index's name: `Index#add` on a named index
+  returned an unnamed one, and `MultiIndex#add` an unnamed `MultiIndex`
+* `#lt`, `#lteq`, `#mt`, `#mteq` (and `#<`, `#<=`, `#>`, `#>=`) of a category vector rank the other vector's values
+  by this vector's categories, and `#eq` and `#not_eq` compare values: they compared the codes of each vector's own
+  categories. Comparing with a vector that is not a category vector now works instead of raising `NoMethodError`
+* Fixed `Vector#sample_with_replacement` and `#sample_without_replacement` on a vector with a missing value: they
+  never drew one value and drew another twice as often, and without replacement could return a value twice
+* `DataFrame.new` with vectors that share one index and an `:index` of the same size relabels them with it: each
+  column kept its former index, so looking a value up by the frame's labels raised `IndexError`. With
+  `clone: false`, the relabelled columns are copies, so the caller's vectors keep their index
+* Fixed `DataFrame#[]=` on an empty DataFrame sharing the inserted vector's values, so that changing the column
+  changed the vector
+* `DataFrame#concat`, `#join` and `DataFrame.new` with a Hash that mixes vectors and arrays keep a category vector
+  one, with the categories of every source of the column: they made it a `Vector`
+* Deprecated `DataFrame#update`, which raised `NoMethodError` when `DaruLite.lazy_update` was set: it now does
+  nothing, and `DaruLite.lazy_update` has no effect
 * [Breaking change] Removed `DaruLite::Accessors::ArrayWrapper`. `Vector#data` now returns the Array of the
   vector's values: replace `vector.data.data` with `vector.data`. The wrapper's `mean`, `sum`, `product`, `max` and
   `min`, which skipped missing values, are gone with it: call them on the vector instead

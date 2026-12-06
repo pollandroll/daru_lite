@@ -10,7 +10,7 @@ module DaruLite
           # In all the trails, every item have the same probability
           # of been selected.
           def sample_with_replacement(sample = 1)
-            valid = include_values?(*DaruLite::MISSING_VALUES) ? reject_values(*DaruLite::MISSING_VALUES) : self
+            valid = valid_values
             vds = valid.size
             (0...sample).collect { valid[rand(vds)] }
           end
@@ -27,8 +27,14 @@ module DaruLite
 
           private
 
+          # The values that are not missing (nil or NaN), drawn by position: after #reject_values, the labels
+          # left would no longer be the positions 0...n
+          def valid_values
+            to_a.reject { |value| DaruLite.missing?(value) }
+          end
+
           def raw_sample_without_replacement(sample)
-            valid = include_values?(*DaruLite::MISSING_VALUES) ? reject_values(*DaruLite::MISSING_VALUES) : self
+            valid = valid_values
             raise ArgumentError, "Sample size couldn't be greater than n" if
               sample > valid.size
 

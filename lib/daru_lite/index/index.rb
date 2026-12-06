@@ -263,8 +263,9 @@ module DaruLite
       DaruLite::Index.new @keys, name: @name
     end
 
+    # The index with +indexes+ added at the end, of the same class and with the same name
     def add(*indexes)
-      DaruLite::Index.new(to_a + indexes)
+      self.class.from_labels(to_a + indexes).tap { |index| index.name = name if name }
     end
 
     # Takes a positional value and returns a new Index without the element at given position

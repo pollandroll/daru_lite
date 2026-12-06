@@ -414,13 +414,11 @@ module DaruLite
         end
     end
 
-    # Method for updating the metadata (i.e. missing value positions) of the
-    # after assingment/deletion etc. are complete. This is provided so that
-    # time is not wasted in creating the metadata for the vector each time
-    # assignment/deletion of elements is done. Updating data this way is called
-    # lazy loading. To set or unset lazy loading, see the .lazy_update= method.
+    # @deprecated Vectors update their metadata (the positions of missing values) as values change, so
+    # this does nothing, whatever DaruLite.lazy_update is.
     def update
-      @data.each(&:update) if DaruLite.lazy_update
+      DaruLite.deprecation_warning('DataFrame#update will be removed in a future release: it does nothing')
+      self
     end
 
     # Rename the DataFrame.
@@ -510,6 +508,23 @@ module DaruLite
       all_vectors = recursive_product(dfs)
       DaruLite::DataFrame.new all_vectors,
                               order: all_vectors.map(&:name)
+    end
+
+    # Turns back into a category vector each column whose +sources+ (a Hash from column name to the vectors its
+    # values come from) include one, for the operations that rebuild columns from values. The categories are
+    # those of every category source, the first one's first; the order flag, base category and coding scheme
+    # are the first one's.
+    # @api private
+    def restore_categories!(sources)
+      @vectors.to_a.each_with_index do |name, position|
+        categorical = Array(sources[name]).grep(DaruLite::CategoryVector)
+        next if categorical.empty?
+
+        vector = @data[position]
+        categories = categorical.flat_map(&:categories).uniq
+        @data[position] = categorical.first.build_like(vector.to_a, vector.index, name: vector.name, categories:)
+      end
+      self
     end
 
     private
@@ -612,7 +627,7 @@ module DaruLite
       name = coerce_name(name)
       vec =
         if vector.is_a?(DaruLite::Vector)
-          vector.build_like(vector.to_a, DaruLite::Index.new(vector.size), name: name)
+          copy_vector(vector, DaruLite::Index.new(vector.size)).tap { |copy| copy.name = name }
         else
           Vector.coerce(vector.to_a, name: name)
         end
@@ -795,15 +810,27 @@ module DaruLite
       clone = true unless index || vectors_have_same_index
 
       @index = deduce_index_from_vectors(index, source, vectors_have_same_index)
+      relabel = relabel_shared_index?(index, source, vectors_have_same_index)
 
       @data =
-        if !clone
+        if !clone && !relabel
           source.dup
         elsif vectors_have_same_index
-          source.map(&:dup)
+          source.map { |vector| copy_on_index(vector) }
         else
           source.zip(@vectors.to_a).map { |vector, name| reindex_vector(vector, name) }
         end
+    end
+
+    # True when vectors that share one index are given another one, of the same size: their values are then
+    # relabelled by position, so each vector carries the frame's index rather than its former one
+    def relabel_shared_index?(index, source, vectors_have_same_index)
+      !index.nil? && vectors_have_same_index && source.first.size == @index.size && source.first.index != @index
+    end
+
+    # A copy of +vector+ under @index, which every column shares, when the sizes match
+    def copy_on_index(vector)
+      vector.size == @index.size ? copy_vector(vector, @index) : vector.dup
     end
 
     def deduce_index_from_vectors(index, source, vectors_have_same_index)
@@ -855,12 +882,14 @@ module DaruLite
       clone = true unless index || vectors_have_same_index
 
       @index = deduce_index_from_vectors(index, source.values, vectors_have_same_index)
+      relabel = relabel_shared_index?(index, source.values, vectors_have_same_index)
 
       # MultiIndex#to_a is costly: compute the column labels once.
       names = @vectors.to_a
       columns = source_vectors_for(source, names)
 
-      if clone
+      # A relabelled vector is copied even with clone: false: changing its index would change the caller's
+      if clone || relabel
         @data = clone_vectors columns, names, vectors_have_same_index
       else
         # Shared vectors are stored as is (never renamed: they belong to the caller), ordered by
@@ -895,7 +924,7 @@ module DaruLite
         # avoids matching indexes of vectors if all the supplied vectors
         # have the same index.
         if vectors_have_same_index
-          column.dup.tap { |copy| copy.name = coerce_name(name) }
+          copy_on_index(column).tap { |copy| copy.name = coerce_name(name) }
         else
           reindex_vector(column, coerce_name(name))
         end
@@ -906,7 +935,14 @@ module DaruLite
       @index = Index.coerce(index || source.values[0].size)
 
       @vectors.each do |name|
-        @data << DaruLite::Vector.new(source[name].dup, name: coerce_name(name), index: @index)
+        column = source[name]
+        # A vector among the arrays keeps its kind, so a category vector stays one; it is read by position
+        @data <<
+          if column.is_a?(DaruLite::Vector)
+            column.build_like(column.to_a.dup, @index, name: coerce_name(name))
+          else
+            DaruLite::Vector.new(column.dup, name: coerce_name(name), index: @index)
+          end
       end
     end
 

@@ -292,6 +292,32 @@ describe DaruLite::DataFrame do
         expect(df[:c].object_id).to eq(c.object_id)
       end
 
+      it "relabels vectors that share one index with the given index" do
+        df = DaruLite::DataFrame.new(
+          { a: DaruLite::Vector.new([:x, :y, :z]), b: DaruLite::Vector.new([1, 2, 3]) }, index: [:p, :q, :r]
+        )
+
+        expect(df[:a].index).to eq(DaruLite::Index.new([:p, :q, :r]))
+        expect(df[:a][:q]).to eq(:y)
+        expect(df[:b][:r]).to eq(3)
+      end
+
+      it "relabels a copy of the caller's vectors when clone: false" do
+        a = DaruLite::Vector.new([1, 2])
+        df = DaruLite::DataFrame.new({ a: a }, index: [:p, :q], clone: false)
+
+        expect(df[:a][:q]).to eq(2)
+        expect(a.index).to eq(DaruLite::Index.new(2))
+      end
+
+      it "relabels vectors given in an Array that share one index" do
+        df = DaruLite::DataFrame.new(
+          [DaruLite::Vector.new([1, 2]), DaruLite::Vector.new([3, 4])], order: [:a, :b], index: [:p, :q]
+        )
+
+        expect(df[:b][:q]).to eq(4)
+      end
+
       it "does not rename the caller's vectors when clone: false" do
         v = DaruLite::Vector.new([1, 2, 3], name: :orig)
         DaruLite::DataFrame.new({ col: v }, clone: false)

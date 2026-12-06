@@ -189,7 +189,7 @@ module DaruLite
     end
 
     def add(*indexes)
-      DaruLite::MultiIndex.from_tuples(to_a + [indexes])
+      MultiIndex.from_tuples(to_a + [indexes]).tap { |index| index.name = name if name }
     end
 
     # Takes a positional value and returns a new Index without the element at given position
