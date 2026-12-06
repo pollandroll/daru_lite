@@ -212,6 +212,11 @@
   `Vector#covariance_sample` (`#covariance`) and `#covariance_population` follow the same rule: they centred each
   vector on the mean of all its own present values, did not skip NaN, and divided by the receiver's number of present
   values. The population covariance gives NaN when no position has both values
+* [Breaking change] Fixed `DataFrame#union` putting rows under the wrong labels when a label of both frames is not
+  the receiver's last one: the overwriting row came last but its label kept the receiver's position. The receiver's
+  rows whose label the other frame lacks now come first, then the other frame's rows, each under its own label.
+  `#union` no longer raises for a label repeated by a `CategoricalIndex`, when a single receiver row is kept, or when
+  the other frame has every label of a `MultiIndex`, and it keeps the receiver's index name
 
 # 0.5.0
 * [Breaking change] Removed `DateTimeIndex`, the date offsets and the `DaruLite::DAYS_OF_WEEK` and
