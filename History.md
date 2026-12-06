@@ -122,6 +122,11 @@
   scalar no longer calls `respond_to?` and `send` for each value
 * Faster `DataFrame#dup`, which no longer copies every vector twice and copies the row index once for all its
   vectors instead of once per vector
+* `DaruLite::Index` builds its label-to-position Hash (`#relation_hash`) on the first label lookup instead of in
+  `.new`, once for all its copies. Positional operations (`#at`, `#reorder`, `#key`, iterating, `DataFrame#row_at`,
+  `#head`, `#where`, `#filter_rows`, `#sort`...) never build it, and an index whose labels are its positions
+  (`0...n`) answers label lookups without it. `Index.new(1_000_000)` takes 8 MB and about 20 ms instead of 42 MB
+  and about 100 ms. An `Index` dumped with `Marshal` now holds its labels only; older dumps still load
 * Faster `DataFrame#sort!`, `#sort` and `#reorder_rows`, which reorder each vector's values without also reordering
   its index, and move a category vector's codes instead of decoding and re-encoding them
 * `Index#==` returns `true` straight away when both sides are the same object

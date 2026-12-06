@@ -347,7 +347,7 @@ module DaruLite
 
     # Freeze the stored key and its strings so a caller mutating its own key cannot corrupt the cache.
     def cache_key_for(key)
-      key.map { |k| k.is_a?(String) && !k.frozen? ? k.dup.freeze : k }.freeze
+      key.map { |k| frozen_label(k) }.freeze
     end
 
     def coerce_index

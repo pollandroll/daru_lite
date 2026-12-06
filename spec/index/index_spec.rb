@@ -82,6 +82,16 @@ describe DaruLite::Index do
       expect { DaruLite::Index.new 'foo' }.to raise_error ArgumentError
     end
 
+    it "keeps its String labels apart from the caller's" do
+      labels = [+'a', +'b']
+      idx = DaruLite::Index.new(labels)
+      labels.first << 'x'
+
+      expect(idx.to_a).to eq %w[a b]
+      expect(idx.to_a).to all(be_frozen)
+      expect(idx['a']).to eq 0
+    end
+
     it "accepts all sorts of objects for Indexing" do
       idx = DaruLite::Index.new [:a, 'a', :hello, '23', 23]
 
@@ -666,6 +676,13 @@ describe DaruLite::Index do
 
     it { is_expected.to eq(described_class.new([:c, :a])) }
     its(:name) { is_expected.to eq(:letters) }
+    it 'takes the positions as a Range' do
+      expect(index.reorder(1..2)).to eq(described_class.new([:b, :c]))
+    end
+
+    it 'takes the positions as an Enumerator' do
+      expect(index.reorder((0..2).reverse_each)).to eq(described_class.new([:c, :b, :a]))
+    end
   end
 
   describe '#add' do
@@ -727,5 +744,88 @@ describe DaruLite::Index do
     it { expect(idx == idx).to be true }
     it { expect(idx == DaruLite::Index.new(%i[a b c])).to be true }
     it { expect(idx == DaruLite::Index.new(%i[a c b])).to be false }
+    it { expect(DaruLite::Index.new(%i[a b a]) == DaruLite::Index.new(%i[a b a])).to be true }
+    it { expect(DaruLite::Index.new(%i[a b a]) == DaruLite::Index.new(%i[a b])).to be false }
+    it { expect(DaruLite::Index.new(%i[a b]) == DaruLite::Index.new(%i[a b a])).to be false }
+  end
+
+  describe 'label lookup' do
+    let(:idx) { DaruLite::Index.new(%w[a b c d]) }
+
+    it 'is not built with the index' do
+      expect(idx).not_to have_built_label_lookup
+    end
+
+    it 'is not built by positional operations' do
+      idx.at(1..2)
+      idx.at(0)
+      idx.reorder([3, 0])
+      idx.key(2)
+      idx.each { |label| label }
+      idx == DaruLite::Index.new(%w[a b c d])
+      idx.dup
+
+      expect(idx).not_to have_built_label_lookup
+    end
+
+    it 'is built on the first label lookup' do
+      expect(idx['c']).to eq 2
+      expect(idx).to have_built_label_lookup
+    end
+
+    it 'is built once for all copies, even ones made before it was built' do
+      copy = idx.dup
+      idx.pos('b')
+      expect(copy).to have_built_label_lookup
+      expect(idx.relation_hash).to be_frozen
+    end
+
+    it 'is never built for labels that are the positions' do
+      index = DaruLite::Index.new(4)
+      expect(index[2]).to eq 2
+      expect(index.pos(3, 0)).to eq [3, 0]
+      expect(index.include?(4)).to be false
+      expect(index.include?(1.0)).to be false
+      expect(index.slice(1, 2)).to eq [1, 2]
+
+      expect(index).not_to have_built_label_lookup
+    end
+
+    it 'finds out that labels given as an Array are the positions' do
+      index = DaruLite::Index.new(4).at(0..2)
+      expect(index.include?(2)).to be true
+      expect(index.include?(3)).to be false
+      expect(index).not_to have_built_label_lookup
+    end
+
+    it 'gives the same positions as the Hash for labels that are not the positions' do
+      index = DaruLite::Index.new([1, 0, 2])
+      expect(index.pos(0, 1, 2)).to eq [1, 0, 2]
+      expect(index.relation_hash).to eq(1 => 0, 0 => 1, 2 => 2)
+    end
+
+    context 'with repeated labels' do
+      let(:idx) { DaruLite::Index.new(%i[a b a]) }
+
+      it 'keeps each label once, at its first place, and finds it at its last position' do
+        expect(idx.to_a).to eq %i[a b]
+        expect(idx.size).to eq 2
+        expect(idx.relation_hash).to eq(a: 2, b: 1)
+        expect(idx[:a]).to eq 2
+      end
+    end
+  end
+
+  describe 'Marshal' do
+    let(:idx) { DaruLite::Index.new(%w[a b c]) }
+
+    it 'round-trips without building the label lookup' do
+      expect(Marshal.load(Marshal.dump(idx))).to eq idx
+      expect(idx).not_to have_built_label_lookup
+    end
+
+    it 'loads a dump that holds the whole Hash' do
+      expect(DaruLite::Index._load(Marshal.dump(relation_hash: { 'a' => 0, 'b' => 1 }))).to eq DaruLite::Index.new(%w[a b])
+    end
   end
 end

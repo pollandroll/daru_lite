@@ -22,6 +22,10 @@ shared_examples_for 'a sortable Vector' do |dtype|
     it "doesn't change dtype" do
       expect(vector_with_dtype.data.class).to eq arranged_vector.data.class
     end
+    it "takes the order as a Range or an Enumerator" do
+      expect(arranged_vector.reorder(1..2)).to eq DaruLite::Vector.new([3, 2], index: [:c, :b], dtype:)
+      expect(arranged_vector.reorder((0..3).reverse_each)).to eq DaruLite::Vector.new([1, 2, 3, 4], index: [:a, :b, :c, :d], dtype:)
+    end
   end
 
 

@@ -1831,6 +1831,24 @@ describe DaruLite::DataFrame do
     end
   end
 
+  describe 'row index label lookup' do
+    [nil, %w[r0 r1 r2 r3 r4 r5]].each do |labels|
+      context "with #{labels ? 'labels' : 'the default index'}" do
+        let(:df) { DaruLite::DataFrame.new({ a: [1, 2, 3, 4, 5, 6], b: %w[u v w x y z] }, index: labels) }
+
+        it 'is not built by filtering or slicing by position' do
+          results = [
+            df.row_at(1..3), df.row_at(0, 2), df.head(2), df.tail(2),
+            df.where(df[:a].gt(2)), df.filter_rows { |row| row[:a].even? }, df.filter(:row) { |row| row[:a].odd? },
+            df.sort([:b], ascending: false), df.dup, df[:a].at(1..2), df[:a].where(df[:a].lt(3))
+          ]
+
+          expect([df, *results].map(&:index)).to all(not_have_built_label_lookup)
+        end
+      end
+    end
+  end
+
   context "#by_single_key" do
     let(:df) { DaruLite::DataFrame.new(a: [1, 2, 3], b: [4, 5, 6] ) }
 

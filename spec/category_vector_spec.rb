@@ -552,6 +552,16 @@ describe DaruLite::CategoryVector do
       its(:'index.to_a') { is_expected.to eq %w[f e d c b a] }
     end
 
+    context 'order as an Enumerator' do
+      let(:dv) { DaruLite::Vector.new [3, 1, 2], index: %i[a b c], type: :category }
+
+      it 'reorders' do
+        dv.reorder!((0..2).reverse_each)
+        expect(dv.to_a).to eq [2, 1, 3]
+        expect(dv.index.to_a).to eq %i[c b a]
+      end
+    end
+
     context 'invalid order' do
       let(:dv) { DaruLite::Vector.new [1, 2, 3], type: :category }
 

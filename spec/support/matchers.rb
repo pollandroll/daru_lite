@@ -3,3 +3,12 @@ RSpec::Matchers.define :be_boolean do
     expect(actual.is_a?(TrueClass) || actual.is_a?(FalseClass)).to be true
   end
 end
+
+# Whether an Index has built its label-to-position Hash, which it does on the first label lookup that needs it
+RSpec::Matchers.define :have_built_label_lookup do
+  match do |index|
+    index.send(:label_positions).built?
+  end
+end
+
+RSpec::Matchers.define_negated_matcher :not_have_built_label_lookup, :have_built_label_lookup
