@@ -14,6 +14,16 @@ describe DaruLite::CategoricalIndex do
     end
   end
 
+  describe '.from_labels' do
+    it 'builds a CategoricalIndex of the labels, repeated ones included' do
+      expect(described_class.from_labels(keys)).to eq(described_class.new(keys))
+    end
+
+    it 'builds an empty CategoricalIndex from no labels' do
+      expect(described_class.from_labels([])).to eq(described_class.new([]))
+    end
+  end
+
   context "#pos" do
     context "when the category is non-numeric" do
       context "single category" do

@@ -114,6 +114,16 @@ describe DaruLite::MultiIndex do
     end
   end
 
+  describe '.from_labels' do
+    it 'builds a MultiIndex of the tuples' do
+      expect(described_class.from_labels(index_tuples)).to eq(index)
+    end
+
+    it 'cannot build one from no labels, as they give no levels' do
+      expect { described_class.from_labels([]) }.to raise_error(ArgumentError, 'Must specify at least one level')
+    end
+  end
+
   context '.try_from_tuples' do
     it 'creates MultiIndex, if there are tuples' do
       tuples = [

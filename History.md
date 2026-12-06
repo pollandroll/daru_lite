@@ -212,6 +212,11 @@
   `Vector#covariance_sample` (`#covariance`) and `#covariance_population` follow the same rule: they centred each
   vector on the mean of all its own present values, did not skip NaN, and divided by the receiver's number of present
   values. The population covariance gives NaN when no position has both values
+* [Breaking change] Fixed `DataFrame#union` putting rows under the wrong labels when a label of both frames is not
+  the receiver's last one: the overwriting row came last but its label kept the receiver's position. The receiver's
+  rows whose label the other frame lacks now come first, then the other frame's rows, each under its own label.
+  `#union` no longer raises for a label repeated by a `CategoricalIndex`, when a single receiver row is kept, or when
+  the other frame has every label of a `MultiIndex`, and it keeps the receiver's index name
 * Fixed `DataFrame#add_missing_vectors` raising `IndexError`, and `#symbolize_vectors!` raising `ArgumentError`, when
   a `CategoricalIndex` of vectors repeats a label: the result keeps every vector under a `CategoricalIndex`. With
   unique labels both still give a plain `Index`. `#symbolize_vectors!` no longer raises `ArgumentError` on an empty
