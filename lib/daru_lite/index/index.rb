@@ -357,6 +357,8 @@ module DaruLite
 
     # @raise [ArgumentError] when a position is given more than once: an Index cannot repeat a label
     def reorder(new_order)
+      # A Range or an Enumerator of positions works too
+      new_order = new_order.to_a
       return reorder_distinct(new_order) if instance_of?(Index) && distinct_positions?(new_order)
 
       index = self.class.new(new_order.map { |i| key(i) })

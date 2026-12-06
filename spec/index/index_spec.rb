@@ -676,6 +676,13 @@ describe DaruLite::Index do
 
     it { is_expected.to eq(described_class.new([:c, :a])) }
     its(:name) { is_expected.to eq(:letters) }
+    it 'takes the positions as a Range' do
+      expect(index.reorder(1..2)).to eq(described_class.new([:b, :c]))
+    end
+
+    it 'takes the positions as an Enumerator' do
+      expect(index.reorder((0..2).reverse_each)).to eq(described_class.new([:c, :b, :a]))
+    end
   end
 
   describe '#add' do
