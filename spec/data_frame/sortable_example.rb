@@ -297,6 +297,19 @@ shared_examples_for 'a sortable DataFrame' do
 
         expect(d.sort!([:a, :b], ascending: [true, false], handle_nils: true).index.to_a).to eq([2, 4, 0, 3, 1])
       end
+
+      it "raises what the by block raises on a nil when nils are not handled" do
+        d = DaruLite::DataFrame.new({b: ['aaa', 'aa', nil]})
+
+        expect { d.sort!([:b], by: { b: lambda { |b| b.length } }) }.to raise_error(NoMethodError)
+      end
+
+      it "raises what the by block raises on a value that is not nil, even when nils are handled" do
+        d = DaruLite::DataFrame.new({b: ['aaa', 'boom', nil]})
+        by = lambda { |b| b == 'boom' ? raise(ArgumentError, 'boom') : b.length }
+
+        expect { d.sort!([:b], by: { b: by }, handle_nils: true) }.to raise_error(ArgumentError, 'boom')
+      end
     end
 
     context DaruLite::MultiIndex do
@@ -370,6 +383,10 @@ shared_examples_for 'a sortable DataFrame' do
       it "sorts an ordered vector the same way" do
         df[:c].ordered = true
         expect(df.sort([:c])[:x].to_a).to eq [2, 5, 4, 1, 3, 6]
+      end
+
+      it "gives a by block the values, not their codes" do
+        expect(df.sort([:c], by: { c: lambda { |c| -c.ord if c.is_a?(String) } }, handle_nils: true)[:x].to_a).to eq [2, 5, 4, 1, 3, 6]
       end
     end
   end

@@ -80,10 +80,13 @@ module DaruLite
       # @option opts [Hash] :by (lambda{|a| a }) Specify attributes of objects to
       #   to be used for sorting, for each vector name in *order* as a hash of
       #   vector name and lambda expressions. In case a lambda for a vector is not
-      #   specified, the default will be used.
+      #   specified, the default will be used. The lambda is called once per row,
+      #   with the vector's value (a category vector's value, not its code).
       # @option opts [TrueClass,FalseClass,Array] :handle_nils (false) Handle nils
       #   automatically or not when a block is provided.
-      #   If set to True, nils will appear at top after sorting.
+      #   If set to True, nils will appear at top after sorting, and a lambda that
+      #   raises on a nil value gives nil for it. Any other error the lambda raises
+      #   is not rescued.
       #
       # @example Sort a dataframe with a vector sequence.
       #
@@ -190,33 +193,39 @@ module DaruLite
 
         key_columns = vector_order.zip(ascending, handle_nils).flat_map do |name, asc, handle_nil|
           by = by_blocks[name]
-          sort_key_columns sort_values(name), by, asc, handle_nil || !by
+          sort_key_columns sort_values(name, by), by, asc, handle_nil || !by
         end
 
         (0...nrows).sort_by { |position| key_columns.map { |column| column[position] } << position }
       end
 
-      # A category vector sorts by the order of its categories, its missing values as nil like in any vector
-      def sort_values(name)
+      # Without a by block, a category vector sorts by the order of its categories, its missing values as nil
+      # like in any vector. A by block gets the values themselves.
+      def sort_values(name, by)
         vector = @data[vector_position(name)]
-        vector.category? ? vector.non_missing_codes : vector.data
+        vector.category? && !by ? vector.non_missing_codes : vector.data
       end
 
       # Returns the key entries of one sort vector, as columns of one entry per row. When nils are handled,
       # a first column puts them before every other value, in ascending and descending order alike.
       def sort_key_columns(values, by, asc, handle_nil)
-        if by
-          values = values.map do |value|
-            by.call(value)
-          rescue StandardError
-            nil
-          end
-        end
+        values = sort_apply_by(values, by, handle_nil) if by
 
         columns = []
         columns << values.map { |value| value.nil? ? 0 : 1 } if handle_nil && values.include?(nil)
         columns << (asc ? values : sort_reverse(values))
         columns
+      end
+
+      # A by block that raises on a nil gives a nil key when nils are handled; any other error propagates
+      def sort_apply_by(values, by, handle_nil)
+        values.map do |value|
+          by.call(value)
+        rescue StandardError
+          raise unless value.nil? && handle_nil
+
+          nil
+        end
       end
 
       # Negating numbers reverses their order, and is much cheaper to compare than a DescendingKey

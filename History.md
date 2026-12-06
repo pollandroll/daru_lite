@@ -1,6 +1,12 @@
 # Unreleased
-* `DataFrame#sort` and `#sort!` are about 10 times faster on large frames: each row's sort key is built once
-  instead of on every comparison, so a `by:` block is now called once per row
+* [Breaking change] `DataFrame#sort` and `#sort!` no longer rescue every error a `by:` block raises: only an error
+  on a nil value is turned into a nil key, and only with `handle_nils: true`. A block that raises on any other
+  value, or on a nil without `handle_nils`, now raises instead of leaving those rows in a silent, arbitrary order
+* `DataFrame#sort` and `#sort!` give a `by:` block a category vector's values; it got their integer codes, so a
+  block like `->(s) { s.length }` raised, was rescued, and left the rows unsorted
+* `DataFrame#sort` and `#sort!` are several times faster on large frames (6 to 11 times in our benchmarks,
+  depending on the columns): each row's sort key is built once instead of on every comparison, so a `by:` block
+  is now called once per row
 * Fixed `Vector#delete_at` and `#concat` on a category vector with a `CategoricalIndex` that repeats a label:
   they left an index shorter than the values. `Vector#concat` on such an index overwrote a value instead of
   appending one. Both keep the index's class and name
