@@ -4,6 +4,21 @@ describe DaruLite::CategoricalIndex do
   let(:index) { described_class.new(keys) }
   let(:keys) { [:a, :b, :a, :a, :c] }
 
+  describe "#dup" do
+    subject { index.dup }
+
+    it { is_expected.to eq index }
+    it { is_expected.not_to equal index }
+
+    it "shares the category table" do
+      expect(subject.to_h).to equal index.to_h
+    end
+
+    it "keeps the category table frozen" do
+      expect { index.to_h[:a] << 9 }.to raise_error FrozenError
+    end
+  end
+
   describe "#to_a" do
     subject { index.to_a }
 

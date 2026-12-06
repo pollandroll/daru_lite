@@ -341,6 +341,60 @@ describe DaruLite::MultiIndex do
       expect(duplicate)          .to eq(index)
       expect(duplicate.object_id).to_not eq(index.object_id)
     end
+
+    it "shares the label arrays" do
+      index.dup.labels.zip(index.labels) { |copy, original| expect(copy).to equal(original) }
+    end
+
+    it "finds tuples like the original, before and after the original's lookups" do
+      before_lookup = index.dup
+      index.pos(:b, :two, :bar)
+      after_lookup = index.dup
+
+      [before_lookup, after_lookup].each do |copy|
+        expect(copy.pos(:b, :two, :bar)).to eq 5
+        expect(copy.pos(:a, :one)).to eq [0, 1]
+        expect(copy.include?([:c, :two, :foo])).to be true
+      end
+    end
+
+    it "leaves the original whole when a layer of the copy is removed" do
+      index.pos(:a, :one, :bar)
+      copy = index.dup
+      copy.remove_layer(0)
+
+      expect(index.width).to eq 3
+      expect(index.pos(:a, :one, :bar)).to eq 0
+      expect(index.to_a).to eq index_tuples
+    end
+
+    it "renames independently" do
+      named = described_class.from_tuples(index_tuples)
+      named.name = %w[x y z]
+      copy = named.dup
+      copy.name = %w[p q r]
+
+      expect(named.name).to eq %w[x y z]
+    end
+  end
+
+  context "full tuple lookups" do
+    it "finds no tuple whose components exist but were never indexed together" do
+      expect(index.include?([:a, :one, :foo])).to be false
+      expect { index.pos(:a, :one, :foo) }.to raise_error IndexError
+    end
+
+    it "keeps apart tuples made of the same level codes in another order" do
+      idx = described_class.from_tuples([[:a, :y], [:b, :x]])
+
+      expect(idx.pos(:a, :y)).to eq 0
+      expect(idx.pos(:b, :x)).to eq 1
+      expect(idx.include?([:a, :x])).to be false
+    end
+
+    it "finds a tuple whose component is a level value of another level only" do
+      expect(index.include?([:one, :a, :bar])).to be false
+    end
   end
 
   context "#inspect" do
