@@ -36,7 +36,10 @@
   Integer key). Rows come out in the same key order; rows that share a key now keep their order in their
   DataFrame instead of an arbitrary one
 * Fixed `DataFrame#join` with `indicator:` raising `NoMethodError` for an inner, left or right join that drops
-  unmatched rows, and with several `on:` vectors raising `NoMethodError` when a NaN key had to be compared
+  unmatched rows, and with several `on:` vectors raising `NoMethodError` when a later vector held NaN in keys that
+  an earlier vector already ordered. A NaN key next to another number in the same vector still raises
+* `DataFrame#join` matches a Rational or BigDecimal key with a Float key only when the Float is exactly that
+  number: `BigDecimal('0.1')` and `Rational(1, 10)` no longer match `0.1`, which is not exactly one tenth
 * [Breaking change] Removed `DaruLite::Accessors::ArrayWrapper`. `Vector#data` now returns the Array of the
   vector's values: replace `vector.data.data` with `vector.data`. The wrapper's `mean`, `sum`, `product`, `max` and
   `min`, which skipped missing values, are gone with it: call them on the vector instead

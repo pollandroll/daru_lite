@@ -8,9 +8,11 @@ module DaruLite
     # +values_at+. Rows come out in key order, nil keys first; rows that share a key keep their
     # order in their DataFrame, and matching rows come out left-major.
     #
-    # Keys match when they are equal with ==, except that a key holding nil never matches, and NaN
-    # only matches the very same NaN object.
-    class MergeFrame # rubocop:disable Metrics/ClassLength
+    # Keys match when they are eql? once their numbers are normalised, so that numbers that are ==
+    # match across classes (1, 1.0, Rational(1) and Complex(1, 0)), inside Array keys too. A
+    # Rational or BigDecimal matches a Float only when the Float is exactly that number. A key
+    # holding nil never matches, and NaN only matches the very same NaN object.
+    class MergeFrame
       LEFT_RIGHT_COMBINATIONS = {
         #       left   right
         inner: [false, false],
@@ -44,7 +46,7 @@ module DaruLite
       end
 
       def join
-        pair_rows(group_rows(@left_columns), group_rows(@right_columns))
+        pair_rows(group_rows(@left_columns, @left_size), group_rows(@right_columns, @right_size))
         build_frame
       end
 
@@ -100,14 +102,14 @@ module DaruLite
 
       # Key => positions of the rows with that key, in row order. A key is the value of the +on+
       # vector, or the Array of the values of the +on+ vectors when there are several.
-      def group_rows(columns)
+      def group_rows(columns, size)
         groups = {}
 
         if single_key?
           columns[on.first].each_with_index { |value, position| (groups[hash_key(value)] ||= []) << position }
         else
           key_columns = columns.values_at(*on)
-          key_columns.first.size.times do |position|
+          size.times do |position|
             (groups[key_columns.map { |column| hash_key(column[position]) }] ||= []) << position
           end
         end
@@ -115,13 +117,26 @@ module DaruLite
         groups
       end
 
-      # Keys match with ==, but Hash lookups use eql?: give numbers that are == the same Hash key,
-      # so that 1 matches 1.0.
+      # Hash lookups use eql?: give numbers that are == the same Hash key, so that 1 matches 1.0
       def hash_key(value)
-        return value if value.is_a?(Integer) || !value.is_a?(Numeric) || !value.real?
+        return value if value.is_a?(Integer)
+        return numeric_key(value) if value.is_a?(Numeric)
+        return value.map { |v| hash_key(v) } if value.is_a?(Array)
+
+        value
+      end
+
+      # An integral number becomes an Integer, any other one a Float when that is exactly the same
+      # number: a Float key that only approximates a Rational or BigDecimal would match its neighbours
+      def numeric_key(value)
+        return value.imaginary.zero? ? hash_key(value.real) : value unless value.real?
 
         float = value.to_f
-        float.finite? && value.to_i == value ? value.to_i : float
+        return float unless float.finite?
+        return value.to_i if value.to_i == value
+        return float if value.is_a?(Float) || float.to_r == value.to_r
+
+        value
       end
 
       # Merges the sorted keys of both sides into @left_positions and @right_positions, one entry

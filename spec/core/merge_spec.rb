@@ -174,6 +174,31 @@ describe DaruLite::DataFrame do
       expect(left.join(right, how: :inner, on: [:key])).to eq answer
     end
 
+    it "does not match Rational or BigDecimal keys that only round to the same Float" do
+      left = DaruLite::DataFrame.new({ key: [Rational(1, 3), BigDecimal('0.1000000000000000000001')], a: [1, 2] })
+      right = DaruLite::DataFrame.new({ key: [Rational(1, 3) + Rational(1, 10**30), BigDecimal('0.1')], b: [3, 4] })
+
+      expect(left.join(right, how: :inner, on: [:key]).nrows).to eq 0
+    end
+
+    it "matches Complex and Array keys that are == to the other side's" do
+      left = DaruLite::DataFrame.new({ key: [Complex(1, 0)], a: [:x] })
+      right = DaruLite::DataFrame.new({ key: [1], b: [:p] })
+      expect(left.join(right, how: :inner, on: [:key])[:b].to_a).to eq [:p]
+
+      left = DaruLite::DataFrame.new({ key: [[2]], a: [:y] })
+      right = DaruLite::DataFrame.new({ key: [[2.0]], b: [:q] })
+      expect(left.join(right, how: :inner, on: [:key])[:b].to_a).to eq [:q]
+    end
+
+    it "pairs every row with every row when :on is empty" do
+      right = DaruLite::DataFrame.new({ key: [7, 8], other: [:p, :q] })
+
+      joined = @left.join(right, how: :inner, on: [])
+      expect(joined.nrows).to eq 8
+      expect(joined[:other].to_a).to eq [:p, :q] * 4
+    end
+
     it "keeps the order of the rows that share a key" do
       left = DaruLite::DataFrame.new({ key: Array.new(40) { |i| i % 2 }, a: (0...40).to_a })
       right = DaruLite::DataFrame.new({ key: [1, 0], b: [:one, :zero] })
