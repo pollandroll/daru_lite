@@ -510,6 +510,14 @@ shared_examples_for 'a fetchable DataFrame' do
       it { expect { df.row_at(0, -3) }.to raise_error ArgumentError, /position 0 is given more than once/ }
     end
 
+    context "several positions" do
+      subject { df.row_at(0, 2) }
+
+      it "gives every column the frame's row index" do
+        subject.each_vector { |vector| expect(vector.index).to equal(subject.index) }
+      end
+    end
+
     context "row accessed by label" do
       subject { df.row[:r1] }
 

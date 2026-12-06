@@ -57,10 +57,10 @@ module DaruLite
         end
 
         # The rows of data_frame at positions, which may repeat, under new_index. Vectors keep their kind.
-        def df_at_positions(data_frame, positions, new_index)
+        def df_at_positions(data_frame, positions, new_index, name: nil)
           vecs = data_frame.map { |vector| slice_vector(vector, positions, new_index) }
 
-          DaruLite::DataFrame.new(vecs, order: data_frame.vectors, index: new_index, clone: false)
+          DaruLite::DataFrame.new(vecs, order: data_frame.vectors, index: new_index, name: name, clone: false)
         end
 
         def vector_where(dv, bool_array)

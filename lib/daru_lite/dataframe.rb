@@ -800,7 +800,7 @@ module DaruLite
         if !clone
           source.dup
         elsif vectors_have_same_index
-          source.map(&:dup)
+          copy_on_row_index(source)
         else
           source.zip(@vectors.to_a).map { |vector, name| reindex_vector(vector, name) }
         end
@@ -814,6 +814,19 @@ module DaruLite
       else
         DaruLite::Index.new(source.map { |vector| vector.index.to_a }.flatten.uniq.sort)
       end
+    end
+
+    # Copies of +vectors+, which share one set of labels, on the frame's row index when it has those labels,
+    # so the columns share one index instead of each keeping its own, as after #dup or #where
+    def copy_on_row_index(vectors)
+      return vectors.map(&:dup) unless vectors.first&.index == @index
+
+      vectors.map { |vector| copy_vector(vector, row_index_named(vector.index.name)) }
+    end
+
+    # The row index, or a copy of it that shares its tables, under +name+: a column keeps its index's name
+    def row_index_named(name)
+      name == @index.name ? @index : @index.dup.tap { |copy| copy.name = name }
     end
 
     # A copy of +vector+, of the same kind, aligned on @index by label, nil where the vector has no such label
@@ -891,15 +904,11 @@ module DaruLite
     # Each copy is named after its column label, so that extraction (df[:b], df[:a, :one]) returns
     # a vector named after its column whatever the source vector was called.
     def clone_vectors(columns, names, vectors_have_same_index)
-      columns.zip(names).map do |column, name|
-        # avoids matching indexes of vectors if all the supplied vectors
-        # have the same index.
-        if vectors_have_same_index
-          column.dup.tap { |copy| copy.name = coerce_name(name) }
-        else
-          reindex_vector(column, coerce_name(name))
-        end
-      end
+      names = names.map { |name| coerce_name(name) }
+      # Vectors that all have the same index need no matching by label
+      return columns.zip(names).map { |column, name| reindex_vector(column, name) } unless vectors_have_same_index
+
+      copy_on_row_index(columns).zip(names).map { |copy, name| copy.tap { copy.name = name } }
     end
 
     def initialize_from_hash_with_arrays(source, index, _opts)

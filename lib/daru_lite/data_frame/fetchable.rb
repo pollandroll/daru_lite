@@ -23,20 +23,13 @@ module DaruLite
       #   #   1   2   b
       #   #   2   3   c
       def row_at(*positions)
-        original_positions = positions
         positions = @index.normalize_positions(*positions)
 
         if positions.is_a? Integer
-          row = get_rows_for([positions])
+          row = get_row_at(positions)
           DaruLite::Vector.new(row, index: @vectors, name: @index.key(positions))
         else
-          new_rows = get_rows_for(original_positions)
-          DaruLite::DataFrame.new(
-            new_rows,
-            index: @index.reorder(positions),
-            order: @vectors,
-            name: @name
-          )
+          DaruLite::Core::Query.df_at_positions(self, positions, @index.reorder(positions), name: @name)
         end
       end
 
@@ -145,10 +138,10 @@ module DaruLite
 
         positions = @index.pos(*indexes)
         if positions.is_a? Numeric
-          row = get_rows_for([positions])
+          row = get_row_at(positions)
           row.first.is_a?(Array) ? row : [row]
         else
-          new_rows = get_rows_for(indexes, by_position: false)
+          new_rows = get_rows_for(indexes)
           indexes.map { |index| new_rows.map { |r| r[index] } }
         end
       end
@@ -249,32 +242,17 @@ module DaruLite
         positions = @index.pos(*indexes)
 
         if positions.is_a? Numeric
-          row = get_rows_for([positions])
+          row = get_row_at(positions)
           DaruLite::Vector.new row, index: @vectors, name: indexes.first
         else
-          new_rows = get_rows_for(indexes, by_position: false)
+          new_rows = get_rows_for(indexes)
           DaruLite::DataFrame.new new_rows, index: @index.subset(*indexes), order: @vectors
         end
       end
 
-      # @param keys [Array] can be an array of positions (if by_position is true) or indexes (if by_position if false)
-      # because of coercion by DaruLite::Vector#at and DaruLite::Vector#[], can return either an Array of
-      #   values (representing a row) or an array of Vectors (that can be seen as rows)
-      def get_rows_for(keys, by_position: true)
-        raise unless keys.is_a?(Array)
-
-        if by_position
-          return get_row_at(keys.first) if keys.size == 1 && keys.first.is_a?(Integer)
-
-          pos = keys
-          @data.map { |vector| vector.at(*pos) }
-        else
-          # TODO: for now (2018-07-27), it is different than using
-          #    get_rows_for(@index.pos(*keys))
-          #    because DaruLite::Vector#at and DaruLite::Vector#[] don't handle DaruLite::MultiIndex the same way
-          indexes = keys
-          @data.map { |vec| vec[*indexes] }
-        end
+      # Every column at the row labels +keys+, as a vector per column
+      def get_rows_for(keys)
+        @data.map { |vector| vector[*keys] }
       end
 
       # Fast path for a single row: skip Vector#at's per-call coercion and validation, which callers
