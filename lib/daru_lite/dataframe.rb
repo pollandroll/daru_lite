@@ -628,13 +628,14 @@ module DaruLite
       @data[@vectors[name]] = v
     end
 
+    # Keeps +name+ as the key: a MultiIndex needs the tuple, not its joined String
     def insert_vector_in_empty(name, vector)
-      name = coerce_name(name)
+      vector_name = coerce_name(name)
       vec =
         if vector.is_a?(DaruLite::Vector)
-          copy_vector(vector, DaruLite::Index.new(vector.size)).tap { |copy| copy.name = name }
+          copy_vector(vector, DaruLite::Index.new(vector.size)).tap { |copy| copy.name = vector_name }
         else
-          Vector.coerce(vector.to_a, name: name)
+          Vector.coerce(vector.to_a, name: vector_name)
         end
 
       @index = vec.index
