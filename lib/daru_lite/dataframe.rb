@@ -628,13 +628,15 @@ module DaruLite
       @data[@vectors[name]] = v
     end
 
+    # Names the vector after +name+ joined into one String, but stores it under +name+ itself, the tuple a MultiIndex
+    # needs
     def insert_vector_in_empty(name, vector)
-      name = coerce_name(name)
+      vector_name = coerce_name(name)
       vec =
         if vector.is_a?(DaruLite::Vector)
-          copy_vector(vector, DaruLite::Index.new(vector.size)).tap { |copy| copy.name = name }
+          copy_vector(vector, DaruLite::Index.new(vector.size)).tap { |copy| copy.name = vector_name }
         else
-          Vector.coerce(vector.to_a, name: name)
+          Vector.coerce(vector.to_a, name: vector_name)
         end
 
       @index = vec.index

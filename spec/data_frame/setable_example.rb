@@ -305,6 +305,13 @@ shared_examples_for 'a setable DataFrame' do
         expect(df_empty[:c, :one, :bar].name).to eq "conebar"
       end
 
+      it "adds a new tuple to an empty dataframe" do
+        df_empty = DaruLite::DataFrame.new([[]], order: DaruLite::MultiIndex.from_tuples([[:count, :base]]), index: [])
+        df_empty[:share, :base] = []
+
+        expect(df_empty.vectors.to_a).to eq([[:count, :base], [:share, :base]])
+      end
+
       context "with duplicate tuples" do
         let(:dup_df) do
           DaruLite::DataFrame.new(
