@@ -154,15 +154,7 @@ module DaruLite
       def sort!(vector_order, opts = {})
         raise ArgumentError, 'Required atleast one vector name' if vector_order.empty?
 
-        # To enable sorting with categorical data,
-        # map categories to integers preserving their order
-        old = convert_categorical_vectors vector_order
-        order = sort_positions vector_order, opts
-
-        # To reverse map mapping of categorical data to integers
-        restore_categorical_vectors old
-
-        reorder_rows_in_place!(order)
+        reorder_rows_in_place!(sort_positions(vector_order, opts))
       end
 
       # Non-destructive version of #sort!
@@ -180,23 +172,6 @@ module DaruLite
         self
       end
 
-      def convert_categorical_vectors(names)
-        names.filter_map do |n|
-          position = vector_position(n)
-          vector = @data[position]
-          next unless vector.category?
-
-          old = [position, vector]
-          # Missing values sort as nil, like in a non-category vector, whatever their category's position
-          @data[position] = DaruLite::Vector.new(vector.non_missing_codes)
-          old
-        end
-      end
-
-      def restore_categorical_vectors(old)
-        old.each { |position, vector| @data[position] = vector }
-      end
-
       # Wraps a value so that it compares in reverse, for a descending vector
       DescendingKey = Struct.new(:value) do
         def <=>(other)
@@ -211,13 +186,20 @@ module DaruLite
         ascending   = sort_coerce_boolean opts, :ascending, true, vector_order.size
         handle_nils = sort_coerce_boolean opts, :handle_nils, false, vector_order.size
 
-        key_columns = vector_order.each_with_index.flat_map do |name, i|
-          by = (opts[:by] || {})[name]
-          sort_key_columns @data[vector_position(name)].data, by, ascending[i], handle_nils[i] || !by
-        end
-        keys = Array.new(nrows) { |position| key_columns.map { |column| column[position] } << position }
+        by_blocks   = opts[:by] || {}
 
-        (0...nrows).sort_by { |position| keys[position] }
+        key_columns = vector_order.zip(ascending, handle_nils).flat_map do |name, asc, handle_nil|
+          by = by_blocks[name]
+          sort_key_columns sort_values(name), by, asc, handle_nil || !by
+        end
+
+        (0...nrows).sort_by { |position| key_columns.map { |column| column[position] } << position }
+      end
+
+      # A category vector sorts by the order of its categories, its missing values as nil like in any vector
+      def sort_values(name)
+        vector = @data[vector_position(name)]
+        vector.category? ? vector.non_missing_codes : vector.data
       end
 
       # Returns the key entries of one sort vector, as columns of one entry per row. When nils are handled,
@@ -234,6 +216,7 @@ module DaruLite
         columns = []
         columns << values.map { |value| value.nil? ? 0 : 1 } if handle_nil && values.include?(nil)
         columns << (asc ? values : sort_reverse(values))
+        columns
       end
 
       # Negating numbers reverses their order, and is much cheaper to compare than a DescendingKey
