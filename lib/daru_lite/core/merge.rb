@@ -1,6 +1,18 @@
 module DaruLite
   module Core
-    class MergeFrame # rubocop:disable Metrics/ClassLength
+    # Joins two DataFrames on the values of the +on+ vectors.
+    #
+    # Each side's rows are grouped by key in a Hash (key => row positions), the distinct keys of each
+    # side are sorted once, and the two sorted key lists are merged. That yields a list of
+    # (left position, right position) pairs, and each output column is then built with one
+    # +values_at+. Rows come out in key order, nil keys first; rows that share a key keep their
+    # order in their DataFrame, and matching rows come out left-major.
+    #
+    # Keys match when they are eql? once their numbers are normalised, so that numbers that are ==
+    # match across classes (1, 1.0, Rational(1) and Complex(1, 0)), inside Array keys too. A
+    # Rational or BigDecimal matches a Float only when the Float is exactly that number. A key
+    # holding nil never matches, and NaN only matches the very same NaN object.
+    class MergeFrame
       LEFT_RIGHT_COMBINATIONS = {
         #       left   right
         inner: [false, false],
@@ -9,15 +21,10 @@ module DaruLite
         outer: [true, true]
       }.freeze
 
+      # Stands for nil when the keys of both sides are compared: it sorts before any value
       class NilSorter
-        include Comparable
-
         def nil?
           true
-        end
-
-        def ==(_other)
-          false
         end
 
         def <=>(other)
@@ -25,44 +32,27 @@ module DaruLite
         end
       end
 
-      # quick-fix for issue #171
       def initialize(left_df, right_df, opts = {})
         init_opts(opts)
         validate_on!(left_df, right_df)
-        key_sanitizer = ->(h) { sanitize_merge_keys(h.values_at(*on)) }
 
-        @left = df_to_a(left_df)
-        @left.sort! { |a, b| safe_compare(a.values_at(*on), b.values_at(*on)) }
-        @left_key_values = @left.map(&key_sanitizer)
-
-        @right = df_to_a(right_df)
-        @right.sort! { |a, b| safe_compare(a.values_at(*on), b.values_at(*on)) }
-        @right_key_values = @right.map(&key_sanitizer)
+        @left_columns = left_df.to_h.transform_values(&:to_a)
+        @left_size = left_df.nrows
+        @right_columns = right_df.to_h.transform_values(&:to_a)
+        @right_size = right_df.nrows
 
         @left_keys, @right_keys = merge_keys(left_df, right_df, on)
         @column_sources = column_sources(left_df, right_df)
       end
 
       def join
-        res = []
-
-        until left.empty? && right.empty?
-          lkey = first_left_key
-          rkey = first_right_key
-
-          row(lkey, rkey).tap { |r| res << r if r }
-        end
-
-        DaruLite::DataFrame.new(res, order: dataframe_vector_names).restore_categories!(@column_sources)
+        pair_rows(group_rows(@left_columns, @left_size), group_rows(@right_columns, @right_size))
+        build_frame
       end
 
       private
 
-      attr_reader :on, :indicator,
-                  :left, :left_key_values, :keep_left, :left_keys,
-                  :right, :right_key_values, :keep_right, :right_keys
-
-      attr_accessor :merge_key
+      attr_reader :on, :indicator, :keep_left, :left_keys, :keep_right, :right_keys
 
       def init_opts(opts)
         @on = opts[:on]
@@ -86,17 +76,6 @@ module DaruLite
           raise ArgumentError, "Unrecognized join option: #{how}"
       end
 
-      def sanitize_merge_keys(merge_keys)
-        merge_keys.map { |v| v.nil? ? NilSorter.new : v }
-      end
-
-      def df_to_a(df)
-        # FIXME: much faster than "native" DataFrame#to_a. Should not be
-        h = df.to_h
-        keys = h.keys
-        h.values.map(&:to_a).transpose.map { |r| keys.zip(r).to_h }
-      end
-
       def merge_keys(df1, df2, on)
         duplicates =
           (df1.vectors.to_a + df2.vectors.to_a - on)
@@ -117,132 +96,162 @@ module DaruLite
         duplicates.include?(val) ? :"#{val}_#{num}" : val
       end
 
-      def row(lkey, rkey)
-        # simplecov:disable
-        # It's just an impossibility handler, can't be covered :)
-        raise 'Unexpected condition met during merge' if !lkey && !rkey
-
-        # simplecov:enable
-        if lkey == rkey
-          self.merge_key = lkey
-          add_indicator(merge_matching_rows, :both)
-        elsif !rkey || lt?(lkey, rkey)
-          add_indicator(left_row_missing_right, :left_only)
-        else # !lkey || lt?(rkey, lkey)
-          add_indicator(right_row_missing_left, :right_only)
-        end
+      def single_key?
+        on.size == 1
       end
 
-      def add_indicator(row, indicator_value)
-        return row unless indicator
+      # Key => positions of the rows with that key, in row order. A key is the value of the +on+
+      # vector, or the Array of the values of the +on+ vectors when there are several.
+      def group_rows(columns, size)
+        groups = {}
 
-        row[indicator] = indicator_value
-        row
-      end
-
-      def merge_matching_rows
-        if one_to_one_merge?
-          merge_rows(one_to_one_left_row, one_to_one_right_row)
-        elsif one_to_many_merge?
-          result = merge_rows(left.first, right.first)
-          one_to_many_shift
-          result
+        if single_key?
+          columns[on.first].each_with_index { |value, position| (groups[hash_key(value)] ||= []) << position }
         else
-          result = cartesian_product.shift
-          end_cartesian_product if cartesian_product.empty?
-          result
+          key_columns = columns.values_at(*on)
+          size.times do |position|
+            (groups[key_columns.map { |column| hash_key(column[position]) }] ||= []) << position
+          end
+        end
+
+        groups
+      end
+
+      # Hash lookups use eql?: give numbers that are == the same Hash key, so that 1 matches 1.0
+      def hash_key(value)
+        return value if value.is_a?(Integer)
+        return numeric_key(value) if value.is_a?(Numeric)
+        return value.map { |v| hash_key(v) } if value.is_a?(Array)
+
+        value
+      end
+
+      # An integral number becomes an Integer, any other one a Float when that is exactly the same
+      # number: a Float key that only approximates a Rational or BigDecimal would match its neighbours
+      def numeric_key(value)
+        return value.imaginary.zero? ? hash_key(value.real) : value unless value.real?
+
+        float = value.to_f
+        return float unless float.finite?
+        return value.to_i if value.to_i == value
+        return float if value.is_a?(Float) || float.to_r == value.to_r
+
+        value
+      end
+
+      # Merges the sorted keys of both sides into @left_positions and @right_positions, one entry
+      # per output row. A missing side gets a position past its last row, which values_at reads
+      # as nil.
+      def pair_rows(left_groups, right_groups)
+        lkeys = sort_keys(left_groups.keys)
+        rkeys = sort_keys(right_groups.keys)
+        @left_positions = []
+        @right_positions = []
+        li = ri = 0
+
+        while li < lkeys.size || ri < rkeys.size
+          side = next_side(lkeys, li, rkeys, ri)
+          add_rows(side, left_groups[lkeys[li]], right_groups[rkeys[ri]])
+          li += 1 unless side == :right
+          ri += 1 unless side == :left
         end
       end
 
-      def one_to_many_shift
-        shift_left = first_right_key != next_right_key
-        shift_right = first_left_key != next_left_key
-        one_to_one_left_row if shift_left
-        one_to_one_right_row if shift_right
+      # Which side the next key comes from: :both when the two next keys match
+      def next_side(lkeys, li, rkeys, ri)
+        return :left if ri == rkeys.size
+        return :right if li == lkeys.size
+        return :both if matching?(lkeys[li], rkeys[ri])
+
+        lt?(lkeys[li], rkeys[ri]) ? :left : :right
       end
 
-      def one_to_one_merge?
-        merge_key != next_left_key && merge_key != next_right_key
-      end
-
-      def one_to_many_merge?
-        !(merge_key == next_left_key && merge_key == next_right_key)
-      end
-
-      def one_to_one_left_row
-        left_key_values.shift
-        left.shift
-      end
-
-      def one_to_one_right_row
-        right_key_values.shift
-        right.shift
-      end
-
-      def left_row_missing_right
-        val = one_to_one_left_row
-        expand_row(val, left_keys) if keep_left
-      end
-
-      def right_row_missing_left
-        val = one_to_one_right_row
-        expand_row(val, right_keys) if keep_right
-      end
-
-      def lt?(k1, k2)
-        (k1 <=> k2) == -1
-      end
-
-      def merge_rows(lrow, rrow)
-        expand_row(lrow, left_keys).merge(right_keys.to_h { |from, to| [to, rrow[from]] })
-      end
-
-      def expand_row(row, renamings)
-        renamings
-          .to_h { |from, to| [to, row[from]] }
-          .merge(on.to_h { |col| [col, row[col]] })
-          .merge(indicator ? { indicator => nil } : {})
-      end
-
-      def first_right_key
-        right_key_values.first
-      end
-
-      def next_right_key
-        right_key_values[1]
-      end
-
-      def first_left_key
-        left_key_values.first
-      end
-
-      def next_left_key
-        left_key_values[1]
-      end
-
-      def left_rows_at_merge_key
-        left.take_while { |arr| sanitize_merge_keys(arr.values_at(*on)) == merge_key }
-      end
-
-      def right_rows_at_merge_key
-        right.take_while { |arr| sanitize_merge_keys(arr.values_at(*on)) == merge_key }
-      end
-
-      def cartesian_product
-        @cartesian_product ||= left_rows_at_merge_key.product(right_rows_at_merge_key).map do |left_row, right_row|
-          merge_rows(left_row, right_row)
+      def add_rows(side, lrows, rrows)
+        case side
+        when :both then add_matches(lrows, rrows)
+        when :left then append(lrows, Array.new(lrows.size, @right_size)) if keep_left
+        else append(Array.new(rrows.size, @left_size), rrows) if keep_right
         end
       end
 
-      def end_cartesian_product
-        left_size = left_rows_at_merge_key.size
-        left_key_values.shift(left_size)
-        left.shift(left_size)
+      # Left-major: each left row with every right row
+      def add_matches(lrows, rrows)
+        return append(lrows, Array.new(lrows.size, rrows.first)) if rrows.size == 1
 
-        right_size = right_rows_at_merge_key.size
-        right_key_values.shift(right_size)
-        right.shift(right_size)
-        @cartesian_product = nil
+        lrows.each { |lrow| append(Array.new(rrows.size, lrow), rrows) }
+      end
+
+      def append(left_positions, right_positions)
+        @left_positions.concat(left_positions)
+        @right_positions.concat(right_positions)
+      end
+
+      # Nil sorts first. The sort compares distinct keys, not rows. Nil keys are set apart so that
+      # one nil does not send every key to the slow comparator.
+      def sort_keys(keys)
+        return sort_values(keys) unless single_key?
+
+        nils, values = keys.partition(&:nil?)
+        nils + sort_values(values)
+      end
+
+      # Native sort, or the nil-aware comparator when the native one cannot compare the keys
+      # (nils in a key tuple); that raises the same error as comparing these keys always has.
+      def sort_values(values)
+        values.sort
+      rescue ArgumentError
+        values.sort { |a, b| safe_compare(as_tuple(a), as_tuple(b)) }
+      end
+
+      def as_tuple(key)
+        single_key? ? [key] : key
+      end
+
+      # Identity first, as Hash lookups do: the same NaN object matches itself
+      def matching?(lkey, rkey)
+        return !lkey.nil? && (lkey.equal?(rkey) || lkey.eql?(rkey)) if single_key?
+
+        !lkey.include?(nil) && lkey.eql?(rkey)
+      end
+
+      def lt?(lkey, rkey)
+        return lkey.nil? ? !rkey.nil? : !rkey.nil? && (lkey <=> rkey) == -1 if single_key?
+
+        (sanitize(lkey) <=> sanitize(rkey)) == -1
+      end
+
+      def sanitize(tuple)
+        tuple.map { |v| v.nil? ? NilSorter.new : v }
+      end
+
+      def build_frame
+        data = {}
+        left_keys.each { |from, to| data[to] = @left_columns[from].values_at(*@left_positions) }
+        on.each { |col| data[col] = key_values(col) }
+        right_keys.each { |from, to| data[to] = @right_columns[from].values_at(*@right_positions) }
+        data[indicator] = indicators if indicator
+
+        DaruLite::DataFrame.new(data, order: dataframe_vector_names).restore_categories!(@column_sources)
+      end
+
+      # A row takes its key from its left row, or from its right row when it has no left row
+      def key_values(col)
+        return @left_columns[col].values_at(*@left_positions) unless keep_right
+
+        positions = Array.new(@left_positions.size) do |i|
+          lpos = @left_positions[i]
+          lpos < @left_size ? lpos : @left_size + @right_positions[i]
+        end
+        (@left_columns[col] + @right_columns[col]).values_at(*positions)
+      end
+
+      def indicators
+        Array.new(@left_positions.size) do |i|
+          if @left_positions[i] == @left_size then :right_only
+          elsif @right_positions[i] == @right_size then :left_only
+          else :both
+          end
+        end
       end
 
       def validate_on!(left_df, right_df)
