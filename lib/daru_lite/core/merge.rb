@@ -19,17 +19,10 @@ module DaruLite
         outer: [true, true]
       }.freeze
 
-      # Stands for nil when the keys of both sides are compared: it sorts before any value and
-      # equals nothing, not even another nil.
+      # Stands for nil when the keys of both sides are compared: it sorts before any value
       class NilSorter
-        include Comparable
-
         def nil?
           true
-        end
-
-        def ==(_other)
-          false
         end
 
         def <=>(other)
@@ -51,11 +44,8 @@ module DaruLite
       end
 
       def join
-        left_groups = group_rows(@left_columns, @left_size)
-        right_groups = group_rows(@right_columns, @right_size)
-        pairs = pair_rows(left_groups, right_groups)
-
-        build_frame(*pairs).restore_categories!(@column_sources)
+        pair_rows(group_rows(@left_columns), group_rows(@right_columns))
+        build_frame
       end
 
       private
@@ -110,14 +100,14 @@ module DaruLite
 
       # Key => positions of the rows with that key, in row order. A key is the value of the +on+
       # vector, or the Array of the values of the +on+ vectors when there are several.
-      def group_rows(columns, size)
+      def group_rows(columns)
         groups = {}
 
         if single_key?
           columns[on.first].each_with_index { |value, position| (groups[hash_key(value)] ||= []) << position }
         else
           key_columns = columns.values_at(*on)
-          size.times do |position|
+          key_columns.first.size.times do |position|
             (groups[key_columns.map { |column| hash_key(column[position]) }] ||= []) << position
           end
         end
@@ -134,15 +124,14 @@ module DaruLite
         float.finite? && value.to_i == value ? value.to_i : float
       end
 
-      # Merges the sorted keys of both sides into [left positions, right positions, indicators],
-      # one entry per output row. A missing side gets a position past its last row, which
-      # values_at reads as nil.
+      # Merges the sorted keys of both sides into @left_positions and @right_positions, one entry
+      # per output row. A missing side gets a position past its last row, which values_at reads
+      # as nil.
       def pair_rows(left_groups, right_groups)
         lkeys = sort_keys(left_groups.keys)
         rkeys = sort_keys(right_groups.keys)
         @left_positions = []
         @right_positions = []
-        @indicators = indicator ? [] : nil
         li = ri = 0
 
         while li < lkeys.size || ri < rkeys.size
@@ -151,8 +140,6 @@ module DaruLite
           li += 1 unless side == :right
           ri += 1 unless side == :left
         end
-
-        [@left_positions, @right_positions, @indicators]
       end
 
       # Which side the next key comes from: :both when the two next keys match
@@ -167,47 +154,37 @@ module DaruLite
       def add_rows(side, lrows, rrows)
         case side
         when :both then add_matches(lrows, rrows)
-        when :left then add_left_only(lrows) if keep_left
-        else add_right_only(rrows) if keep_right
+        when :left then append(lrows, Array.new(lrows.size, @right_size)) if keep_left
+        else append(Array.new(rrows.size, @left_size), rrows) if keep_right
         end
       end
 
+      # Left-major: each left row with every right row
       def add_matches(lrows, rrows)
-        lrows.each do |lrow|
-          @left_positions.concat(Array.new(rrows.size, lrow))
-          @right_positions.concat(rrows)
-        end
-        @indicators&.concat(Array.new(lrows.size * rrows.size, :both))
+        return append(lrows, Array.new(lrows.size, rrows.first)) if rrows.size == 1
+
+        lrows.each { |lrow| append(Array.new(rrows.size, lrow), rrows) }
       end
 
-      def add_left_only(rows)
-        @left_positions.concat(rows)
-        @right_positions.concat(Array.new(rows.size, @right_size))
-        @indicators&.concat(Array.new(rows.size, :left_only))
+      def append(left_positions, right_positions)
+        @left_positions.concat(left_positions)
+        @right_positions.concat(right_positions)
       end
 
-      def add_right_only(rows)
-        @left_positions.concat(Array.new(rows.size, @left_size))
-        @right_positions.concat(rows)
-        @indicators&.concat(Array.new(rows.size, :right_only))
-      end
-
-      # Nil sorts first. The sort compares distinct keys, not rows.
+      # Nil sorts first. The sort compares distinct keys, not rows. Nil keys are set apart so that
+      # one nil does not send every key to the slow comparator.
       def sort_keys(keys)
-        if single_key?
-          nils, values = keys.partition(&:nil?)
-          nils + sort_values(values)
-        elsif keys.any? { |key| key.include?(nil) }
-          keys.sort { |a, b| safe_compare(a, b) }
-        else
-          sort_values(keys)
-        end
+        return sort_values(keys) unless single_key?
+
+        nils, values = keys.partition(&:nil?)
+        nils + sort_values(values)
       end
 
+      # Native sort, or the nil-aware comparator when the native one cannot compare the keys
+      # (nils in a key tuple); that raises the same error as comparing these keys always has.
       def sort_values(values)
         values.sort
       rescue ArgumentError
-        # Raises the same error as comparing these keys always has
         values.sort { |a, b| safe_compare(as_tuple(a), as_tuple(b)) }
       end
 
@@ -215,41 +192,50 @@ module DaruLite
         single_key? ? [key] : key
       end
 
+      # Identity first, as Hash lookups do: the same NaN object matches itself
       def matching?(lkey, rkey)
-        tuple = as_tuple(lkey)
-        return false if tuple.include?(nil)
+        return !lkey.nil? && (lkey.equal?(rkey) || lkey.eql?(rkey)) if single_key?
 
-        # Array#eql? compares identity first, as Hash lookups do: the same NaN object matches itself
-        tuple.eql?(as_tuple(rkey))
+        !lkey.include?(nil) && lkey.eql?(rkey)
       end
 
       def lt?(lkey, rkey)
+        return lkey.nil? ? !rkey.nil? : !rkey.nil? && (lkey <=> rkey) == -1 if single_key?
+
         (sanitize(lkey) <=> sanitize(rkey)) == -1
       end
 
-      def sanitize(key)
-        as_tuple(key).map { |v| v.nil? ? NilSorter.new : v }
+      def sanitize(tuple)
+        tuple.map { |v| v.nil? ? NilSorter.new : v }
       end
 
-      def build_frame(left_positions, right_positions, indicators)
-        names = dataframe_vector_names
-        return DaruLite::DataFrame.new([], order: names) if left_positions.empty?
-
+      def build_frame
         data = {}
-        left_keys.each { |from, to| data[to] = @left_columns[from].values_at(*left_positions) }
-        on_positions = key_positions(left_positions, right_positions)
-        on.each { |col| data[col] = (@left_columns[col] + @right_columns[col]).values_at(*on_positions) }
-        right_keys.each { |from, to| data[to] = @right_columns[from].values_at(*right_positions) }
+        left_keys.each { |from, to| data[to] = @left_columns[from].values_at(*@left_positions) }
+        on.each { |col| data[col] = key_values(col) }
+        right_keys.each { |from, to| data[to] = @right_columns[from].values_at(*@right_positions) }
         data[indicator] = indicators if indicator
 
-        DaruLite::DataFrame.new(data, order: names)
+        DaruLite::DataFrame.new(data, order: dataframe_vector_names).restore_categories!(@column_sources)
       end
 
-      # Positions in the left key column followed by the right one: a row takes its key from the
-      # left side, or from the right side when it has no left row.
-      def key_positions(left_positions, right_positions)
-        left_positions.each_with_index.map do |lpos, i|
-          lpos < @left_size ? lpos : @left_size + right_positions[i]
+      # A row takes its key from its left row, or from its right row when it has no left row
+      def key_values(col)
+        return @left_columns[col].values_at(*@left_positions) unless keep_right
+
+        positions = Array.new(@left_positions.size) do |i|
+          lpos = @left_positions[i]
+          lpos < @left_size ? lpos : @left_size + @right_positions[i]
+        end
+        (@left_columns[col] + @right_columns[col]).values_at(*positions)
+      end
+
+      def indicators
+        Array.new(@left_positions.size) do |i|
+          if @left_positions[i] == @left_size then :right_only
+          elsif @right_positions[i] == @right_size then :left_only
+          else :both
+          end
         end
       end
 
