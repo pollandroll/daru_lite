@@ -283,6 +283,20 @@ shared_examples_for 'a sortable DataFrame' do
           index: [1, 2, 4, 5, 0, 3])
         )
       end
+
+      it "calls the by block once per row" do
+        calls = []
+        df.sort!([:a, :c], by: { c: lambda { |c| calls << c; c.size } }, ascending: [true, false])
+
+        expect(calls).to match_array(['a','aa','aaa','aaaa','aaaaa','aaaaaa'])
+        expect(df[:c].to_a).to eq(['aaa','aa','aaaaaa','aaaaa','a','aaaa'])
+      end
+
+      it "sorts strings in descending order after a tie" do
+        d = DaruLite::DataFrame.new({a: [1,2,1,2,1], b: ['x','y','z',nil,'y']})
+
+        expect(d.sort!([:a, :b], ascending: [true, false], handle_nils: true).index.to_a).to eq([2, 4, 0, 3, 1])
+      end
     end
 
     context DaruLite::MultiIndex do

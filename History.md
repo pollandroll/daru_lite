@@ -1,4 +1,6 @@
 # Unreleased
+* `DataFrame#sort` and `#sort!` are about 10 times faster on large frames: each row's sort key is built once
+  instead of on every comparison, so a `by:` block is now called once per row
 * [Breaking change] Removed `DaruLite::Accessors::ArrayWrapper`. `Vector#data` now returns the Array of the
   vector's values: replace `vector.data.data` with `vector.data`. The wrapper's `mean`, `sum`, `product`, `max` and
   `min`, which skipped missing values, are gone with it: call them on the vector instead

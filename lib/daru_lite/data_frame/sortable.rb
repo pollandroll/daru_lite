@@ -157,9 +157,7 @@ module DaruLite
         # To enable sorting with categorical data,
         # map categories to integers preserving their order
         old = convert_categorical_vectors vector_order
-        block = sort_prepare_block vector_order, opts
-
-        order = @index.size.times.sort(&block)
+        order = sort_positions vector_order, opts
 
         # To reverse map mapping of categorical data to integers
         restore_categorical_vectors old
@@ -199,32 +197,51 @@ module DaruLite
         old.each { |position, vector| @data[position] = vector }
       end
 
-      def sort_build_row(vector_locs, by_blocks, ascending, handle_nils, r1, r2) # rubocop:disable  Metrics/ParameterLists
-        # Create an array to be used for comparison of two rows in sorting
-        vector_locs
-          .zip(by_blocks, ascending, handle_nils)
-          .map do |vector_loc, by, asc, handle_nil|
-          value = @data[vector_loc].data[asc ? r1 : r2]
-
-          if by
-            value = begin
-              by.call(value)
-            rescue StandardError
-              nil
-            end
-          end
-
-          sort_handle_nils value, asc, handle_nil || !by
+      # Wraps a value so that it compares in reverse, for a descending vector
+      DescendingKey = Struct.new(:value) do
+        def <=>(other)
+          other.value <=> value
         end
       end
+      private_constant :DescendingKey
 
-      def sort_handle_nils(value, asc, handle_nil)
-        if !handle_nil
-          value
-        elsif asc
-          [value.nil? ? 0 : 1, value]
+      # Returns the row positions in sorted order. Every row's key is built once, then compared as an
+      # Array: one or two entries per sort vector, then the row position, so that ties keep their order.
+      def sort_positions(vector_order, opts)
+        ascending   = sort_coerce_boolean opts, :ascending, true, vector_order.size
+        handle_nils = sort_coerce_boolean opts, :handle_nils, false, vector_order.size
+
+        key_columns = vector_order.each_with_index.flat_map do |name, i|
+          by = (opts[:by] || {})[name]
+          sort_key_columns @data[vector_position(name)].data, by, ascending[i], handle_nils[i] || !by
+        end
+        keys = Array.new(nrows) { |position| key_columns.map { |column| column[position] } << position }
+
+        (0...nrows).sort_by { |position| keys[position] }
+      end
+
+      # Returns the key entries of one sort vector, as columns of one entry per row. When nils are handled,
+      # a first column puts them before every other value, in ascending and descending order alike.
+      def sort_key_columns(values, by, asc, handle_nil)
+        if by
+          values = values.map do |value|
+            by.call(value)
+          rescue StandardError
+            nil
+          end
+        end
+
+        columns = []
+        columns << values.map { |value| value.nil? ? 0 : 1 } if handle_nil && values.include?(nil)
+        columns << (asc ? values : sort_reverse(values))
+      end
+
+      # Negating numbers reverses their order, and is much cheaper to compare than a DescendingKey
+      def sort_reverse(values)
+        if values.all? { |value| value.nil? || value.is_a?(Integer) || value.is_a?(Float) }
+          values.map { |value| value && -value }
         else
-          [value.nil? ? 1 : 0, value]
+          values.map { |value| DescendingKey.new(value) }
         end
       end
 
@@ -242,25 +259,6 @@ module DaruLite
           val
         else
           raise ArgumentError, "Can't coerce #{symbol} from #{val.class} to boolean option"
-        end
-      end
-
-      def sort_prepare_block(vector_order, opts)
-        ascending   = sort_coerce_boolean opts, :ascending, true, vector_order.size
-        handle_nils = sort_coerce_boolean opts, :handle_nils, false, vector_order.size
-
-        by_blocks = vector_order.map { |v| (opts[:by] || {})[v] }
-        vector_locs = vector_order.map { |v| vector_position(v) }
-
-        lambda do |index1, index2|
-          # Build left and right array to compare two rows
-          left  = sort_build_row vector_locs, by_blocks, ascending, handle_nils, index1, index2
-          right = sort_build_row vector_locs, by_blocks, ascending, handle_nils, index2, index1
-
-          # Resolve conflict by Index if all attributes are same
-          left  << index1
-          right << index2
-          left <=> right
         end
       end
     end
