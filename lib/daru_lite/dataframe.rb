@@ -821,7 +821,12 @@ module DaruLite
     def copy_on_row_index(vectors)
       return vectors.map(&:dup) unless vectors.first&.index == @index
 
-      vectors.map { |vector| copy_vector(vector, @index) }
+      vectors.map { |vector| copy_vector(vector, row_index_named(vector.index.name)) }
+    end
+
+    # The row index, or a copy of it that shares its tables, under +name+: a column keeps its index's name
+    def row_index_named(name)
+      name == @index.name ? @index : @index.dup.tap { |copy| copy.name = name }
     end
 
     # A copy of +vector+, of the same kind, aligned on @index by label, nil where the vector has no such label

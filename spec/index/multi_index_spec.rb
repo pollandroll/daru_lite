@@ -1010,6 +1010,14 @@ describe DaruLite::MultiIndex do
       DaruLite::MultiIndex.from_tuples([[:a, :one], [:a, :two], [:b, :one]]).tap { |i| i.name = %i[l1 l2] }
     end
 
+    [[2, 0], []].each do |positions|
+      it "leaves the original's names alone when a layer of the result for #{positions} is removed" do
+        index.reorder(positions).remove_layer(0)
+
+        expect(index.name).to eq %i[l1 l2]
+      end
+    end
+
     context 'with positions' do
       subject { index.reorder([2, 0]) }
 

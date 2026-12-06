@@ -202,11 +202,12 @@ module DaruLite
       reorder(positions)
     end
 
+    # The new index gets its own name array, which #remove_layer deletes from
     def reorder(new_order)
       # MultiIndex.from_tuples cannot build an empty index: keep the levels, with no labels
-      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }, name: name) if new_order.empty?
+      return MultiIndex.new(levels: levels, labels: Array.new(width) { [] }, name: name&.dup) if new_order.empty?
 
-      MultiIndex.from_tuples(tuples_at(new_order)).tap { |index| index.name = name if name }
+      MultiIndex.from_tuples(tuples_at(new_order)).tap { |index| index.name = name.dup if name }
     end
 
     def try_retrieve_from_integer(int)

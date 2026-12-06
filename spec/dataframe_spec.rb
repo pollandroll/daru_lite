@@ -302,6 +302,18 @@ describe DaruLite::DataFrame do
         end
       end
 
+      it "keeps the index name of each copied vector" do
+        a = DaruLite::Vector.new([1, 2, 3], index: DaruLite::Index.new(%i[x y z], name: :rows))
+        b = DaruLite::Vector.new([4, 5, 6], index: DaruLite::Index.new(%i[x y z], name: :other))
+
+        [{ a: a, b: b }, [a, b]].each do |source|
+          df = DaruLite::DataFrame.new(source, order: %i[a b])
+          expect(df[:a].index.name).to eq :rows
+          expect(df[:b].index.name).to eq :other
+          expect(df[:b].index.relation_hash).to equal df.index.relation_hash
+        end
+      end
+
       it "does not rename the caller's vectors when clone: false" do
         v = DaruLite::Vector.new([1, 2, 3], name: :orig)
         DaruLite::DataFrame.new({ col: v }, clone: false)
