@@ -4,6 +4,14 @@ describe DaruLite::CategoricalIndex do
   let(:index) { described_class.new(keys) }
   let(:keys) { [:a, :b, :a, :a, :c] }
 
+  describe ".new" do
+    it "reads a vector's values by position, not by its labels" do
+      index = described_class.new(DaruLite::Vector.new(%w[x y x], index: %i[p q r]))
+
+      expect(index.to_h).to eq('x' => [0, 2], 'y' => [1])
+    end
+  end
+
   describe "#dup" do
     subject { index.dup }
 
