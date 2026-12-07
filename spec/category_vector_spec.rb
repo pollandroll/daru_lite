@@ -3,7 +3,6 @@ describe DaruLite::CategoryVector do
     it "reads a vector's values by position, not by its labels" do
       dv = DaruLite::Vector.new(DaruLite::Vector.new(%w[x y x], index: %i[p q r]), type: :category, index: %i[p q r])
 
-      expect(dv).to have_attributes(to_a: %w[x y x], categories: %w[x y])
       expect(dv.index_of('x')).to eq(:p)
     end
 

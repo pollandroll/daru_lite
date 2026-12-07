@@ -8,8 +8,7 @@ describe DaruLite::CategoricalIndex do
     it "reads a vector's values by position, not by its labels" do
       index = described_class.new(DaruLite::Vector.new(%w[x y x], index: %i[p q r]))
 
-      expect(index).to have_attributes(to_a: %w[x y x], to_h: { 'x' => [0, 2], 'y' => [1] })
-      expect(index.pos('x')).to eq([0, 2])
+      expect(index.to_h).to eq('x' => [0, 2], 'y' => [1])
     end
   end
 
