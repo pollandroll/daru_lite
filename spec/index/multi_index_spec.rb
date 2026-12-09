@@ -737,13 +737,11 @@ describe DaruLite::MultiIndex do
     end
 
     context "an incomplete tuple" do
-      it "gives the positions of the tuples it starts, in order" do
-        expect([sparse.pos(:b), sparse.pos(:b, :two), sparse.pos([:b, :two])]).to eq([[1, 2], [1, 2], [1, 2]])
-      end
-
-      it "gives an Array even for a single match" do
-        expect([sparse.pos(:a), sparse.pos(:a, :one)]).to eq([[0], [0]])
-      end
+      it { expect(sparse.pos(:b)).to eq [1, 2] }
+      it { expect(sparse.pos(:b, :two)).to eq [1, 2] }
+      it { expect(sparse.pos([:b, :two])).to eq [1, 2] }
+      it { expect(sparse.pos(:a)).to eq [0] }
+      it { expect(sparse.pos(:a, :one)).to eq [0] }
 
       it "gives the same positions on repeated calls, each in its own Array" do
         sparse.pos(:b) << 99
@@ -761,6 +759,24 @@ describe DaruLite::MultiIndex do
 
     context "no index" do
       it { expect(idx.pos).to eq [] }
+    end
+
+    context "a tuple followed by a value that is not one" do
+      it { expect { sparse.pos([:a, :one, :bar], nil) }.to raise_error(IndexError) }
+      it { expect(sparse.valid?([:a, :one, :bar], nil)).to be false }
+    end
+
+    context "a Range inside an Array" do
+      it { expect { sparse.pos([5..9]) }.to raise_error(IndexError) }
+      it { expect { sparse.pos([0..]) }.to raise_error(IndexError) }
+      it { expect(sparse.valid?([5..9])).to be false }
+    end
+
+    context "an Array as a level value" do
+      let(:nested) { described_class.from_tuples([[[:a, :b], :x], [:c, :y], [[:a, :b], :x]]) }
+
+      it { expect(nested.pos([[:a, :b], :x])).to eq [0, 2] }
+      it { expect(nested.pos([:c, :y])).to eq 1 }
     end
 
     # TODO: Add specs for IndexError

@@ -18,7 +18,11 @@
   index of the matching tuples
 * `MultiIndex#pos` and `#valid?` no longer build that index to throw it away when a key matches several tuples.
   For a key matching 45 tuples out of 2,000, `#pos` takes 0.5 µs instead of 73 µs, `vector[key] = value` 1.7 µs
-  instead of 73 µs, and `df.row[key] = values` on 4 vectors 12 µs instead of 660 µs
+  instead of 73 µs, and `df.row[key] = values` on 4 vectors 12 µs instead of 660 µs. `#[]` builds its index
+  from one read of the labels instead of one per tuple: 38 µs instead of 72 µs for that key. With a Range
+  inside an Array, such as `pos([5..9])`, `#pos` raises `IndexError` and `#valid?` is false; they raised
+  `TypeError` or `ArgumentError`, and never returned for an endless Range. `#pos` finds a tuple the index
+  repeats when one of its values is an Array; it raised `IndexError`
 * [Breaking change] `Vector.new` keeps a copy of the index of a Vector it is built from;
   it numbered the values from 0. An `index:` still relabels the values by position. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values

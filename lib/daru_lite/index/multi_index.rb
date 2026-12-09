@@ -132,13 +132,7 @@ module DaruLite
         retrieve_from_tuples(*key)
       else
         key.flatten!
-        if key[0].is_a?(Range)
-          retrieve_from_range(key[0])
-        elsif key[0].is_a?(Integer) && key.size == 1
-          try_retrieve_from_integer(key[0])
-        else
-          retrieve_from_tuple(key)
-        end
+        key[0].is_a?(Range) ? retrieve_from_range(key[0]) : retrieve_from_tuple(key)
       end
     end
 
@@ -172,17 +166,12 @@ module DaruLite
       key_positions(indexes)
     end
 
-    # The position or positions of one key, given as a tuple or as its values one by one: what #[]
-    # finds for it, without the index #[] builds of several positions
+    # The position or positions of one key, given as a tuple or as its values one by one
     def key_positions(indexes)
       return [] if indexes.empty?
 
       first = indexes.first
-      key = indexes.one? && first.is_a?(Array) && first.length > 1 ? first : indexes.flatten
-      # A lone Integer that is no value of the first level is a position, as in #[]
-      return key[0] if key.size == 1 && key[0].is_a?(Integer) && !@levels[0].key?(key[0])
-
-      locate(key)
+      locate(indexes.size == 1 && first.is_a?(Array) && first.length > 1 ? first : indexes.flatten)
     end
 
     def subset(*indexes)
@@ -220,7 +209,7 @@ module DaruLite
     end
 
     def try_retrieve_from_integer(int)
-      @levels[0].key?(int) ? retrieve_from_tuple([int]) : int
+      retrieve_from_tuple([int])
     end
 
     def retrieve_from_range(range)
@@ -233,8 +222,8 @@ module DaruLite
     end
 
     # Return every integer position whose tuple matches the (possibly partial) key.
-    # Unlike #retrieve_from_tuple, the return type is always an Array of positions,
-    # even when a full tuple is duplicated across several positions.
+    # Unlike #pos, the return type is always an Array of positions, even for a full tuple
+    # held once, and it is empty when no tuple matches.
     #
     # @param key [Array] a full or left-anchored partial tuple
     # @return [Array<Integer>] matching positions, in ascending order
@@ -251,10 +240,12 @@ module DaruLite
       found.is_a?(Integer) ? found : multi_index_from_multiple_selections(found)
     end
 
-    # The position of a full tuple the index holds once; otherwise the positions of the tuples a
-    # partial key starts, or of a tuple the index repeats. #pos returns them as they are and #[]
-    # makes an index of the positions.
+    # An Integer for a full tuple the index holds once, otherwise an Array of positions: those of the
+    # tuples a partial key starts, or of a tuple the index repeats. Raises IndexError when no tuple matches.
     def locate(key)
+      # A lone Integer that is no value of the first level is a position
+      return key[0] if key.size == 1 && key[0].is_a?(Integer) && !@levels[0].key?(key[0])
+
       chosen = positions_for(key)
 
       # Every level component existed individually but no tuple matches the full combination
@@ -265,7 +256,7 @@ module DaruLite
     end
 
     def multi_index_from_multiple_selections(chosen)
-      MultiIndex.from_tuples(chosen.map { |e| key(e) })
+      MultiIndex.from_tuples(tuples_at(chosen))
     end
 
     def remove_layer(layer_index)
