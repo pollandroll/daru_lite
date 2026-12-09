@@ -736,6 +736,33 @@ describe DaruLite::MultiIndex do
       it { expect(idx.pos(0..1)).to eq [0, 1] }
     end
 
+    context "an incomplete tuple" do
+      it "gives the positions of the tuples it starts, in order" do
+        expect([sparse.pos(:b), sparse.pos(:b, :two), sparse.pos([:b, :two])]).to eq([[1, 2], [1, 2], [1, 2]])
+      end
+
+      it "gives an Array even for a single match" do
+        expect([sparse.pos(:a), sparse.pos(:a, :one)]).to eq([[0], [0]])
+      end
+
+      it "gives the same positions on repeated calls, each in its own Array" do
+        sparse.pos(:b) << 99
+
+        expect(sparse.pos(:b)).to eq([1, 2])
+      end
+    end
+
+    context "an Integer inside an Array" do
+      let(:numbered) { described_class.from_tuples([[7, :x], [:a, :y], [7, :z]]) }
+
+      it { expect(numbered.pos([7])).to eq [0, 2] }
+      it { expect(numbered.pos([1])).to eq 1 }
+    end
+
+    context "no index" do
+      it { expect(idx.pos).to eq [] }
+    end
+
     # TODO: Add specs for IndexError
   end
 

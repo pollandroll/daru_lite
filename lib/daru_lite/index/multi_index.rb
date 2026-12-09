@@ -169,11 +169,20 @@ module DaruLite
       # Several tuples: the positions of each in turn, a duplicated one giving several
       return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
 
-      res = self[*indexes]
-      return res if res.is_a? Integer
+      key_positions(indexes)
+    end
 
-      # A partial key or a duplicated tuple: re-looking its tuples up would return them again, not positions
-      positions_for(indexes.flatten)
+    # The position or positions of one key, given as a tuple or as its values one by one: what #[]
+    # finds for it, without the index #[] builds of several positions
+    def key_positions(indexes)
+      return [] if indexes.empty?
+
+      first = indexes.first
+      key = indexes.one? && first.is_a?(Array) && first.length > 1 ? first : indexes.flatten
+      # A lone Integer that is no value of the first level is a position, as in #[]
+      return key[0] if key.size == 1 && key[0].is_a?(Integer) && !@levels[0].key?(key[0])
+
+      locate(key)
     end
 
     def subset(*indexes)
@@ -238,15 +247,21 @@ module DaruLite
     end
 
     def retrieve_from_tuple(key)
+      found = locate(key)
+      found.is_a?(Integer) ? found : multi_index_from_multiple_selections(found)
+    end
+
+    # The position of a full tuple the index holds once; otherwise the positions of the tuples a
+    # partial key starts, or of a tuple the index repeats. #pos returns them as they are and #[]
+    # makes an index of the positions.
+    def locate(key)
       chosen = positions_for(key)
 
       # Every level component existed individually but no tuple matches the full combination
       # (e.g. [:a, :two, :foo] when that triple was never indexed together).
       raise IndexError, "Specified index #{key.inspect} do not exist" if chosen.empty?
 
-      return chosen[0] if chosen.size == 1 && key.size == @levels.size
-
-      multi_index_from_multiple_selections(chosen)
+      chosen.size == 1 && key.size == width ? chosen[0] : chosen
     end
 
     def multi_index_from_multiple_selections(chosen)
@@ -347,7 +362,7 @@ module DaruLite
     end
 
     private :multi_index_from_multiple_selections, :retrieve_from_range,
-            :retrieve_from_tuples, :retrieve_from_tuple, :validate_name,
+            :retrieve_from_tuples, :retrieve_from_tuple, :locate, :key_positions, :validate_name,
             :level_keys, :tuple_positions, :reset_caches, :tuple_codes, :tuple_code
 
     # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key

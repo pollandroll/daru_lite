@@ -14,8 +14,11 @@
   with a key in one table per key length, built on the first lookup of that length. Each new key scanned every
   label, and `#include?` did so on every call. Looking up 400 different keys in an index of 20,000 tuples takes
   3 ms instead of 440 ms (200 ms for `#include?`). A single lookup on an index that is not asked again takes
-  longer: 2.6 ms instead of 1 ms on that index. `#[]` and `#pos` gain less, as most of their time goes into
-  building the index of the matching tuples
+  longer: 2.6 ms instead of 1 ms on that index. `#[]` gains less, as most of its time goes into building the
+  index of the matching tuples
+* `MultiIndex#pos` and `#valid?` no longer build that index to throw it away when a key matches several tuples.
+  For a key matching 45 tuples out of 2,000, `#pos` takes 0.5 µs instead of 73 µs, `vector[key] = value` 1.7 µs
+  instead of 73 µs, and `df.row[key] = values` on 4 vectors 12 µs instead of 660 µs
 * [Breaking change] `Vector.new` keeps a copy of the index of a Vector it is built from;
   it numbered the values from 0. An `index:` still relabels the values by position. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values
