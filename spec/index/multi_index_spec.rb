@@ -105,7 +105,7 @@ describe DaruLite::MultiIndex do
     end
 
     it "creates a MultiIndex from a Vector of tuples" do
-      tuples = DaruLite::Vector.new([[:a, :one], [:b, :two]], index: [:p, :q])
+      tuples = DaruLite::Vector.new([[:a, :one], [:b, :two]])
 
       expect(DaruLite::MultiIndex.from_tuples(tuples)).to eq(DaruLite::MultiIndex.from_tuples(tuples.to_a))
     end

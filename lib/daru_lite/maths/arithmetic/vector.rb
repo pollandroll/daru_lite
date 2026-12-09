@@ -121,49 +121,31 @@ module DaruLite
                                name: @name, index: @index
         end
 
+        # Equal indexes pair the values by position, as in pandas; others align them on their labels
         def v2v_binary(operation, other, opts = {})
-          labels = @index.to_a
-          other_labels = other.index.to_a
-          return v2v_positional(operation, other, opts) if repeated?(labels) || repeated?(other_labels)
+          skipnil = opts.fetch(:skipnil, false)
+          if @index == other.index
+            elements = to_a.zip(other.to_a).map { |this, that| apply_binary(operation, this, that, skipnil) }
+            return DaruLite::Vector.new(elements, name: @name, index: @index)
+          end
 
-          # FIXME: why the sorting?.. - zverok, 2016-05-18
-          index = ArrayHelper.sort_composite_data(labels | other_labels)
-
+          index = ArrayHelper.aligned_labels(@index.to_a, other.index.to_a)
           elements = index.map do |idx|
             this = self.index.include?(idx) ? self[idx] : nil
             that = other.index.include?(idx) ? other[idx] : nil
-            apply_binary(operation, this, that, opts)
+            apply_binary(operation, this, that, skipnil)
           end
 
           DaruLite::Vector.new(elements, name: @name, index: index)
         end
 
-        # A repeated label matches several values, so two vectors are paired by position, which
-        # requires equal indexes
-        def v2v_positional(operation, other, opts)
-          unless @index == other.index
-            raise ArgumentError, 'Cannot align vectors on repeated labels: their indexes must be equal'
-          end
-
-          elements = to_a.zip(other.to_a).map { |this, that| apply_binary(operation, this, that, opts) }
-          DaruLite::Vector.new(elements, name: @name, index: @index)
-        end
-
-        def repeated?(labels)
-          labels.uniq.size < labels.size
-        end
-
-        def apply_binary(operation, this, that, opts)
-          this, that = zero_nil_args(this, that, opts.fetch(:skipnil, false))
-          this && that ? this.send(operation, that) : nil
-        end
-
-        def zero_nil_args(this, that, skipnil)
+        # +skipnil+ counts a nil as 0; otherwise a nil operand gives nil
+        def apply_binary(operation, this, that, skipnil)
           if skipnil
             this = 0 if this.nil?
             that = 0 if that.nil?
           end
-          [this, that]
+          this && that ? this.send(operation, that) : nil
         end
       end
     end

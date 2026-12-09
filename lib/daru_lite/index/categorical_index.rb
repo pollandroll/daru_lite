@@ -128,6 +128,8 @@ module DaruLite
     end
 
     def ==(other)
+      return true if equal?(other)
+
       self.class == other.class &&
         size == other.size &&
         to_h == other.to_h

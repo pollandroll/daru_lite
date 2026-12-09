@@ -2,10 +2,12 @@
 * [Breaking change] `Vector.new` keeps the index of a Vector it is built from, as pandas' `Series` does, unless
   `index:` is given; it numbered the values from 0. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values
-* Fixed `Vector` arithmetic between vectors whose index repeats a label, such as a `CategoricalIndex`: it raised
-  `SystemStackError`. Equal indexes now pair the values by position; different ones raise `ArgumentError`, as a
-  repeated label cannot be aligned. Arithmetic between indexes that mix Strings and Integers no longer raises
-  `NoMethodError`
+* [Breaking change] `Vector` and `DataFrame` arithmetic between equal indexes pairs the values by position and keeps
+  the index and its order, as pandas does; it sorted the labels. This fixes arithmetic on an index that repeats a
+  label, such as a `CategoricalIndex`: `Vector` raised `SystemStackError` and `DataFrame` gave wrong rows. Different
+  indexes that repeat a label raise `ArgumentError`, as a repeated label cannot be aligned
+* Fixed `Vector` and `DataFrame` arithmetic on labels that mix Strings and Integers: it raised `NoMethodError` or
+  `ArgumentError`
 * `MultiIndex.from_tuples` accepts a Vector of tuples
 * Fixed `DataFrame#[]=` raising `TypeError` when it adds a new tuple to an empty DataFrame with a `MultiIndex` of
   vectors: the tuple was joined into one String before it was added to the vectors

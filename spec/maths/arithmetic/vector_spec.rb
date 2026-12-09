@@ -57,6 +57,12 @@ describe DaruLite::Vector do
         )
       end
     end
+    it 'keeps the order of equal indexes, as pandas does' do
+      dv = described_class.new([1, 2], index: [:b, :a])
+
+      expect(dv + dv).to eq(described_class.new([2, 4], index: [:b, :a]))
+    end
+
     context 'when labels repeat' do
       let(:index) { DaruLite::CategoricalIndex.new(%w[a b a]) }
       let(:dv1) { described_class.new([1, 2, 3], name: :boozy, index:) }

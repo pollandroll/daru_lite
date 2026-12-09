@@ -40,11 +40,18 @@ module DaruLite
 
     def sort_composite_data(array)
       array.sort
-    rescue ArgumentError, TypeError => e
-      case e.to_s
-      when /comparison of .* failed/, /no implicit conversion from nil to integer/
-        array.sort_by(&:to_s)
+    rescue ArgumentError, TypeError
+      array.sort_by(&:to_s)
+    end
+
+    # The sorted union of two indexes' labels, which arithmetic aligns values on
+    # @raise [ArgumentError] when a label repeats, as it matches several values
+    def aligned_labels(labels, other_labels)
+      if [labels, other_labels].any? { |list| list.uniq.size < list.size }
+        raise ArgumentError, 'Cannot align on repeated labels: the indexes must be equal'
       end
+
+      sort_composite_data(labels | other_labels)
     end
   end
 end

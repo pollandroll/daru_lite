@@ -78,7 +78,7 @@ describe DaruLite::Vector do
         end
 
         it "keeps the index of a Vector it is built from" do
-          dv = DaruLite::Vector.new(DaruLite::Vector.new([1, 2], index: [:p, :q]), dtype:)
+          dv = DaruLite::Vector.new(DaruLite::Vector.new([1, 2], index: [:p, :q]))
 
           expect(dv.index).to eq(DaruLite::Index.new([:p, :q]))
         end
