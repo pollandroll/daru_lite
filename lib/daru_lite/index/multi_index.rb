@@ -384,7 +384,7 @@ module DaruLite
     end
 
     def include?(tuple)
-      return false unless tuple.is_a? Enumerable
+      return false unless tuple.respond_to?(:flatten)
 
       flat = tuple.flatten
       code = tuple_code(flat)

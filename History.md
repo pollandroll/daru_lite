@@ -3,8 +3,13 @@
   values never go together, such as `[:a, :two, :bar]` when no tuple starts with `[:a, :two]`: they matched every
   tuple holding the remaining values, so `DataFrame#[]` returned other vectors instead of raising `IndexError`. The
   same happened with a level value no tuple holds, in an index built with `MultiIndex.new`. `#positions_for`
-  returns `[]`, `#valid?` is false, and `#[]` and `#pos` raise `IndexError`
-* Fixed `MultiIndex#include?` raising `NoMethodError` for a tuple longer than the levels: it is false
+  returns `[]`, `#valid?` is false, and `#[]` and `#pos` raise `IndexError`. Assignments went wrong the same
+  way: `DataFrame#[]=`, `DataFrame#row[]=` and `Vector#[]=` with such a key overwrote those other vectors,
+  rows or values. `DataFrame#[]=` and `#row[]=` now add the tuple as a new vector or row, and `Vector#[]=`
+  raises `IndexError`
+* Fixed `MultiIndex#include?` raising `NoMethodError` for a tuple longer than the levels, a Range or an
+  Enumerator: it is false. `DataFrame#delete_vector` with a Range, on a `MultiIndex` of vectors, raises
+  `IndexError` like on an `Index`
 * Faster `MultiIndex` lookups by an incomplete tuple: `#positions_for` and `#include?` find the tuples that start
   with a key in one table per key length, built on the first lookup of that length. Each new key scanned every
   label, and `#include?` did so on every call. Looking up 400 different keys in an index of 20,000 tuples takes

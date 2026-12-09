@@ -304,6 +304,10 @@ describe DaruLite::MultiIndex do
       expect(index.include?([:a, :one, :bar, :extra])).to eq(false)
     end
 
+    it "is false (not NoMethodError) for a Range or an Enumerator" do
+      expect([index.include?(1..2), index.include?(%i[a one bar].each)]).to eq([false, false])
+    end
+
     it "is false for an incomplete tuple whose values all exist but never together" do
       expect([sparse.include?([:a, :two]), sparse.include?([:a, :one])]).to eq([false, true])
     end

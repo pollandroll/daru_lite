@@ -120,6 +120,17 @@ shared_examples_for 'a setable Vector' do |dtype|
         )
       end
 
+      it "raises IndexError for a tuple whose first values never go together and assigns nothing" do
+        sparse = DaruLite::Vector.new(
+          [1, 2, 3],
+          index: DaruLite::MultiIndex.from_tuples([[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]])
+        )
+
+        expect { sparse[:a, :two, :bar] = 7 }.to raise_error(IndexError)
+        expect { sparse[:a, :two, :bar] }.to raise_error(IndexError)
+        expect(sparse.to_a).to eq([1, 2, 3])
+      end
+
       it "fails predictably on unknown index" do
         expect { vector[:d] = 69 }.to raise_error(IndexError)
         expect { vector[:b, :three] = 69 }.to raise_error(IndexError)
