@@ -563,7 +563,7 @@ module DaruLite
     # @option opts [Array] :categories set categories in the specified order
     # @return [DaruLite::CategoryVector] vector with type category
     def to_category(opts = {})
-      dv = DaruLite::CategoryVector.new to_a, name: @name, index: @index
+      dv = DaruLite::CategoryVector.new self, name: @name
       dv.ordered = opts[:ordered] || false
       dv.categories = opts[:categories] if opts[:categories]
       dv
@@ -619,11 +619,12 @@ module DaruLite
       @nan_positions ||= size.times.select { |i| DaruLite.nan?(@data[i]) }
     end
 
+    # [index, values] of +source+
     def parse_source(source, opts)
-      if source.is_a?(Hash)
-        [source.keys, source.values]
-      else
-        [opts[:index], source || []]
+      case source
+      when Hash then [source.keys, source.values]
+      when DaruLite::Vector then [opts[:index] || source.index.dup, source.to_a]
+      else [opts[:index], source || []]
       end
     end
 

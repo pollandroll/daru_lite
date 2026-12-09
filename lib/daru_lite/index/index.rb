@@ -86,6 +86,12 @@ module DaruLite
       new(labels)
     end
 
+    # An index of +labels+, which may repeat: a CategoricalIndex then, as an Index keeps each label once
+    # @api private
+    def self.of_labels(labels)
+      labels.uniq.size == labels.size ? coerce(labels) : CategoricalIndex.new(labels)
+    end
+
     def self.coerce(maybe_index)
       maybe_index.is_a?(Index) ? maybe_index : DaruLite::Index.new(maybe_index)
     end

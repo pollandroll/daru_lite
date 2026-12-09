@@ -30,6 +30,7 @@ module DaruLite
     #   #   4   c
     def initialize(data, opts = {}) # rubocop:disable Lint/MissingSuper
       deprecated_constructor_dtype!(opts[:dtype])
+      index, data = parse_source(data, opts)
       initialize_core_attributes data
 
       self.categories = opts[:categories] if opts[:categories]
@@ -48,7 +49,7 @@ module DaruLite
       @name = opts[:name]
 
       # Index of the vector
-      @index = coerce_index opts[:index]
+      @index = coerce_index index
     end
 
     # Returns the index label of the first value equal to +element+

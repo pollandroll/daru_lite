@@ -21,6 +21,36 @@ describe DaruLite::DataFrame do
         c: [nil,nil,nil,nil,nil,nil]
         }, index: [0,1,2,3,4,5,6]))
     end
+
+    it "adds row by row when the indexes are equal, keeping a repeated label" do
+      index = DaruLite::CategoricalIndex.new(%w[x y x])
+      df = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index:)
+
+      expect(df + df).to eq(DaruLite::DataFrame.new({ a: [2, 4, 6] }, index:))
+    end
+
+    it "pairs each row of a repeated label with the other frame's single row" do
+      df = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: DaruLite::CategoricalIndex.new(%w[x y x]))
+      other = DaruLite::DataFrame.new({ a: [10, 20] }, index: %w[x y])
+
+      expect(df + other).to eq(
+        DaruLite::DataFrame.new({ a: [11, 13, 22] }, index: DaruLite::CategoricalIndex.new(%w[x x y]))
+      )
+    end
+
+    it "cannot align a label both frames repeat" do
+      df = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: DaruLite::CategoricalIndex.new(%w[x y x]))
+      other = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: DaruLite::CategoricalIndex.new(%w[y x x]))
+
+      expect { df + other }.to raise_error(ArgumentError, 'Cannot align on "x": both indexes repeat it')
+    end
+
+    it "aligns row labels that mix Strings and Integers" do
+      df = DaruLite::DataFrame.new({ a: [1, 2] }, index: ['x', 0])
+      other = DaruLite::DataFrame.new({ a: [10, 20] }, index: [0, 1])
+
+      expect(df + other).to eq(DaruLite::DataFrame.new({ a: [12, nil, nil] }, index: [0, 1, 'x']))
+    end
   end
 
   context "#-" do

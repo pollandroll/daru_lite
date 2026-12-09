@@ -57,6 +57,59 @@ describe DaruLite::Vector do
         )
       end
     end
+    it 'keeps the order of equal indexes' do
+      dv = described_class.new([1, 2], index: [:b, :a])
+
+      expect(dv + dv).to eq(described_class.new([2, 4], index: [:b, :a]))
+    end
+
+    it 'gives the result its own index' do
+      dv = described_class.new([1, 2], index: [:b, :a])
+
+      expect((dv + dv).index).not_to equal(dv.index)
+    end
+
+    context 'when labels repeat' do
+      let(:index) { DaruLite::CategoricalIndex.new(%w[a b a]) }
+      let(:dv1) { described_class.new([1, 2, 3], name: :boozy, index:) }
+
+      it 'adds position by position when the indexes are equal' do
+        dv2 = described_class.new([10, 20, 30], index: DaruLite::CategoricalIndex.new(%w[a b a]))
+
+        expect(dv1 + dv2).to eq(described_class.new([11, 22, 33], name: :boozy, index:))
+      end
+
+      it 'pairs each value of a repeated label with the other index\'s single value' do
+        dv2 = described_class.new([10, 20], index: %w[a b])
+
+        expect(dv1 + dv2).to eq(
+          described_class.new([11, 13, 22], name: :boozy, index: DaruLite::CategoricalIndex.new(%w[a a b]))
+        )
+      end
+
+      it 'cannot align a label both indexes repeat' do
+        dv2 = described_class.new([10, 20, 30], index: DaruLite::CategoricalIndex.new(%w[b a a]))
+
+        expect { dv1 + dv2 }.to raise_error(ArgumentError, 'Cannot align on "a": both indexes repeat it')
+      end
+    end
+
+    context 'when labels mix Strings and Integers' do
+      let(:indexes1) { ['a', 'b', 'c', 'd'] }
+      let(:indexes2) { [0, 1, 'c', 'd'] }
+
+      it 'adds matching labels, sorting numbers first in numeric order' do
+        dv = described_class.new([1, 2, 3], index: [2, 10, 'a'])
+
+        expect((dv + described_class.new([1, 1], index: [2, 10])).index.to_a).to eq([2, 10, 'a'])
+      end
+
+      it 'adds matching labels, the others sorted as Strings' do
+        expect(dv1 + dv2).to eq(
+          DaruLite::Vector.new([nil, nil, nil, nil, 6, 8], name: :boozy, index: [0, 1, 'a', 'b', 'c', 'd'])
+        )
+      end
+    end
   end
 
   describe "#-" do

@@ -113,7 +113,7 @@ module DaruLite
     end
 
     def self.from_tuples(tuples)
-      from_arrays tuples.transpose
+      from_arrays tuples.to_a.transpose
     end
 
     # A MultiIndex of the +labels+ tuples, as Index.from_labels gives an index of its own class

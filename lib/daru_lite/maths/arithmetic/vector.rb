@@ -121,26 +121,28 @@ module DaruLite
                                name: @name, index: @index
         end
 
+        # Equal indexes pair the values by position; others align them on their labels
         def v2v_binary(operation, other, opts = {})
-          # FIXME: why the sorting?.. - zverok, 2016-05-18
-          index = ArrayHelper.sort_composite_data(@index.to_a | other.index.to_a)
-
-          elements = index.map do |idx|
-            this = self.index.include?(idx) ? self[idx] : nil
-            that = other.index.include?(idx) ? other[idx] : nil
-            this, that = zero_nil_args(this, that, opts.fetch(:skipnil, false))
-            this && that ? this.send(operation, that) : nil
+          skipnil = opts.fetch(:skipnil, false)
+          if @index == other.index
+            elements = to_a.zip(other.to_a).map { |this, that| apply_binary(operation, this, that, skipnil) }
+            return DaruLite::Vector.new(elements, name: @name, index: @index.dup)
           end
 
-          DaruLite::Vector.new(elements, name: @name, index: index)
+          rows = ArrayHelper.align_labels(@index.to_a, other.index.to_a)
+          elements = rows.map do |_, position, other_position|
+            apply_binary(operation, position && at(position), other_position && other.at(other_position), skipnil)
+          end
+          DaruLite::Vector.new(elements, name: @name, index: Index.of_labels(rows.map(&:first)))
         end
 
-        def zero_nil_args(this, that, skipnil)
+        # +skipnil+ counts a nil as 0; otherwise a nil operand gives nil
+        def apply_binary(operation, this, that, skipnil)
           if skipnil
             this = 0 if this.nil?
             that = 0 if that.nil?
           end
-          [this, that]
+          this && that ? this.send(operation, that) : nil
         end
       end
     end

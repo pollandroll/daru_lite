@@ -38,17 +38,38 @@ module DaruLite
         array.all? { |el| match === el } # rubocop:disable Style/CaseEquality,Performance/RedundantEqualityComparisonBlock
     end
 
+    # Labels that cannot be compared sort with numbers first, in numeric order, then the others as Strings;
+    # ties keep their order
     def sort_composite_data(array)
       array.sort
-    rescue ArgumentError, TypeError => e
-      case e.to_s
-      when /comparison of Symbol with String failed/,
-        /comparison of Symbol with \d+ failed/,
-        /comparison of String with :.* failed/,
-        /comparison of Integer with :.* failed/,
-        /no implicit conversion from nil to integer/
-        array.sort_by(&:to_s)
+    rescue ArgumentError, TypeError
+      array.each_with_index.sort_by { |label, position| [*composite_key(label), position] }.map(&:first)
+    end
+
+    def composite_key(label)
+      label.is_a?(Numeric) && label.real? && !DaruLite.nan?(label) ? [0, label] : [1, label.to_s]
+    end
+
+    # Aligns two indexes' labels on their sorted union: each row is
+    # [label, position, other_position], a position being nil where its side lacks the label. A label one side
+    # repeats gives a row for each of its positions.
+    # @raise [ArgumentError] when both sides repeat a label, as their positions cannot be paired
+    def align_labels(labels, other_labels)
+      positions = positions_by_label(labels)
+      other_positions = positions_by_label(other_labels)
+      sort_composite_data(positions.keys | other_positions.keys).flat_map do |label|
+        mine = positions.fetch(label, [nil])
+        theirs = other_positions.fetch(label, [nil])
+        if mine.size > 1 && theirs.size > 1
+          raise ArgumentError, "Cannot align on #{label.inspect}: both indexes repeat it"
+        end
+
+        mine.product(theirs).map { |position, other_position| [label, position, other_position] }
       end
+    end
+
+    def positions_by_label(labels)
+      labels.each_with_index.group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
     end
   end
 end

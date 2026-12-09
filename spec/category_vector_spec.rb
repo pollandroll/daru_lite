@@ -6,6 +6,18 @@ describe DaruLite::CategoryVector do
       expect(dv.index_of('x')).to eq(:p)
     end
 
+    it "keeps the index of a Vector it is built from" do
+      dv = DaruLite::Vector.new(DaruLite::Vector.new(%w[x y x], index: %i[p q r]), type: :category)
+
+      expect([dv.to_a, dv.index.to_a]).to eq([%w[x y x], %i[p q r]])
+    end
+
+    it "takes a Hash's keys as its index and its values as its data" do
+      dv = DaruLite::Vector.new({ p: 'x', q: 'y' }, type: :category)
+
+      expect([dv.to_a, dv.index.to_a]).to eq([%w[x y], %i[p q]])
+    end
+
     context "default parameters" do
       let(:dv) { DaruLite::Vector.new [:a, 1, :a, 1, :c], type: :category }
       subject { dv }
