@@ -29,7 +29,7 @@ describe DaruLite::DataFrame do
       expect(df + df).to eq(DaruLite::DataFrame.new({ a: [2, 4, 6] }, index:))
     end
 
-    it "pairs each row of a repeated label with the other frame's single row, as pandas does" do
+    it "pairs each row of a repeated label with the other frame's single row" do
       df = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: DaruLite::CategoricalIndex.new(%w[x y x]))
       other = DaruLite::DataFrame.new({ a: [10, 20] }, index: %w[x y])
 

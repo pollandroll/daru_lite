@@ -50,7 +50,7 @@ module DaruLite
       label.is_a?(Numeric) && label.real? && !DaruLite.nan?(label) ? [0, label] : [1, label.to_s]
     end
 
-    # Aligns two indexes' labels on their sorted union, as pandas does: each row is
+    # Aligns two indexes' labels on their sorted union: each row is
     # [label, position, other_position], a position being nil where its side lacks the label. A label one side
     # repeats gives a row for each of its positions.
     # @raise [ArgumentError] when both sides repeat a label, as their positions cannot be paired

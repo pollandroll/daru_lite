@@ -121,7 +121,7 @@ module DaruLite
                                name: @name, index: @index
         end
 
-        # Equal indexes pair the values by position, as in pandas; others align them on their labels
+        # Equal indexes pair the values by position; others align them on their labels
         def v2v_binary(operation, other, opts = {})
           skipnil = opts.fetch(:skipnil, false)
           if @index == other.index

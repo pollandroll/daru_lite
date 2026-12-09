@@ -57,7 +57,7 @@ describe DaruLite::Vector do
         )
       end
     end
-    it 'keeps the order of equal indexes, as pandas does' do
+    it 'keeps the order of equal indexes' do
       dv = described_class.new([1, 2], index: [:b, :a])
 
       expect(dv + dv).to eq(described_class.new([2, 4], index: [:b, :a]))
@@ -79,7 +79,7 @@ describe DaruLite::Vector do
         expect(dv1 + dv2).to eq(described_class.new([11, 22, 33], name: :boozy, index:))
       end
 
-      it 'pairs each value of a repeated label with the other index\'s single value, as pandas does' do
+      it 'pairs each value of a repeated label with the other index\'s single value' do
         dv2 = described_class.new([10, 20], index: %w[a b])
 
         expect(dv1 + dv2).to eq(
