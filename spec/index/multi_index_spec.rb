@@ -286,6 +286,39 @@ describe DaruLite::MultiIndex do
 
       expect([index.include?([:one, :bar]), index.include?([:two, :foo])]).to eq([true, true])
     end
+
+    it "sees the remaining levels of an incomplete tuple after #remove_layer" do
+      expect(index.include?([:a, :one])).to eq(true)
+
+      index.remove_layer(0)
+
+      expect([index.include?([:a, :one]), index.include?([:one, :bar]), index.include?([:one])])
+        .to eq([false, true, true])
+    end
+
+    it "is false (not NoMethodError) for a tuple longer than the levels" do
+      expect(index.include?([:a, :one, :bar, :extra])).to eq(false)
+    end
+
+    it "is false for an incomplete tuple whose values all exist but never together" do
+      sparse = described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar]])
+
+      expect([sparse.include?([:a, :two]), sparse.include?([:a, :one])]).to eq([false, true])
+    end
+
+    it "gives the same answer on repeated checks of every length" do
+      keys = [[:a], [:a, :one], [:a, :one, :bar], [:d], [:c, :three], [:b, :two, :foo]]
+
+      expect(Array.new(2) { keys.map { |key| index.include?(key) } })
+        .to all(eq([true, true, true, false, false, false]))
+    end
+
+    it "is false for a level value that no tuple holds" do
+      unused = described_class.new(levels: [[:a, :b, :c], [:one, :two]], labels: [[0, 0, 1], [0, 1, 0]])
+
+      expect([unused.include?([:c]), unused.include?([:c, :one]), unused.include?([:a, :one])])
+        .to eq([false, false, true])
+    end
   end
 
   context "#key" do
@@ -738,6 +771,54 @@ describe DaruLite::MultiIndex do
 
     it "raises IndexError (not NoMethodError) for a key longer than the levels" do
       expect { idx.positions_for([:b, :one, :bar, :extra]) }.to raise_error(IndexError)
+    end
+
+    it "returns positions in ascending order when the matches are not next to each other" do
+      scattered = described_class.from_tuples([[:a, :x, 1], [:b, :x, 1], [:a, :y, 1], [:b, :y, 1], [:a, :x, 2]])
+
+      expect(scattered.positions_for([:a])).to eq([0, 2, 4])
+      expect(scattered.positions_for([:a, :x])).to eq([0, 4])
+      expect(scattered.positions_for([:b, :y])).to eq([3])
+    end
+
+    it "returns no position when the values all exist but never together" do
+      expect(idx.positions_for([:b, :one, :baz])).to eq([])
+
+      sparse = described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar]])
+      expect(sparse.positions_for([:a, :two])).to eq([])
+    end
+
+    it "does not match on the last values alone when the first ones never go together" do
+      sparse = described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]])
+
+      expect(sparse.positions_for([:a, :two, :bar])).to eq([])
+      expect { sparse[:a, :two, :bar] }.to raise_error(IndexError)
+      expect { sparse.pos(:a, :two, :bar) }.to raise_error(IndexError)
+      expect(sparse.valid?(:a, :two, :bar)).to eq(false)
+    end
+
+    it "returns no position for an empty key" do
+      expect(idx.positions_for([])).to eq([])
+    end
+
+    it "does not match other tuples through a level value that no tuple holds" do
+      unused = described_class.new(levels: [[:a, :b, :c], [:one, :two]], labels: [[0, 0, 1], [0, 1, 0]])
+
+      expect(unused.positions_for([:c])).to eq([])
+      expect(unused.positions_for([:c, :one])).to eq([])
+      expect { unused[:c, :one] }.to raise_error(IndexError)
+      expect { unused[:c] }.to raise_error(IndexError)
+    end
+
+    it "keeps a copy's lookups when a layer is removed from the original" do
+      idx.positions_for([:b, :one])
+      copy = idx.dup
+
+      idx.remove_layer(0)
+
+      expect(copy.positions_for([:b, :one])).to eq([0, 3])
+      expect(copy.positions_for([:b, :two, :baz])).to eq([2])
+      expect(idx.positions_for([:one])).to eq([0, 3])
     end
 
     it "returns the same positions on repeated lookups" do
