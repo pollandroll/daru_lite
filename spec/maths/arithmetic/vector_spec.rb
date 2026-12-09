@@ -57,6 +57,33 @@ describe DaruLite::Vector do
         )
       end
     end
+    context 'when labels repeat' do
+      let(:index) { DaruLite::CategoricalIndex.new(%w[a b a]) }
+      let(:dv1) { described_class.new([1, 2, 3], name: :boozy, index:) }
+
+      it 'adds position by position when the indexes are equal' do
+        dv2 = described_class.new([10, 20, 30], index: DaruLite::CategoricalIndex.new(%w[a b a]))
+
+        expect(dv1 + dv2).to eq(described_class.new([11, 22, 33], name: :boozy, index:))
+      end
+
+      it 'cannot align on labels when the indexes differ' do
+        dv2 = described_class.new([10, 20, 30], index: DaruLite::CategoricalIndex.new(%w[b a a]))
+
+        expect { dv1 + dv2 }.to raise_error(ArgumentError, /repeated labels/)
+      end
+    end
+
+    context 'when labels mix Strings and Integers' do
+      let(:indexes1) { ['a', 'b', 'c', 'd'] }
+      let(:indexes2) { [0, 1, 'c', 'd'] }
+
+      it 'adds matching labels, the others sorted as Strings' do
+        expect(dv1 + dv2).to eq(
+          DaruLite::Vector.new([nil, nil, nil, nil, 6, 8], name: :boozy, index: [0, 1, 'a', 'b', 'c', 'd'])
+        )
+      end
+    end
   end
 
   describe "#-" do

@@ -42,11 +42,7 @@ module DaruLite
       array.sort
     rescue ArgumentError, TypeError => e
       case e.to_s
-      when /comparison of Symbol with String failed/,
-        /comparison of Symbol with \d+ failed/,
-        /comparison of String with :.* failed/,
-        /comparison of Integer with :.* failed/,
-        /no implicit conversion from nil to integer/
+      when /comparison of .* failed/, /no implicit conversion from nil to integer/
         array.sort_by(&:to_s)
       end
     end

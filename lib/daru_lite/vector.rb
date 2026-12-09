@@ -619,11 +619,12 @@ module DaruLite
       @nan_positions ||= size.times.select { |i| DaruLite.nan?(@data[i]) }
     end
 
+    # The index and the values of +source+; a Vector keeps its own index unless +opts+ gives one
     def parse_source(source, opts)
-      if source.is_a?(Hash)
-        [source.keys, source.values]
-      else
-        [opts[:index], source || []]
+      case source
+      when Hash then [source.keys, source.values]
+      when DaruLite::Vector then [opts[:index] || source.index, source.to_a]
+      else [opts[:index], source || []]
       end
     end
 

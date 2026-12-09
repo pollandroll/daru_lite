@@ -77,6 +77,12 @@ describe DaruLite::Vector do
           expect(dv.index).to eq(DaruLite::Index.new([0, 1, 2, 3, 4]))
         end
 
+        it "keeps the index of a Vector it is built from" do
+          dv = DaruLite::Vector.new(DaruLite::Vector.new([1, 2], index: [:p, :q]), dtype:)
+
+          expect(dv.index).to eq(DaruLite::Index.new([:p, :q]))
+        end
+
         it "inserts nils for extra indices" do
           dv = DaruLite::Vector.new([1, 2, 3], name: :yoga, index: [0, 1, 2, 3, 4], dtype:)
 

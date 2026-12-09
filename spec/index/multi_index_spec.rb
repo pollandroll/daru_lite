@@ -104,6 +104,12 @@ describe DaruLite::MultiIndex do
       expect(mi.labels).to eq([[0,0,1,1,2,2], [0,1,0,1,0,1]])
     end
 
+    it "creates a MultiIndex from a Vector of tuples" do
+      tuples = DaruLite::Vector.new([[:a, :one], [:b, :two]], index: [:p, :q])
+
+      expect(DaruLite::MultiIndex.from_tuples(tuples)).to eq(DaruLite::MultiIndex.from_tuples(tuples.to_a))
+    end
+
     it "creates a triple layer MultiIndex from tuples" do
       expect(index.levels).to eq([[:a,:b,:c], [:one, :two],[:bar,:baz,:foo]])
       expect(index.labels).to eq([
