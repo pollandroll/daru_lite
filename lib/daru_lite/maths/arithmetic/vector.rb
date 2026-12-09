@@ -126,17 +126,14 @@ module DaruLite
           skipnil = opts.fetch(:skipnil, false)
           if @index == other.index
             elements = to_a.zip(other.to_a).map { |this, that| apply_binary(operation, this, that, skipnil) }
-            return DaruLite::Vector.new(elements, name: @name, index: @index)
+            return DaruLite::Vector.new(elements, name: @name, index: @index.dup)
           end
 
-          index = ArrayHelper.aligned_labels(@index.to_a, other.index.to_a)
-          elements = index.map do |idx|
-            this = self.index.include?(idx) ? self[idx] : nil
-            that = other.index.include?(idx) ? other[idx] : nil
-            apply_binary(operation, this, that, skipnil)
+          rows = ArrayHelper.align_labels(@index.to_a, other.index.to_a)
+          elements = rows.map do |_, position, other_position|
+            apply_binary(operation, position && at(position), other_position && other.at(other_position), skipnil)
           end
-
-          DaruLite::Vector.new(elements, name: @name, index: index)
+          DaruLite::Vector.new(elements, name: @name, index: Index.of_labels(rows.map(&:first)))
         end
 
         # +skipnil+ counts a nil as 0; otherwise a nil operand gives nil

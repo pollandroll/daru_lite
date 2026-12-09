@@ -623,7 +623,7 @@ module DaruLite
     def parse_source(source, opts)
       case source
       when Hash then [source.keys, source.values]
-      when DaruLite::Vector then [opts[:index] || source.index, source.to_a]
+      when DaruLite::Vector then [opts[:index] || source.index.dup, source.to_a]
       else [opts[:index], source || []]
       end
     end

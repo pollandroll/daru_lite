@@ -60,7 +60,12 @@ module DaruLite
 
         def dataframe_binary_operation(operation, other)
           all_vectors = ArrayHelper.sort_composite_data(vectors.to_a | other.vectors.to_a)
-          all_indexes = index == other.index ? index : ArrayHelper.aligned_labels(index.to_a, other.index.to_a)
+          all_indexes =
+            if index == other.index
+              index.dup
+            else
+              Index.of_labels(ArrayHelper.align_labels(index.to_a, other.index.to_a).map(&:first))
+            end
 
           hsh =
             all_vectors.to_h do |vector_name|

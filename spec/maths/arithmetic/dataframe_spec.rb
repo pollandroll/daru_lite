@@ -29,11 +29,20 @@ describe DaruLite::DataFrame do
       expect(df + df).to eq(DaruLite::DataFrame.new({ a: [2, 4, 6] }, index:))
     end
 
-    it "cannot align on a repeated label when the indexes differ" do
+    it "pairs each row of a repeated label with the other frame's single row, as pandas does" do
+      df = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: DaruLite::CategoricalIndex.new(%w[x y x]))
+      other = DaruLite::DataFrame.new({ a: [10, 20] }, index: %w[x y])
+
+      expect(df + other).to eq(
+        DaruLite::DataFrame.new({ a: [11, 13, 22] }, index: DaruLite::CategoricalIndex.new(%w[x x y]))
+      )
+    end
+
+    it "cannot align a label both frames repeat" do
       df = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: DaruLite::CategoricalIndex.new(%w[x y x]))
       other = DaruLite::DataFrame.new({ a: [1, 2, 3] }, index: DaruLite::CategoricalIndex.new(%w[y x x]))
 
-      expect { df + other }.to raise_error(ArgumentError, /repeated labels/)
+      expect { df + other }.to raise_error(ArgumentError, 'Cannot align on "x": both indexes repeat it')
     end
 
     it "aligns row labels that mix Strings and Integers" do
