@@ -2,6 +2,10 @@ require 'spec_helper.rb'
 
 describe DaruLite::MultiIndex do
   let(:index) { described_class.from_tuples(index_tuples) }
+  # Every value is in its level, but no tuple starts with [:a, :two]
+  let(:sparse) { described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]]) }
+  # No tuple holds the level value :c
+  let(:unused) { described_class.new(levels: [[:a, :b, :c], [:one, :two]], labels: [[0, 0, 1], [0, 1, 0]]) }
   let(:index_tuples) do
     [
       [:a, :one, :bar],
@@ -301,8 +305,6 @@ describe DaruLite::MultiIndex do
     end
 
     it "is false for an incomplete tuple whose values all exist but never together" do
-      sparse = described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar]])
-
       expect([sparse.include?([:a, :two]), sparse.include?([:a, :one])]).to eq([false, true])
     end
 
@@ -314,8 +316,6 @@ describe DaruLite::MultiIndex do
     end
 
     it "is false for a level value that no tuple holds" do
-      unused = described_class.new(levels: [[:a, :b, :c], [:one, :two]], labels: [[0, 0, 1], [0, 1, 0]])
-
       expect([unused.include?([:c]), unused.include?([:c, :one]), unused.include?([:a, :one])])
         .to eq([false, false, true])
     end
@@ -783,14 +783,10 @@ describe DaruLite::MultiIndex do
 
     it "returns no position when the values all exist but never together" do
       expect(idx.positions_for([:b, :one, :baz])).to eq([])
-
-      sparse = described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar]])
       expect(sparse.positions_for([:a, :two])).to eq([])
     end
 
     it "does not match on the last values alone when the first ones never go together" do
-      sparse = described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]])
-
       expect(sparse.positions_for([:a, :two, :bar])).to eq([])
       expect { sparse[:a, :two, :bar] }.to raise_error(IndexError)
       expect { sparse.pos(:a, :two, :bar) }.to raise_error(IndexError)
@@ -802,8 +798,6 @@ describe DaruLite::MultiIndex do
     end
 
     it "does not match other tuples through a level value that no tuple holds" do
-      unused = described_class.new(levels: [[:a, :b, :c], [:one, :two]], labels: [[0, 0, 1], [0, 1, 0]])
-
       expect(unused.positions_for([:c])).to eq([])
       expect(unused.positions_for([:c, :one])).to eq([])
       expect { unused[:c, :one] }.to raise_error(IndexError)

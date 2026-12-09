@@ -230,15 +230,11 @@ module DaruLite
     # @param key [Array] a full or left-anchored partial tuple
     # @return [Array<Integer>] matching positions, in ascending order
     def positions_for(key)
-      return [] if key.empty?
-
       code = tuple_code(key)
       raise IndexError, "Specified index #{key.inspect} do not exist" if code.nil?
 
-      found = tuple_positions(key.size)[code]
-      return [] if found.nil?
-
-      found.is_a?(Integer) ? [found] : found.dup
+      # The table holds nothing, one position or an Array of them: the splat makes a new Array of each
+      [*tuple_positions(key.size)[code]]
     end
 
     def retrieve_from_tuple(key)
@@ -270,30 +266,36 @@ module DaruLite
       @level_keys ||= @levels.map(&:keys)
     end
 
-    # The first +depth+ components of every tuple (all of them by default), keyed by #tuple_code, with
-    # the position holding them, or the positions in ascending order when several do. Integer keys and
-    # values avoid a tuple and a positions array per row.
+    # The first +length+ components of every tuple, keyed by #tuple_code, with the position holding
+    # them, or the positions in ascending order when several do. Integer keys and values avoid a tuple
+    # and a positions array per row.
     #
     # One table per key length, built on the first lookup of that length. They are memoized because
     # the index never changes after construction, except through #remove_layer, which resets them.
-    def tuple_positions(depth = width)
+    def tuple_positions(length)
       @tuple_positions ||= {}
-      @tuple_positions[depth] ||= tuple_codes(depth).each_with_index.with_object({}) do |(code, position), table|
-        case (found = table[code])
-        when nil then table[code] = position
-        when Integer then table[code] = [found, position]
-        else found << position
+      @tuple_positions[length] ||= begin
+        table = {}
+        tuple_codes(length).each_with_index do |code, position|
+          case (found = table[code])
+          when nil then table[code] = position
+          when Integer then table[code] = [found, position]
+          else found << position
+          end
         end
-      end.freeze
+        table.freeze
+      end
     end
 
-    # The code of the first +depth+ components of every row's tuple: their level codes read as the
-    # digits of one Integer
-    def tuple_codes(depth)
+    # The code of the first +length+ components of every row's tuple: their level codes read as the
+    # digits of one Integer. No tuple starts with an empty key, so there is no code for a length of 0
+    def tuple_codes(length)
+      return [] if length.zero?
+
       codes = @labels.first.dup
-      (1...depth).each do |level|
-        label = @labels[level]
-        radix = @levels[level].size
+      (1...length).each do |depth|
+        label = @labels[depth]
+        radix = @levels[depth].size
         codes.map!.with_index { |code, position| (code * radix) + label[position] }
       end
       codes
@@ -355,7 +357,7 @@ module DaruLite
       tuples_at([index]).first
     end
 
-    # A copy shares the level tables, the label arrays and the lookup caches, which never change once
+    # A copy shares the level tables, the label arrays and the lookup tables, none of which changes once
     # built. It gets its own outer arrays and name, which #remove_layer deletes from.
     def initialize_copy(source)
       super
@@ -385,8 +387,6 @@ module DaruLite
       return false unless tuple.is_a? Enumerable
 
       flat = tuple.flatten
-      return false if flat.empty?
-
       code = tuple_code(flat)
       !code.nil? && tuple_positions(flat.size).key?(code)
     end

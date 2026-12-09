@@ -5,11 +5,12 @@
   same happened with a level value no tuple holds, in an index built with `MultiIndex.new`. `#positions_for`
   returns `[]`, `#valid?` is false, and `#[]` and `#pos` raise `IndexError`
 * Fixed `MultiIndex#include?` raising `NoMethodError` for a tuple longer than the levels: it is false
-* Faster `MultiIndex` lookups by an incomplete tuple: `#include?`, `#[]`, `#pos` and `#positions_for` find the
-  tuples that start with a key in one table per key length, built on the first lookup of that length. Each new key
-  scanned every label, and `#include?` did so on every call. Looking up 400 different keys in an index of 20,000
-  tuples takes 3 ms instead of 440 ms (200 ms for `#include?`). A single lookup on an index that is not asked
-  again takes longer: 2.6 ms instead of 1 ms on that index
+* Faster `MultiIndex` lookups by an incomplete tuple: `#positions_for` and `#include?` find the tuples that start
+  with a key in one table per key length, built on the first lookup of that length. Each new key scanned every
+  label, and `#include?` did so on every call. Looking up 400 different keys in an index of 20,000 tuples takes
+  3 ms instead of 440 ms (200 ms for `#include?`). A single lookup on an index that is not asked again takes
+  longer: 2.6 ms instead of 1 ms on that index. `#[]` and `#pos` gain less, as most of their time goes into
+  building the index of the matching tuples
 * [Breaking change] `Vector.new` keeps a copy of the index of a Vector it is built from;
   it numbered the values from 0. An `index:` still relabels the values by position. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values
