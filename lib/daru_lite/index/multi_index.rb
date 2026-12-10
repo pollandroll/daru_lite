@@ -209,11 +209,11 @@ module DaruLite
     end
 
     def try_retrieve_from_integer(int)
-      retrieve_from_tuple([int])
+      @levels[0].key?(int) ? retrieve_from_tuple([int]) : int
     end
 
     def retrieve_from_range(range)
-      MultiIndex.from_tuples(range.map { |index| key(index) })
+      MultiIndex.from_tuples(tuples_at(positions_in_range(range)))
     end
 
     def retrieve_from_tuples(*keys)
@@ -393,9 +393,17 @@ module DaruLite
       return false unless tuple.respond_to?(:flatten)
 
       flat = tuple.flatten
-      code = tuple_code(flat)
-      !code.nil? && tuple_positions(flat.size).key?(code)
+      return true if tuple_held?(flat)
+
+      # Flattening takes apart an Array that is the value of a level: try the tuple as given too
+      tuple.any?(Array) && tuple_held?(tuple.to_a)
     end
+
+    def tuple_held?(tuple)
+      code = tuple_code(tuple)
+      !code.nil? && tuple_positions(tuple.size).key?(code)
+    end
+    private :tuple_held?
 
     def size
       @labels[0].size

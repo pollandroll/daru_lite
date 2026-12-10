@@ -196,6 +196,11 @@ describe DaruLite::MultiIndex do
       ]))
     end
 
+    it "stops a Range at the last tuple, and takes one with no end or no beginning" do
+      expect([sparse[1..9], sparse[1..], sparse[..0]].map(&:to_a))
+        .to eq([sparse.to_a.last(2), sparse.to_a.last(2), sparse.to_a.first(1)])
+    end
+
     it "raises error when specifying invalid index" do
       expect { index[:a, :three] }.to raise_error IndexError
       expect { index[:a, :one, :xyz] }.to raise_error IndexError
@@ -306,6 +311,13 @@ describe DaruLite::MultiIndex do
 
     it "is false (not NoMethodError) for a Range or an Enumerator" do
       expect([index.include?(1..2), index.include?(%i[a one bar].each)]).to eq([false, false])
+    end
+
+    it "finds a tuple holding an Array as a value" do
+      nested = described_class.from_tuples([[[:a, :b], :x], [:c, :y]])
+
+      expect([nested.include?([[:a, :b], :x]), nested.include?([[:a, :b]]), nested.include?([[:a, :c], :x])])
+        .to eq([true, true, false])
     end
 
     it "is false for an incomplete tuple whose values all exist but never together" do

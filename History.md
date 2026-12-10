@@ -22,7 +22,11 @@
   from one read of the labels instead of one per tuple: 38 µs instead of 72 µs for that key. With a Range
   inside an Array, such as `pos([5..9])`, `#pos` raises `IndexError` and `#valid?` is false; they raised
   `TypeError` or `ArgumentError`, and never returned for an endless Range. `#pos` finds a tuple the index
-  repeats when one of its values is an Array; it raised `IndexError`
+  repeats when one of its values is an Array; it raised `IndexError`. `#include?` finds a tuple holding an
+  Array as a value too
+* Fixed `MultiIndex#[]` with a Range that has no end or runs past the last tuple, and so `Vector#[]` and
+  `DataFrame#row[]` on a `MultiIndex`: `vector[1..]` never returned and `vector[1..9]` raised `TypeError`.
+  The Range stops at the last tuple, as on an `Index`
 * [Breaking change] `Vector.new` keeps a copy of the index of a Vector it is built from;
   it numbered the values from 0. An `index:` still relabels the values by position. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values
