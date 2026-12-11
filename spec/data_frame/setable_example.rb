@@ -544,6 +544,16 @@ shared_examples_for 'a setable DataFrame' do
         expect(frame.index.to_a).to eq(tuples + [[:a, :two, :bar]])
         expect([frame[:p].to_a, frame[:q].to_a]).to eq([[1, 2, 3, 7], [4, 5, 6, 8]])
       end
+
+      it "raises IndexError for a position the index does not hold, leaving the rows" do
+        tuples = [[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]]
+        frame = DaruLite::DataFrame.new(
+          { p: [1, 2, 3], q: [4, 5, 6] }, index: DaruLite::MultiIndex.from_tuples(tuples)
+        )
+
+        expect { frame.row[99] = [7, 8] }.to raise_error(IndexError)
+        expect([frame[:p].to_a, frame[:q].to_a, frame.index.to_a]).to eq([[1, 2, 3], [4, 5, 6], tuples])
+      end
     end
 
     context DaruLite::Index do

@@ -154,16 +154,25 @@ module DaruLite
     #   # => [0, 1]
     def pos(*indexes)
       first = indexes.first
-      if first.is_a? Integer
-        return first if indexes.size == 1
-
-        return indexes
-      end
+      return given_positions(indexes) if first.is_a?(Integer)
       return positions_in_range(first) if first.is_a?(Range)
       # Several tuples: the positions of each in turn, a duplicated one giving several
       return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
 
       key_positions(indexes)
+    end
+
+    # Positions given as such, one alone or several: each must be one the index holds
+    def given_positions(indexes)
+      indexes.each { |index| checked_position(index) if index.is_a?(Integer) }
+      indexes.size == 1 ? indexes.first : indexes
+    end
+
+    # A position the index holds, counted from the end when negative. Raises IndexError for any other.
+    def checked_position(position)
+      raise unknown_label_error(position) unless position.between?(-size, size - 1)
+
+      position
     end
 
     # The position or positions of one key, given as a tuple or as its values one by one
@@ -244,7 +253,7 @@ module DaruLite
     # tuples a partial key starts, or of a tuple the index repeats. Raises IndexError when no tuple matches.
     def locate(key)
       # A lone Integer that is no value of the first level is a position
-      return key[0] if key.size == 1 && key[0].is_a?(Integer) && !@levels[0].key?(key[0])
+      return checked_position(key[0]) if key.size == 1 && key[0].is_a?(Integer) && !@levels[0].key?(key[0])
 
       chosen = positions_for(key)
 
@@ -354,6 +363,7 @@ module DaruLite
 
     private :multi_index_from_multiple_selections, :retrieve_from_range,
             :retrieve_from_tuples, :retrieve_from_tuple, :locate, :key_positions, :validate_name,
+            :given_positions, :checked_position,
             :level_keys, :tuple_positions, :reset_caches, :tuple_codes, :tuple_code
 
     # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key

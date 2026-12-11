@@ -27,6 +27,10 @@
 * Fixed `MultiIndex#[]` with a Range that has no end or runs past the last tuple, and so `Vector#[]` and
   `DataFrame#row[]` on a `MultiIndex`: `vector[1..]` never returned and `vector[1..9]` raised `TypeError`.
   The Range stops at the last tuple, as on an `Index`
+* [Breaking change] `MultiIndex#pos` and `#[]` raise `IndexError` for an Integer position the index does not
+  hold, and `#valid?` is false, as on an `Index`; they returned the Integer whatever its value. `vector[99] = 5`
+  on a `MultiIndex` of 3 tuples left 100 values under 3 tuples, and `df.row[99] = values` did the same to every
+  vector: both raise `IndexError` and change nothing, and `vector[99]` raises instead of returning `nil`
 * [Breaking change] `Vector.new` keeps a copy of the index of a Vector it is built from;
   it numbered the values from 0. An `index:` still relabels the values by position. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values

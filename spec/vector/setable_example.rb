@@ -120,6 +120,17 @@ shared_examples_for 'a setable Vector' do |dtype|
         )
       end
 
+      it "raises IndexError for a position the index does not hold and assigns nothing" do
+        sparse = DaruLite::Vector.new(
+          [1, 2, 3],
+          index: DaruLite::MultiIndex.from_tuples([[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]])
+        )
+
+        expect { sparse[99] = 7 }.to raise_error(IndexError)
+        expect { sparse[99] }.to raise_error(IndexError)
+        expect([sparse.to_a, sparse.index.size]).to eq([[1, 2, 3], 3])
+      end
+
       it "raises IndexError for a tuple whose first values never go together and assigns nothing" do
         sparse = DaruLite::Vector.new(
           [1, 2, 3],

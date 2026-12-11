@@ -778,6 +778,16 @@ describe DaruLite::MultiIndex do
       it { expect(sparse.valid?([:a, :one, :bar], nil)).to be false }
     end
 
+    context "a position the index does not hold" do
+      it { expect { sparse.pos(3) }.to raise_error(IndexError) }
+      it { expect { sparse.pos([3]) }.to raise_error(IndexError) }
+      it { expect { sparse.pos(0, 3) }.to raise_error(IndexError) }
+      it { expect { sparse.pos(-4) }.to raise_error(IndexError) }
+      it { expect { sparse[3] }.to raise_error(IndexError) }
+      it { expect(sparse.valid?(3)).to be false }
+      it { expect([sparse.pos(2), sparse.pos(-3), sparse.pos(0, 2)]).to eq([2, -3, [0, 2]]) }
+    end
+
     context "a Range inside an Array" do
       it { expect { sparse.pos([5..9]) }.to raise_error(IndexError) }
       it { expect { sparse.pos([0..]) }.to raise_error(IndexError) }
