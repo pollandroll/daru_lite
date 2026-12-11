@@ -279,6 +279,22 @@ shared_examples_for 'a setable DataFrame' do
           vector_arry2], index: multi_index, order: order_mi))
       end
 
+      it "adds a vector for a tuple whose first values never go together, leaving the others" do
+        tuples = [[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]]
+        frame = DaruLite::DataFrame.new(
+          [[1, 2], [3, 4], [5, 6]], order: DaruLite::MultiIndex.from_tuples(tuples), index: [:x, :y]
+        )
+
+        frame[:a, :two, :bar] = [9, 9]
+
+        expect(frame).to eq(
+          DaruLite::DataFrame.new(
+            [[1, 2], [3, 4], [5, 6], [9, 9]],
+            order: DaruLite::MultiIndex.from_tuples(tuples + [[:a, :two, :bar]]), index: [:x, :y]
+          )
+        )
+      end
+
       it "creates a new vector when full index specfied" do
         order = DaruLite::MultiIndex.from_tuples([
           [:a,:one,:bar],
@@ -516,6 +532,30 @@ shared_examples_for 'a setable DataFrame' do
   end
 
   describe "#row[]=" do
+    context DaruLite::MultiIndex do
+      it "appends a row for a tuple whose first values never go together, leaving the others" do
+        tuples = [[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]]
+        frame = DaruLite::DataFrame.new(
+          { p: [1, 2, 3], q: [4, 5, 6] }, index: DaruLite::MultiIndex.from_tuples(tuples)
+        )
+
+        frame.row[:a, :two, :bar] = [7, 8]
+
+        expect(frame.index.to_a).to eq(tuples + [[:a, :two, :bar]])
+        expect([frame[:p].to_a, frame[:q].to_a]).to eq([[1, 2, 3, 7], [4, 5, 6, 8]])
+      end
+
+      it "raises IndexError for a position the index does not hold, leaving the rows" do
+        tuples = [[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]]
+        frame = DaruLite::DataFrame.new(
+          { p: [1, 2, 3], q: [4, 5, 6] }, index: DaruLite::MultiIndex.from_tuples(tuples)
+        )
+
+        expect { frame.row[99] = [7, 8] }.to raise_error(IndexError)
+        expect([frame[:p].to_a, frame[:q].to_a, frame.index.to_a]).to eq([[1, 2, 3], [4, 5, 6], tuples])
+      end
+    end
+
     context DaruLite::Index do
       let(:df) do
         DaruLite::DataFrame.new(

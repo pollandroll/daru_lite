@@ -132,13 +132,7 @@ module DaruLite
         retrieve_from_tuples(*key)
       else
         key.flatten!
-        if key[0].is_a?(Range)
-          retrieve_from_range(key[0])
-        elsif key[0].is_a?(Integer) && key.size == 1
-          try_retrieve_from_integer(key[0])
-        else
-          retrieve_from_tuple(key)
-        end
+        key[0].is_a?(Range) ? retrieve_from_range(key[0]) : retrieve_from_tuple(key)
       end
     end
 
@@ -160,20 +154,33 @@ module DaruLite
     #   # => [0, 1]
     def pos(*indexes)
       first = indexes.first
-      if first.is_a? Integer
-        return first if indexes.size == 1
-
-        return indexes
-      end
+      return given_positions(indexes) if first.is_a?(Integer)
       return positions_in_range(first) if first.is_a?(Range)
       # Several tuples: the positions of each in turn, a duplicated one giving several
       return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
 
-      res = self[*indexes]
-      return res if res.is_a? Integer
+      key_positions(indexes)
+    end
 
-      # A partial key or a duplicated tuple: re-looking its tuples up would return them again, not positions
-      positions_for(indexes.flatten)
+    # Positions given as such, one alone or several: each must be one the index holds
+    def given_positions(indexes)
+      indexes.each { |index| checked_position(index) if index.is_a?(Integer) }
+      indexes.size == 1 ? indexes.first : indexes
+    end
+
+    # A position the index holds, counted from the end when negative. Raises IndexError for any other.
+    def checked_position(position)
+      raise unknown_label_error(position) unless position.between?(-size, size - 1)
+
+      position
+    end
+
+    # The position or positions of one key, given as a tuple or as its values one by one
+    def key_positions(indexes)
+      return [] if indexes.empty?
+
+      first = indexes.first
+      locate(indexes.size == 1 && first.is_a?(Array) && first.length > 1 ? first : indexes.flatten)
     end
 
     def subset(*indexes)
@@ -215,7 +222,7 @@ module DaruLite
     end
 
     def retrieve_from_range(range)
-      MultiIndex.from_tuples(range.map { |index| key(index) })
+      MultiIndex.from_tuples(tuples_at(positions_in_range(range)))
     end
 
     def retrieve_from_tuples(*keys)
@@ -224,65 +231,41 @@ module DaruLite
     end
 
     # Return every integer position whose tuple matches the (possibly partial) key.
-    # Unlike #retrieve_from_tuple, the return type is always an Array of positions,
-    # even when a full tuple is duplicated across several positions.
+    # Unlike #pos, the return type is always an Array of positions, even for a full tuple
+    # held once, and it is empty when no tuple matches.
     #
     # @param key [Array] a full or left-anchored partial tuple
     # @return [Array<Integer>] matching positions, in ascending order
     def positions_for(key)
-      # A full tuple is one hash lookup; a missing one goes on, so that an unknown component still raises
-      found = tuple_positions[tuple_code(key)] if key.size == width
-      return found.is_a?(Integer) ? [found] : found.dup if found
+      code = tuple_code(key)
+      raise IndexError, "Specified index #{key.inspect} do not exist" if code.nil?
 
-      cached = positions_cache[key]
-      return cached.dup if cached
-
-      positions = compute_positions_for(key)
-      positions_cache[cache_key_for(key)] = positions.dup.freeze
-      positions
-    end
-
-    def compute_positions_for(key)
-      chosen = []
-
-      key.each_with_index do |k, depth|
-        # An over-long key runs past the defined levels; guard explicitly rather than letting
-        # nil[k] raise NoMethodError.
-        level = @levels[depth]
-        raise IndexError, "Specified index #{key.inspect} do not exist" if level.nil?
-
-        level_index = level[k]
-        raise IndexError, "Specified index #{key.inspect} do not exist" if level_index.nil?
-
-        chosen = find_all_indexes(@labels[depth], level_index, chosen)
-      end
-
-      chosen
+      # The table holds nothing, one position or an Array of them: the splat makes a new Array of each
+      [*tuple_positions(key.size)[code]]
     end
 
     def retrieve_from_tuple(key)
+      found = locate(key)
+      found.is_a?(Integer) ? found : multi_index_from_multiple_selections(found)
+    end
+
+    # An Integer for a full tuple the index holds once, otherwise an Array of positions: those of the
+    # tuples a partial key starts, or of a tuple the index repeats. Raises IndexError when no tuple matches.
+    def locate(key)
+      # A lone Integer that is no value of the first level is a position
+      return checked_position(key[0]) if key.size == 1 && key[0].is_a?(Integer) && !@levels[0].key?(key[0])
+
       chosen = positions_for(key)
 
       # Every level component existed individually but no tuple matches the full combination
       # (e.g. [:a, :two, :foo] when that triple was never indexed together).
       raise IndexError, "Specified index #{key.inspect} do not exist" if chosen.empty?
 
-      return chosen[0] if chosen.size == 1 && key.size == @levels.size
-
-      multi_index_from_multiple_selections(chosen)
+      chosen.size == 1 && key.size == width ? chosen[0] : chosen
     end
 
     def multi_index_from_multiple_selections(chosen)
-      MultiIndex.from_tuples(chosen.map { |e| key(e) })
-    end
-
-    def find_all_indexes(label, level_index, chosen)
-      if chosen.empty?
-        label.each_with_index
-             .select { |lbl, _| lbl == level_index }.map(&:last)
-      else
-        chosen.keep_if { |c| label[c] == level_index }
-      end
+      MultiIndex.from_tuples(tuples_at(chosen))
     end
 
     def remove_layer(layer_index)
@@ -294,44 +277,52 @@ module DaruLite
       coerce_index
     end
 
-    # Lookups are memoized because the index never changes after construction, except through
-    # #remove_layer, which resets them.
-    def positions_cache
-      @positions_cache ||= {}
-    end
-
     def level_keys
       @level_keys ||= @levels.map(&:keys)
     end
 
-    # Every full tuple, keyed by #tuple_code, with its position, or its positions in ascending order
-    # when it repeats. Integer keys and values avoid a tuple and a positions array per row.
-    def tuple_positions
-      @tuple_positions ||= tuple_codes.each_with_index.with_object({}) do |(code, position), table|
-        case (found = table[code])
-        when nil then table[code] = position
-        when Integer then table[code] = [found, position]
-        else found << position
+    # The first +length+ components of every tuple, keyed by #tuple_code, with the position holding
+    # them, or the positions in ascending order when several do. Integer keys and values avoid a tuple
+    # and a positions array per row.
+    #
+    # One table per key length, built on the first lookup of that length. They are memoized because
+    # the index never changes after construction, except through #remove_layer, which resets them.
+    def tuple_positions(length)
+      @tuple_positions ||= {}
+      @tuple_positions[length] ||= begin
+        table = {}
+        tuple_codes(length).each_with_index do |code, position|
+          case (found = table[code])
+          when nil then table[code] = position
+          when Integer then table[code] = [found, position]
+          else found << position
+          end
         end
-      end.freeze
+        table.freeze
+      end
     end
 
-    # The code of every row's tuple: its level codes read as the digits of one Integer
-    def tuple_codes
+    # The code of the first +length+ components of every row's tuple: their level codes read as the
+    # digits of one Integer. No tuple starts with an empty key, so there is no code for a length of 0
+    def tuple_codes(length)
+      return [] if length.zero?
+
       codes = @labels.first.dup
-      @labels.drop(1).each_with_index do |label, i|
-        radix = @levels[i + 1].size
+      (1...length).each do |depth|
+        label = @labels[depth]
+        radix = @levels[depth].size
         codes.map!.with_index { |code, position| (code * radix) + label[position] }
       end
       codes
     end
 
-    # The code of a full tuple, as #tuple_codes gives it, or nil when a component is no level value
+    # The code of a full or partial tuple, as #tuple_codes gives it for its length, or nil when a
+    # component is no level value or the tuple is longer than the levels
     def tuple_code(tuple)
       code = 0
       tuple.each_with_index do |component, depth|
         level = @levels[depth]
-        digit = level[component]
+        digit = level && level[component]
         return nil if digit.nil?
 
         code = (code * level.size) + digit
@@ -340,14 +331,8 @@ module DaruLite
     end
 
     def reset_caches
-      @positions_cache = nil
       @level_keys = nil
       @tuple_positions = nil
-    end
-
-    # Freeze the stored key and its strings so a caller mutating its own key cannot corrupt the cache.
-    def cache_key_for(key)
-      key.map { |k| frozen_label(k) }.freeze
     end
 
     def coerce_index
@@ -376,10 +361,10 @@ module DaruLite
       raise SizeError, [error_msg, suggestion_msg].join("\n") if names.size < levels.size
     end
 
-    private :find_all_indexes, :multi_index_from_multiple_selections, :retrieve_from_range,
-            :retrieve_from_tuples, :retrieve_from_tuple, :validate_name, :compute_positions_for,
-            :positions_cache, :level_keys, :tuple_positions, :reset_caches, :cache_key_for,
-            :tuple_codes, :tuple_code
+    private :multi_index_from_multiple_selections, :retrieve_from_range,
+            :retrieve_from_tuples, :retrieve_from_tuple, :locate, :key_positions, :validate_name,
+            :given_positions, :checked_position,
+            :level_keys, :tuple_positions, :reset_caches, :tuple_codes, :tuple_code
 
     # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key
     def key(index)
@@ -388,7 +373,7 @@ module DaruLite
       tuples_at([index]).first
     end
 
-    # A copy shares the level tables, the label arrays and the lookup caches, which never change once
+    # A copy shares the level tables, the label arrays and the lookup tables, none of which changes once
     # built. It gets its own outer arrays and name, which #remove_layer deletes from.
     def initialize_copy(source)
       super
@@ -415,15 +400,20 @@ module DaruLite
     end
 
     def include?(tuple)
-      return false unless tuple.is_a? Enumerable
+      return false unless tuple.respond_to?(:flatten)
 
       flat = tuple.flatten
-      return tuple_positions.key?(tuple_code(flat)) if flat.size == width
+      return true if tuple_held?(flat)
 
-      @labels[0...flat.size]
-        .transpose
-        .include?(flat.each_with_index.map { |e, i| @levels[i][e] })
+      # Flattening takes apart an Array that is the value of a level: try the tuple as given too
+      tuple.any?(Array) && tuple_held?(tuple.to_a)
     end
+
+    def tuple_held?(tuple)
+      code = tuple_code(tuple)
+      !code.nil? && tuple_positions(tuple.size).key?(code)
+    end
+    private :tuple_held?
 
     def size
       @labels[0].size

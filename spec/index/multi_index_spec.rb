@@ -2,6 +2,10 @@ require 'spec_helper.rb'
 
 describe DaruLite::MultiIndex do
   let(:index) { described_class.from_tuples(index_tuples) }
+  # Every value is in its level, but no tuple starts with [:a, :two]
+  let(:sparse) { described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]]) }
+  # No tuple holds the level value :c
+  let(:unused) { described_class.new(levels: [[:a, :b, :c], [:one, :two]], labels: [[0, 0, 1], [0, 1, 0]]) }
   let(:index_tuples) do
     [
       [:a, :one, :bar],
@@ -192,6 +196,11 @@ describe DaruLite::MultiIndex do
       ]))
     end
 
+    it "stops a Range at the last tuple, and takes one with no end or no beginning" do
+      expect([sparse[1..9], sparse[1..], sparse[..0]].map(&:to_a))
+        .to eq([sparse.to_a.last(2), sparse.to_a.last(2), sparse.to_a.first(1)])
+    end
+
     it "raises error when specifying invalid index" do
       expect { index[:a, :three] }.to raise_error IndexError
       expect { index[:a, :one, :xyz] }.to raise_error IndexError
@@ -285,6 +294,46 @@ describe DaruLite::MultiIndex do
       index.remove_layer(0)
 
       expect([index.include?([:one, :bar]), index.include?([:two, :foo])]).to eq([true, true])
+    end
+
+    it "sees the remaining levels of an incomplete tuple after #remove_layer" do
+      expect(index.include?([:a, :one])).to eq(true)
+
+      index.remove_layer(0)
+
+      expect([index.include?([:a, :one]), index.include?([:one, :bar]), index.include?([:one])])
+        .to eq([false, true, true])
+    end
+
+    it "is false (not NoMethodError) for a tuple longer than the levels" do
+      expect(index.include?([:a, :one, :bar, :extra])).to eq(false)
+    end
+
+    it "is false (not NoMethodError) for a Range or an Enumerator" do
+      expect([index.include?(1..2), index.include?(%i[a one bar].each)]).to eq([false, false])
+    end
+
+    it "finds a tuple holding an Array as a value" do
+      nested = described_class.from_tuples([[[:a, :b], :x], [:c, :y]])
+
+      expect([nested.include?([[:a, :b], :x]), nested.include?([[:a, :b]]), nested.include?([[:a, :c], :x])])
+        .to eq([true, true, false])
+    end
+
+    it "is false for an incomplete tuple whose values all exist but never together" do
+      expect([sparse.include?([:a, :two]), sparse.include?([:a, :one])]).to eq([false, true])
+    end
+
+    it "gives the same answer on repeated checks of every length" do
+      keys = [[:a], [:a, :one], [:a, :one, :bar], [:d], [:c, :three], [:b, :two, :foo]]
+
+      expect(Array.new(2) { keys.map { |key| index.include?(key) } })
+        .to all(eq([true, true, true, false, false, false]))
+    end
+
+    it "is false for a level value that no tuple holds" do
+      expect([unused.include?([:c]), unused.include?([:c, :one]), unused.include?([:a, :one])])
+        .to eq([false, false, true])
     end
   end
 
@@ -699,6 +748,59 @@ describe DaruLite::MultiIndex do
       it { expect(idx.pos(0..1)).to eq [0, 1] }
     end
 
+    context "an incomplete tuple" do
+      it { expect(sparse.pos(:b)).to eq [1, 2] }
+      it { expect(sparse.pos(:b, :two)).to eq [1, 2] }
+      it { expect(sparse.pos([:b, :two])).to eq [1, 2] }
+      it { expect(sparse.pos(:a)).to eq [0] }
+      it { expect(sparse.pos(:a, :one)).to eq [0] }
+
+      it "gives the same positions on repeated calls, each in its own Array" do
+        sparse.pos(:b) << 99
+
+        expect(sparse.pos(:b)).to eq([1, 2])
+      end
+    end
+
+    context "an Integer inside an Array" do
+      let(:numbered) { described_class.from_tuples([[7, :x], [:a, :y], [7, :z]]) }
+
+      it { expect(numbered.pos([7])).to eq [0, 2] }
+      it { expect(numbered.pos([1])).to eq 1 }
+    end
+
+    context "no index" do
+      it { expect(idx.pos).to eq [] }
+    end
+
+    context "a tuple followed by a value that is not one" do
+      it { expect { sparse.pos([:a, :one, :bar], nil) }.to raise_error(IndexError) }
+      it { expect(sparse.valid?([:a, :one, :bar], nil)).to be false }
+    end
+
+    context "a position the index does not hold" do
+      it { expect { sparse.pos(3) }.to raise_error(IndexError) }
+      it { expect { sparse.pos([3]) }.to raise_error(IndexError) }
+      it { expect { sparse.pos(0, 3) }.to raise_error(IndexError) }
+      it { expect { sparse.pos(-4) }.to raise_error(IndexError) }
+      it { expect { sparse[3] }.to raise_error(IndexError) }
+      it { expect(sparse.valid?(3)).to be false }
+      it { expect([sparse.pos(2), sparse.pos(-3), sparse.pos(0, 2)]).to eq([2, -3, [0, 2]]) }
+    end
+
+    context "a Range inside an Array" do
+      it { expect { sparse.pos([5..9]) }.to raise_error(IndexError) }
+      it { expect { sparse.pos([0..]) }.to raise_error(IndexError) }
+      it { expect(sparse.valid?([5..9])).to be false }
+    end
+
+    context "an Array as a level value" do
+      let(:nested) { described_class.from_tuples([[[:a, :b], :x], [:c, :y], [[:a, :b], :x]]) }
+
+      it { expect(nested.pos([[:a, :b], :x])).to eq [0, 2] }
+      it { expect(nested.pos([:c, :y])).to eq 1 }
+    end
+
     # TODO: Add specs for IndexError
   end
 
@@ -738,6 +840,48 @@ describe DaruLite::MultiIndex do
 
     it "raises IndexError (not NoMethodError) for a key longer than the levels" do
       expect { idx.positions_for([:b, :one, :bar, :extra]) }.to raise_error(IndexError)
+    end
+
+    it "returns positions in ascending order when the matches are not next to each other" do
+      scattered = described_class.from_tuples([[:a, :x, 1], [:b, :x, 1], [:a, :y, 1], [:b, :y, 1], [:a, :x, 2]])
+
+      expect(scattered.positions_for([:a])).to eq([0, 2, 4])
+      expect(scattered.positions_for([:a, :x])).to eq([0, 4])
+      expect(scattered.positions_for([:b, :y])).to eq([3])
+    end
+
+    it "returns no position when the values all exist but never together" do
+      expect(idx.positions_for([:b, :one, :baz])).to eq([])
+      expect(sparse.positions_for([:a, :two])).to eq([])
+    end
+
+    it "does not match on the last values alone when the first ones never go together" do
+      expect(sparse.positions_for([:a, :two, :bar])).to eq([])
+      expect { sparse[:a, :two, :bar] }.to raise_error(IndexError)
+      expect { sparse.pos(:a, :two, :bar) }.to raise_error(IndexError)
+      expect(sparse.valid?(:a, :two, :bar)).to eq(false)
+    end
+
+    it "returns no position for an empty key" do
+      expect(idx.positions_for([])).to eq([])
+    end
+
+    it "does not match other tuples through a level value that no tuple holds" do
+      expect(unused.positions_for([:c])).to eq([])
+      expect(unused.positions_for([:c, :one])).to eq([])
+      expect { unused[:c, :one] }.to raise_error(IndexError)
+      expect { unused[:c] }.to raise_error(IndexError)
+    end
+
+    it "keeps a copy's lookups when a layer is removed from the original" do
+      idx.positions_for([:b, :one])
+      copy = idx.dup
+
+      idx.remove_layer(0)
+
+      expect(copy.positions_for([:b, :one])).to eq([0, 3])
+      expect(copy.positions_for([:b, :two, :baz])).to eq([2])
+      expect(idx.positions_for([:one])).to eq([0, 3])
     end
 
     it "returns the same positions on repeated lookups" do
