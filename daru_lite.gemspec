@@ -46,5 +46,5 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency 'ruby-prof', '~> 2.0'
   spec.add_development_dependency 'simplecov', '~> 1.3'
   spec.add_development_dependency 'simplecov_json_formatter', '~> 0.1'
-  spec.add_development_dependency 'webmock', '~> 4.0'
+  spec.add_development_dependency 'webmock', '~> 5.1'
 end
