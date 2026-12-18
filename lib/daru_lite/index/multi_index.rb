@@ -85,9 +85,13 @@ module DaruLite
       raise ArgumentError, 'Must specify at least one level' if levels.empty?
       raise ArgumentError, 'Incorrect labels and levels' if incorrect_fields?(labels, levels)
 
+      assign_fields(labels, levels)
+      self.name = opts[:name] unless opts[:name].nil?
+    end
+
+    def assign_fields(labels, levels)
       @labels = labels
       @levels = levels.map { |e| e.map.with_index.to_h.freeze }
-      self.name = opts[:name] unless opts[:name].nil?
     end
 
     def name=(names)
@@ -95,11 +99,22 @@ module DaruLite
       @name = names
     end
 
-    def incorrect_fields?(_labels, levels)
-      levels.any? { |e| e.uniq.size != e.size }
+    def incorrect_fields?(labels, levels)
+      return true if levels.any? { |e| e.uniq.size != e.size }
+
+      labels.each_with_index.any? { |label, depth| label_outside_level?(label, levels[depth].size) }
     end
 
-    private :incorrect_fields?
+    # A label is a position in its level: the lookup tables read the labels of a tuple as the digits of one number
+    def label_outside_level?(label, level_size)
+      return false if label.empty?
+      return true unless label.all?(Integer)
+
+      lowest, highest = label.minmax
+      lowest.negative? || highest >= level_size
+    end
+
+    private :assign_fields, :incorrect_fields?, :label_outside_level?
 
     def self.from_arrays(arrays)
       levels = arrays.map { |e| e.uniq.sort_by(&:to_s) }
@@ -108,8 +123,10 @@ module DaruLite
         positions = levels[level_index].each_with_index.to_h
         arry.map { |lvl| positions[lvl] }
       end
+      raise ArgumentError, 'Must specify at least one level' if levels.empty?
 
-      MultiIndex.new labels: labels, levels: levels
+      # The labels are positions in the levels just built from them: there is nothing for .new to verify
+      allocate.tap { |index| index.send(:assign_fields, labels, levels) }
     end
 
     def self.from_tuples(tuples)

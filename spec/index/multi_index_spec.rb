@@ -40,6 +40,21 @@ describe DaruLite::MultiIndex do
       }.to raise_error
     end
 
+    it "raises ArgumentError for a label that is not a position in its level" do
+      levels = [[:a, :b], [:x, :y], [:p]]
+
+      [[[1], [-1], [0]], [[0], [2], [0]], [[0], [0.5], [0]], [[0], [nil], [0]]].each do |labels|
+        expect { described_class.new(levels:, labels:) }
+          .to raise_error(ArgumentError, 'Incorrect labels and levels')
+      end
+    end
+
+    it "accepts a level value no label points at, and no label at all" do
+      expect(described_class.new(levels: [[:a, :b, :c], [:one]], labels: [[0, 1], [0, 0]]).to_a)
+        .to eq([[:a, :one], [:b, :one]])
+      expect(described_class.new(levels: [[:a], [:one]], labels: [[], []]).size).to eq(0)
+    end
+
     context "create an MultiIndex with name" do
       context 'if no name is set' do
         subject { DaruLite::MultiIndex.new(

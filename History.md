@@ -36,6 +36,10 @@
   `[7, :z]`, `vector[7]` returns the two values under `7` and `vector[7, :z]` the third; both raised or returned
   `nil`. On a `MultiIndex` whose first level holds small Integers, `vector[1]` is now the values under `1`, not
   the value at position 1: use `Vector#at` for a position. An Integer no tuple starts with is still a position
+* [Breaking change] `MultiIndex.new` raises `ArgumentError` for a label that is not a position in its level: a
+  negative one, one past the last value, or one that is not an Integer. It accepted them, and lookups then matched
+  tuples the key does not name. Checking the labels takes 0.8 ms for 20,000 tuples of 3 levels;
+  `MultiIndex.from_tuples` and `.from_arrays` build their own labels and do not pay it
 * [Breaking change] `Vector.new` keeps a copy of the index of a Vector it is built from;
   it numbered the values from 0. An `index:` still relabels the values by position. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values
