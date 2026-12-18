@@ -951,6 +951,56 @@ describe DaruLite::MultiIndex do
     end
   end
 
+  context "#position_of" do
+    it "is the position of a tuple the index holds once" do
+      expect(index.position_of([:b, :one, :foo])).to eq(7)
+    end
+
+    it "is every position of a tuple the index repeats, in an Array of its own" do
+      repeated = described_class.from_tuples([[:p, :a], [:p, :b], [:p, :a]])
+      repeated.position_of([:p, :a]) << 99
+
+      expect(repeated.position_of([:p, :a])).to eq([0, 2])
+    end
+
+    it "is the positions of the tuples an incomplete tuple starts" do
+      expect(index.position_of([:b, :two])).to eq([5, 6])
+      expect(sparse.position_of([:a])).to eq([0])
+    end
+
+    it "is nil for a tuple the index does not include" do
+      expect(index.position_of([:z, :one, :bar])).to be_nil
+      expect(sparse.position_of([:a, :two, :bar])).to be_nil
+      expect(unused.position_of([:c, :one])).to be_nil
+      expect(index.position_of([:a, :one, :bar, :more])).to be_nil
+      expect(index.position_of([])).to be_nil
+    end
+
+    it "is nil for what is not a tuple, a position among them" do
+      expect(index.position_of(:a)).to be_nil
+      expect(index.position_of(0)).to be_nil
+      expect(index.position_of([0])).to be_nil
+    end
+
+    it "reads an Integer the first level holds as a value" do
+      expect(numbered.position_of([7])).to eq([0, 2])
+      expect(numbered.position_of([7, :z])).to eq(2)
+    end
+
+    it "finds a tuple that holds an Array as a value" do
+      expect(nested.position_of([[:a, :b], :x])).to eq([0, 2])
+      expect(nested.position_of([:c, :y])).to eq(1)
+    end
+
+    it "gives what #pos gives wherever #include? is true" do
+      keys = index_tuples + [[:a], [:b, :two], [:z], [:a, :zzz], [], [:a, :one, :bar, :more], :a, 0, nil]
+
+      keys.each do |key|
+        expect(index.position_of(key)).to eq(index.include?(key) ? index.pos(key) : nil)
+      end
+    end
+  end
+
   context ".from_arrays" do
     it "keeps values that are == but not eql? apart" do
       idx = described_class.from_arrays([[1, 1.0], [:a, :b]])
@@ -991,6 +1041,38 @@ describe DaruLite::MultiIndex do
       it { is_expected.to be_a described_class }
       its(:size) { is_expected.to eq 2 }
       its(:to_a) { is_expected.to eq [[:b,:two,:bar], [:b,:one,:foo]] }
+    end
+
+    context "a single value" do
+      subject { idx.subset :b }
+
+      its(:to_a) { is_expected.to eq [[:one, :bar], [:two, :bar], [:two, :baz], [:one, :foo]] }
+    end
+
+    context "positions counted from the end" do
+      subject { idx.subset(-1, 0) }
+
+      its(:to_a) { is_expected.to eq [[:b, :one, :foo], [:b, :one, :bar]] }
+    end
+
+    context "an Integer that is a value of the first level" do
+      it { expect(numbered.subset(7).to_a).to eq [[:x], [:z]] }
+    end
+
+    context "a Range of positions" do
+      it { expect(idx.subset(1..2).to_a).to eq [[:b, :two, :bar], [:b, :two, :baz]] }
+    end
+
+    context "values no tuple starts with" do
+      it { expect { idx.subset(:b, :three) }.to raise_error(IndexError) }
+      it { expect { sparse.subset(:a, :two) }.to raise_error(IndexError) }
+    end
+
+    it "does not carry the level names" do
+      idx.name = %w[k1 k2 k3]
+
+      expect(idx.subset(:b, :one).name).to be_nil
+      expect(idx.subset(0, 1).name).to be_nil
     end
 
     # TODO: Checks for invalid indexes

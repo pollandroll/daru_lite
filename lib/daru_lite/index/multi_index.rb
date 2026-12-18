@@ -170,7 +170,8 @@ module DaruLite
     #   # => [0, 1]
     def pos(*indexes)
       first = indexes.first
-      return given_positions(indexes) if first.is_a?(Integer) && !integer_labels?(indexes)
+      # An Integer the first level holds is a value: the key gives positions only when no tuple starts with it
+      return matches(indexes.flatten) || given_positions(indexes) if first.is_a?(Integer)
       return positions_in_range(first) if first.is_a?(Range)
       # Several tuples: the positions of each in turn, a duplicated one giving several
       return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
@@ -182,11 +183,6 @@ module DaruLite
     def given_positions(indexes)
       indexes.each { |index| checked_position(index) if index.is_a?(Integer) }
       indexes.size == 1 ? indexes.first : indexes
-    end
-
-    # Whether a key that starts with an Integer names tuples the index holds: values come before positions
-    def integer_labels?(indexes)
-      tuple_held?(indexes.flatten)
     end
 
     # A position the index holds, counted from the end when negative. Raises IndexError for any other.
@@ -212,14 +208,37 @@ module DaruLite
 
     def subset(*indexes)
       first_index = indexes.first
-      if first_index.is_a?(Integer) && !integer_labels?(indexes)
-        MultiIndex.from_tuples(indexes.map { |index| key(index) })
+      if first_index.is_a?(Integer) && !tuple_held?(indexes.flatten)
+        subset_at_positions(indexes)
       elsif first_index.is_a?(Array) && include?(first_index)
         # Same logic as in DaruLite::Index#subset
         MultiIndex.from_tuples indexes
       else
-        self[indexes].conform indexes
+        subset_under_key(indexes)
       end
+    end
+
+    # The tuples at +positions+, decoded one level at a time when the index holds every position. Any other
+    # position goes through #key, to raise as it did
+    def subset_at_positions(positions)
+      first = -size
+      last = size - 1
+      if positions.all? { |position| position.is_a?(Numeric) && position.between?(first, last) }
+        return MultiIndex.from_arrays(level_values_at(positions))
+      end
+
+      MultiIndex.from_tuples(positions.map { |position| key(position) })
+    end
+
+    # The levels left of the tuples that start with the values of +indexes+, read from their positions:
+    # #[] would build an index of the whole tuples first
+    def subset_under_key(indexes)
+      values = tuple_as_given?(indexes) ? indexes : indexes.flatten
+      found = locate(values) unless values[0].is_a?(Range)
+      # A Range, which keeps every level, and a key that names a single tuple in full go the long way
+      return self[indexes].conform(indexes) unless found.is_a?(Array)
+
+      MultiIndex.from_arrays(level_values_at(found, indexes.size))
     end
 
     def add(*indexes)
@@ -283,13 +302,29 @@ module DaruLite
       # A lone Integer that is no value of the first level is a position
       return checked_position(key[0]) if key.size == 1 && key[0].is_a?(Integer) && !@levels[0].key?(key[0])
 
-      chosen = positions_for(key)
+      # No tuple matches: a value is in no level, the key is longer than the levels, or every value is in
+      # its level but they never go together (e.g. [:a, :two, :foo] when no tuple holds the three)
+      matches(key) || raise(IndexError, "Specified index #{key.inspect} do not exist")
+    end
 
-      # Every level component existed individually but no tuple matches the full combination
-      # (e.g. [:a, :two, :foo] when that triple was never indexed together).
-      raise IndexError, "Specified index #{key.inspect} do not exist" if chosen.empty?
+    # #locate for a key read as values only: an Integer for a full tuple the index holds once, otherwise a
+    # new Array of positions, and nil when no tuple matches
+    def matches(key)
+      code = tuple_code(key)
+      found = tuple_positions(key.size)[code] unless code.nil?
+      return found if found.nil? || (found.is_a?(Integer) && key.size == width)
 
-      chosen.size == 1 && key.size == width ? chosen[0] : chosen
+      [*found]
+    end
+
+    # What #pos gives for +tuple+, or nil where #include? is false: one lookup, for a caller that would
+    # ask #include? then #pos for every row
+    # @api private
+    def position_of(tuple)
+      return matches(tuple) if tuple.is_a?(Array) && tuple.none?(Array)
+
+      # A tuple that holds an Array as a value: #include? and #pos each read it their own way
+      pos(tuple) if include?(tuple)
     end
 
     def multi_index_from_multiple_selections(chosen)
@@ -399,15 +434,17 @@ module DaruLite
     end
 
     private :multi_index_from_multiple_selections, :retrieve_from_range,
-            :retrieve_from_tuples, :retrieve_from_tuple, :locate, :key_positions, :validate_name,
-            :given_positions, :checked_position, :integer_labels?, :tuple_as_given?,
+            :retrieve_from_tuples, :retrieve_from_tuple, :locate, :matches, :key_positions, :validate_name,
+            :given_positions, :checked_position, :tuple_as_given?,
+            :subset_at_positions, :subset_under_key,
             :level_keys, :tuple_positions, :reset_caches, :tuple_codes, :tuple_code, :tuple_held?
 
     # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key
     def key(index)
       return nil unless index.is_a?(Numeric) && index.between?(-size, size - 1)
 
-      tuples_at([index]).first
+      keys = level_keys
+      Array.new(width) { |depth| keys[depth][@labels[depth][index]] }
     end
 
     # A copy shares the level tables, the label arrays and the lookup tables, built by whichever of the two
@@ -472,14 +509,19 @@ module DaruLite
 
     # The tuples at +positions+ (all of them by default), decoded one level at a time
     def tuples_at(positions = nil)
-      keys = level_keys
-      columns = @labels.each_with_index.map do |label, i|
-        codes = positions ? positions.map { |position| label[position] } : label
-        codes.map { |code| keys[i][code] }
-      end
+      columns = level_values_at(positions)
       columns.first.zip(*columns.drop(1))
     end
-    private :tuples_at
+
+    # The values of each level, from the one at +depth+ on, at +positions+ (all of them by default)
+    def level_values_at(positions = nil, depth = 0)
+      (depth...width).map do |level|
+        label = @labels[level]
+        values = level_keys[level]
+        positions ? positions.map { |position| values[label[position]] } : label.map { |code| values[code] }
+      end
+    end
+    private :tuples_at, :level_values_at
 
     def values
       Array.new(size) { |i| i }
@@ -520,7 +562,7 @@ module DaruLite
     def to_df
       names = @name || (0...width).to_a
       # One vector per level, decoded from its labels: unlike transposing the tuples, this also works with no tuple
-      DaruLite::DataFrame.new(names.zip(labels.zip(levels).map { |codes, level| level.values_at(*codes) }).to_h)
+      DaruLite::DataFrame.new(names.zip(level_values_at).to_h)
     end
   end
 end

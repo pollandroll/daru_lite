@@ -342,6 +342,30 @@ describe DaruLite::Index do
     end
   end
 
+  describe "#position_of" do
+    let(:labelled) { described_class.new([:a, 5, 0..1, nil]) }
+
+    it "is the position of a label" do
+      expect(labelled.position_of(:a)).to eq(0)
+      expect(labelled.position_of(5)).to eq(1)
+      expect(labelled.position_of(0..1)).to eq(2)
+      expect(labelled.position_of(nil)).to eq(3)
+    end
+
+    it "is nil for what is not a label, a position among them" do
+      expect(labelled.position_of(:z)).to be_nil
+      expect(labelled.position_of(0)).to be_nil
+      expect(labelled.position_of(5.0)).to be_nil
+      expect(labelled.position_of(1..2)).to be_nil
+    end
+
+    it "reads the labels 0...size without a table" do
+      numbered = described_class.new(3)
+
+      expect([0, 2, 3, -1, 1.0].map { |label| numbered.position_of(label) }).to eq([0, 2, nil, nil, nil])
+    end
+  end
+
   context "#pos" do
     let(:idx) { described_class.new [:a, :b, 1, 2] }
 

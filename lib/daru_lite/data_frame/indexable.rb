@@ -211,14 +211,9 @@ module DaruLite
       end
 
       # The position of each label of new_index in the row index, or a position past the last row, which
-      # reads as a row of nils, for a new label. A plain Index is looked up by label only: Index#pos reads a
-      # Range label as positions.
+      # reads as a row of nils, for a new label
       def label_positions(new_index)
-        if @index.instance_of?(DaruLite::Index)
-          new_index.map { |idx| @index.relation_hash.fetch(idx, nrows) }
-        else
-          new_index.map { |idx| @index.include?(idx) ? @index.pos(idx) : nrows }
-        end
+        new_index.map { |idx| @index.position_of(idx) || nrows }
       end
 
       def reindex_row_by_row(new_index)

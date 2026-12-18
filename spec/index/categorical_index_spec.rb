@@ -47,6 +47,17 @@ describe DaruLite::CategoricalIndex do
     end
   end
 
+  describe "#position_of" do
+    it "is what #pos gives for a category" do
+      expect(index.position_of(:a)).to eq(index.pos(:a))
+    end
+
+    it "is nil for what is not a category, a position among them" do
+      expect(index.position_of(:zzz)).to be_nil
+      expect(index.position_of(0)).to be_nil
+    end
+  end
+
   context "#pos" do
     context "when the category is non-numeric" do
       context "single category" do

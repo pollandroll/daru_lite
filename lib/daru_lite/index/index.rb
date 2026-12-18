@@ -298,6 +298,12 @@ module DaruLite
       !@label_positions[index].nil?
     end
 
+    # The position of +label+, or nil when it is not a label: a Range or a position is not read as positions
+    # @api private
+    def position_of(label)
+      @label_positions[label]
+    end
+
     # @note Do not use it to check for Float::NAN as
     #   Float::NAN == Float::NAN is false
     # Return vector of booleans with value at ith position is either

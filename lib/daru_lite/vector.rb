@@ -196,10 +196,14 @@ module DaruLite
     def ==(other)
       case other
       when DaruLite::Vector
-        @index == other.index && size == other.size &&
-          each_with_index.with_index.all? do |(e, index), position|
-            e == other.at(position) && index == other.index.to_a[position]
-          end
+        return false unless @index == other.index && size == other.size
+
+        # Index#to_a builds a new Array, and a MultiIndex decodes every tuple for it: ask once, not per value
+        values = other.to_a
+        labels = other.index.to_a
+        each_with_index.with_index.all? do |(e, index), position|
+          e == values[position] && index == labels[position]
+        end
       else
         super
       end
@@ -692,16 +696,16 @@ module DaruLite
       @name = name.is_a?(Array) ? name.join : name # join in case of MultiIndex tuple
     end
 
-    # Helper method for []=.
-    # Assigs existing index to another value
-    def modify_vector(indexes, val)
-      positions = @index.pos(*indexes)
-
+    # Helper method for []=, and for DaruLite::DataFrame, which looks a row up once for all its vectors.
+    # Assigns +val+ at what Index#pos gave for the labels: one position, or several
+    def set_located(positions, val)
       if positions.is_a? Numeric
         @data[positions] = val
       else
         positions.each { |pos| @data[pos] = val }
       end
+
+      update_position_cache
     end
 
     # Helper method for []=.
@@ -716,12 +720,9 @@ module DaruLite
     # Works similar to #[]= but also insert the vector in case index is not valid
     # It is there only to be accessed by DaruLite::DataFrame and not meant for user.
     def set(indexes, val)
-      if @index.valid?(*indexes)
-        modify_vector(indexes, val)
-      else
-        insert_vector(indexes, val)
-      end
+      return set_located(@index.pos(*indexes), val) if @index.valid?(*indexes)
 
+      insert_vector(indexes, val)
       update_position_cache
     end
 

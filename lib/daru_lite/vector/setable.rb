@@ -33,9 +33,7 @@ module DaruLite
       #   #  b   2
       #   #  c   3
       def []=(*indexes, val)
-        modify_vector(indexes, val)
-
-        update_position_cache
+        set_located(@index.pos(*indexes), val)
       end
     end
   end
