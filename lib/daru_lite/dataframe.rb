@@ -679,14 +679,15 @@ module DaruLite
       raise SizeError, 'Vector length should match row length' if
         vector.size != @vectors.size
 
+      values = vector.to_a
       if @index.valid?(*indexes)
         assert_row_settable!(vector)
         # The vectors share the labels of the index: look the row up once, not twice in each of them
         positions = @index.pos(*indexes)
-        @data.each_with_index { |vec, pos| vec.send(:set_located, positions, vector.at(pos)) }
+        @data.each_with_index { |vec, pos| vec.send(:set_located, positions, values[pos]) }
       else
         # A new row takes any value: a category vector adds it as a category
-        @data.each_with_index { |vec, pos| vec.send(:set, indexes, vector.at(pos)) }
+        @data.each_with_index { |vec, pos| vec.send(:set, indexes, values[pos]) }
       end
       @index = @data[0].index
     end
@@ -868,20 +869,20 @@ module DaruLite
 
     # A copy of +vector+, of the same kind, aligned on @index by label, nil where the vector has no such label
     def reindex_vector(vector, name)
+      labels = vector.index
       values =
-        if vector.index.is_a?(DaruLite::MultiIndex)
-          @index.map { |idx| value_under_tuple(vector, idx) }
+        if labels.is_a?(DaruLite::MultiIndex)
+          held = vector.to_a
+          @index.map do |idx|
+            # One lookup per label. Several positions, for a tuple the index repeats or the start of several
+            # tuples, are left to Vector#[]
+            found = labels.position_of(idx)
+            found.is_a?(Integer) ? held[found] : found && vector[idx]
+          end
         else
-          @index.map { |idx| vector.index.include?(idx) ? vector[idx] : nil }
+          @index.map { |idx| labels.include?(idx) ? vector[idx] : nil }
         end
       vector.build_like(values, @index, name: name)
-    end
-
-    # vector[tuple], or nil when the MultiIndex of +vector+ does not include the tuple, from one lookup
-    def value_under_tuple(vector, tuple)
-      found = vector.index.position_of(tuple)
-      # Several positions: a tuple the index repeats, or the start of several tuples
-      found.is_a?(Integer) ? vector.at(found) : found && vector[tuple]
     end
 
     def initialize_from_array_of_hashes(source, vectors, index, _opts)

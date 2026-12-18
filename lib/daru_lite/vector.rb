@@ -196,12 +196,14 @@ module DaruLite
     def ==(other)
       case other
       when DaruLite::Vector
+        return false unless @index == other.index && size == other.size
+
         # Index#to_a builds a new Array, and a MultiIndex decodes every tuple for it: ask once, not per value
-        labels = nil
-        @index == other.index && size == other.size &&
-          each_with_index.with_index.all? do |(e, index), position|
-            e == other.at(position) && index == (labels ||= other.index.to_a)[position]
-          end
+        values = other.to_a
+        labels = other.index.to_a
+        each_with_index.with_index.all? do |(e, index), position|
+          e == values[position] && index == labels[position]
+        end
       else
         super
       end
@@ -694,9 +696,8 @@ module DaruLite
       @name = name.is_a?(Array) ? name.join : name # join in case of MultiIndex tuple
     end
 
-    # Helper method for []=.
-    # Assigns +val+ at what Index#pos gave for the labels: one position, or several.
-    # DaruLite::DataFrame calls it too, with the positions of a row it looked up once for all its vectors.
+    # Helper method for []=, and for DaruLite::DataFrame, which looks a row up once for all its vectors.
+    # Assigns +val+ at what Index#pos gave for the labels: one position, or several
     def set_located(positions, val)
       if positions.is_a? Numeric
         @data[positions] = val

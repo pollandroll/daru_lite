@@ -27,6 +27,12 @@ module DaruLite
       positions_of(index).any?
     end
 
+    # What #pos gives for +category+, or nil where #include? is false
+    # @api private
+    def position_of(category)
+      pos(category) if include?(category)
+    end
+
     # Returns positions given categories or positions
     # @note If the argument does not a valid category it treats it as position
     #   value and return it as it is.

@@ -972,9 +972,7 @@ module DaruLite
       ordered.flat_map { |category| @cat_hash[category] }
     end
 
-    # Helper method for []=.
-    # Assigns +val+ at what Index#pos gave for the labels: one position, or several.
-    # DaruLite::DataFrame calls it too, with the positions of a row it looked up once for all its vectors.
+    # Assigns +val+ at what Index#pos gave for the labels: one position, or several. See Vector#set_located
     def set_located(positions, val)
       if positions.is_a? Numeric
         modify_category_at positions, val
