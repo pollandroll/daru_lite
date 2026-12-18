@@ -242,13 +242,7 @@ module DaruLite
     #   #   3   1
     #   #   4   c
     def []=(*indexes, val)
-      positions = @index.pos(*indexes)
-
-      if positions.is_a? Numeric
-        modify_category_at positions, val
-      else
-        positions.each { |pos| modify_category_at pos, val }
-      end
+      set_located(@index.pos(*indexes), val)
       self
     end
 
@@ -976,6 +970,17 @@ module DaruLite
     def positions_in_category_order(descending:)
       ordered = descending ? categories.reverse : categories
       ordered.flat_map { |category| @cat_hash[category] }
+    end
+
+    # Helper method for []=.
+    # Assigns +val+ at what Index#pos gave for the labels: one position, or several.
+    # DaruLite::DataFrame calls it too, with the positions of a row it looked up once for all its vectors.
+    def set_located(positions, val)
+      if positions.is_a? Numeric
+        modify_category_at positions, val
+      else
+        positions.each { |pos| modify_category_at pos, val }
+      end
     end
 
     # Works like #[]= for an existing label; appends the value, as a new category if needed, for a new one.

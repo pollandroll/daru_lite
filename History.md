@@ -21,6 +21,20 @@
 * `MultiIndex#pos` and `#valid?` no longer build an index to throw it away when a key matches several tuples.
   For a key matching 45 tuples out of 2,000, `#pos` takes 0.5 µs instead of 74 µs, `vector[key] = value`
   1.7 µs instead of 75 µs, and `#[]` 26 µs instead of 72 µs
+* Faster `DataFrame#reindex` on a `MultiIndex`, which looks each label up once instead of twice: 0.55 µs per row
+  instead of 1.1 µs on an index of 20,000 tuples over 3 levels, like the figures below. Giving a frame a `Vector`
+  on another `MultiIndex` (`df[:name] = vector`) takes 0.87 µs per row instead of 1.26 µs
+* Faster `DataFrame#row[]=` on a row the frame holds: the row is looked up once for the frame, not twice in each
+  vector. With 5 vectors, 5.3 µs instead of 12.1 µs on a `MultiIndex` and 4.1 µs instead of 5.7 µs on an `Index`
+* Faster `MultiIndex#subset`, and so `Vector#[]` and `DataFrame#row[]`, with an incomplete tuple: the levels left
+  are read from the positions, where an index of the whole tuples was built first. For 10 matching tuples,
+  `#subset` takes 3.7 µs instead of 14.7 µs and `Vector#[]` 5.0 µs instead of 15.8 µs. With 1,000 positions,
+  `#subset` takes 0.34 ms instead of 1.28 ms
+* Faster `MultiIndex#key`, 0.33 µs instead of 0.96 µs, and `#to_a`, 1.97 ms instead of 2.11 ms: each level is
+  decoded in one pass
+* Faster `MultiIndex#pos` with an Integer the first level holds, which read the key twice: 0.54 µs instead of 1.08 µs
+* Faster `Vector#==`, which listed every label of the index again for each value: 2.3 ms instead of 1.6 s on a
+  `MultiIndex` of 4,000 tuples
 * [Breaking change] `MultiIndex#pos` and `#[]` raise `IndexError` for an Integer position the index does not
   hold, and `#valid?` is false, as on an `Index`; they returned the Integer whatever its value. `vector[99] = 5`
   on a `MultiIndex` of 3 tuples left 100 values under 3 tuples, and `df.row[99] = values` did the same to every

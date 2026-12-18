@@ -216,6 +216,8 @@ module DaruLite
       def label_positions(new_index)
         if @index.instance_of?(DaruLite::Index)
           new_index.map { |idx| @index.relation_hash.fetch(idx, nrows) }
+        elsif @index.is_a?(DaruLite::MultiIndex)
+          new_index.map { |idx| @index.position_of(idx) || nrows }
         else
           new_index.map { |idx| @index.include?(idx) ? @index.pos(idx) : nrows }
         end
