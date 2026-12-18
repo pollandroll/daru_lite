@@ -85,13 +85,15 @@ module DaruLite
       raise ArgumentError, 'Must specify at least one level' if levels.empty?
       raise ArgumentError, 'Incorrect labels and levels' if incorrect_fields?(labels, levels)
 
-      assign_fields(labels, levels)
+      assign_fields(labels, levels.map { |e| e.map.with_index.to_h.freeze })
       self.name = opts[:name] unless opts[:name].nil?
     end
 
+    # +levels+ maps the values of each level to their position in it
     def assign_fields(labels, levels)
       @labels = labels
-      @levels = levels.map { |e| e.map.with_index.to_h.freeze }
+      @levels = levels
+      @tuple_positions = {}
     end
 
     def name=(names)
@@ -117,13 +119,10 @@ module DaruLite
     private :assign_fields, :incorrect_fields?, :label_outside_level?
 
     def self.from_arrays(arrays)
-      levels = arrays.map { |e| e.uniq.sort_by(&:to_s) }
+      raise ArgumentError, 'Must specify at least one level' if arrays.empty?
 
-      labels = arrays.each_with_index.map do |arry, level_index|
-        positions = levels[level_index].each_with_index.to_h
-        arry.map { |lvl| positions[lvl] }
-      end
-      raise ArgumentError, 'Must specify at least one level' if levels.empty?
+      levels = arrays.map { |e| e.uniq.sort_by(&:to_s).each_with_index.to_h.freeze }
+      labels = arrays.zip(levels).map { |arry, level| arry.map { |value| level[value] } }
 
       # The labels are positions in the levels just built from them: there is nothing for .new to verify
       allocate.tap { |index| index.send(:assign_fields, labels, levels) }
@@ -145,7 +144,7 @@ module DaruLite
     end
 
     def [](*key)
-      if key.all? { |subkey| subkey.is_a?(Array) && subkey.length > 1 }
+      if key.all? { |subkey| tuple_as_given?(subkey) }
         retrieve_from_tuples(*key)
       else
         key.flatten!
@@ -171,7 +170,7 @@ module DaruLite
     #   # => [0, 1]
     def pos(*indexes)
       first = indexes.first
-      return given_positions(indexes) if first.is_a?(Integer)
+      return given_positions(indexes) if first.is_a?(Integer) && !integer_labels?(indexes)
       return positions_in_range(first) if first.is_a?(Range)
       # Several tuples: the positions of each in turn, a duplicated one giving several
       return indexes.flat_map { |tuple| Array(pos(tuple)) } if indexes.size > 1 && indexes.all?(Array)
@@ -179,18 +178,15 @@ module DaruLite
       key_positions(indexes)
     end
 
-    # A key that starts with an Integer: the tuples it names when there are some, otherwise positions
-    # given as such, one alone or several, each of which must be one the index holds
+    # Positions given as such, one alone or several. Each Integer among them must be one the index holds
     def given_positions(indexes)
-      return key_positions(indexes) if integer_labels?(indexes)
-
       indexes.each { |index| checked_position(index) if index.is_a?(Integer) }
       indexes.size == 1 ? indexes.first : indexes
     end
 
-    # Whether a key that starts with an Integer names tuples: values come before positions, as in #[]
+    # Whether a key that starts with an Integer names tuples the index holds: values come before positions
     def integer_labels?(indexes)
-      @levels[0].key?(indexes.first) && tuple_held?(indexes.flatten)
+      tuple_held?(indexes.flatten)
     end
 
     # A position the index holds, counted from the end when negative. Raises IndexError for any other.
@@ -205,7 +201,13 @@ module DaruLite
       return [] if indexes.empty?
 
       first = indexes.first
-      locate(indexes.size == 1 && first.is_a?(Array) && first.length > 1 ? first : indexes.flatten)
+      locate(indexes.size == 1 && tuple_as_given?(first) ? first : indexes.flatten)
+    end
+
+    # Whether a key is a tuple to read as it stands. Any other is flattened, which takes apart an Array
+    # that is the value of a level
+    def tuple_as_given?(key)
+      key.is_a?(Array) && key.length > 1
     end
 
     def subset(*indexes)
@@ -247,7 +249,7 @@ module DaruLite
     end
 
     def retrieve_from_range(range)
-      MultiIndex.from_tuples(tuples_at(positions_in_range(range)))
+      multi_index_from_multiple_selections(positions_in_range(range))
     end
 
     def retrieve_from_tuples(*keys)
@@ -261,6 +263,7 @@ module DaruLite
     #
     # @param key [Array] a full or left-anchored partial tuple
     # @return [Array<Integer>] matching positions, in ascending order
+    # @raise [IndexError] when a value of the key is in no level, or the key is longer than the levels
     def positions_for(key)
       code = tuple_code(key)
       raise IndexError, "Specified index #{key.inspect} do not exist" if code.nil?
@@ -313,15 +316,16 @@ module DaruLite
     # One table per key length, built on the first lookup of that length. They are memoized because
     # the index never changes after construction, except through #remove_layer, which resets them.
     def tuple_positions(length)
-      @tuple_positions ||= {}
       @tuple_positions[length] ||= begin
         table = {}
-        tuple_codes(length).each_with_index do |code, position|
+        position = 0
+        tuple_codes(length).each do |code|
           case (found = table[code])
           when nil then table[code] = position
           when Integer then table[code] = [found, position]
           else found << position
           end
+          position += 1
         end
         table.freeze
       end
@@ -345,19 +349,27 @@ module DaruLite
     # component is no level value or the tuple is longer than the levels
     def tuple_code(tuple)
       code = 0
-      tuple.each_with_index do |component, depth|
+      depth = 0
+      tuple.each do |component|
         level = @levels[depth]
         digit = level && level[component]
         return nil if digit.nil?
 
         code = (code * level.size) + digit
+        depth += 1
       end
       code
     end
 
+    # Whether the index holds a tuple that starts with the values of +tuple+
+    def tuple_held?(tuple)
+      code = tuple_code(tuple)
+      !code.nil? && tuple_positions(tuple.size).key?(code)
+    end
+
     def reset_caches
       @level_keys = nil
-      @tuple_positions = nil
+      @tuple_positions = {}
     end
 
     def coerce_index
@@ -388,8 +400,8 @@ module DaruLite
 
     private :multi_index_from_multiple_selections, :retrieve_from_range,
             :retrieve_from_tuples, :retrieve_from_tuple, :locate, :key_positions, :validate_name,
-            :given_positions, :checked_position, :integer_labels?,
-            :level_keys, :tuple_positions, :reset_caches, :tuple_codes, :tuple_code
+            :given_positions, :checked_position, :integer_labels?, :tuple_as_given?,
+            :level_keys, :tuple_positions, :reset_caches, :tuple_codes, :tuple_code, :tuple_held?
 
     # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key
     def key(index)
@@ -398,8 +410,9 @@ module DaruLite
       tuples_at([index]).first
     end
 
-    # A copy shares the level tables, the label arrays and the lookup tables, none of which changes once
-    # built. It gets its own outer arrays and name, which #remove_layer deletes from.
+    # A copy shares the level tables, the label arrays and the lookup tables, built by whichever of the two
+    # first needs one: none changes once built. It gets its own outer arrays and name, which #remove_layer
+    # deletes from.
     def initialize_copy(source)
       super
       @levels = @levels.dup
@@ -427,18 +440,9 @@ module DaruLite
     def include?(tuple)
       return false unless tuple.respond_to?(:flatten)
 
-      flat = tuple.flatten
-      return true if tuple_held?(flat)
-
-      # Flattening takes apart an Array that is the value of a level: try the tuple as given too
-      tuple.any?(Array) && tuple_held?(tuple.to_a)
+      # A tuple holding an Array as the value of a level is tried as it stands too, as #pos and #[] read it
+      tuple_held?(tuple.flatten) || (tuple_as_given?(tuple) && tuple.any?(Array) && tuple_held?(tuple))
     end
-
-    def tuple_held?(tuple)
-      code = tuple_code(tuple)
-      !code.nil? && tuple_positions(tuple.size).key?(code)
-    end
-    private :tuple_held?
 
     def size
       @labels[0].size

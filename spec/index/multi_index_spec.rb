@@ -6,6 +6,10 @@ describe DaruLite::MultiIndex do
   let(:sparse) { described_class.from_tuples([[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]]) }
   # No tuple holds the level value :c
   let(:unused) { described_class.new(levels: [[:a, :b, :c], [:one, :two]], labels: [[0, 0, 1], [0, 1, 0]]) }
+  # The first level holds the Integer 7, and no value that is a position
+  let(:numbered) { described_class.from_tuples([[7, :x], [:a, :y], [7, :z]]) }
+  # The first level holds an Array as a value, in a tuple the index repeats
+  let(:nested) { described_class.from_tuples([[[:a, :b], :x], [:c, :y], [[:a, :b], :x]]) }
   let(:index_tuples) do
     [
       [:a, :one, :bar],
@@ -329,10 +333,12 @@ describe DaruLite::MultiIndex do
     end
 
     it "finds a tuple holding an Array as a value" do
-      nested = described_class.from_tuples([[[:a, :b], :x], [:c, :y]])
+      expect([nested.include?([[:a, :b], :x]), nested.include?([[:a, :c], :x])]).to eq([true, false])
+    end
 
-      expect([nested.include?([[:a, :b], :x]), nested.include?([[:a, :b]]), nested.include?([[:a, :c], :x])])
-        .to eq([true, true, false])
+    it "is false for an Array value on its own, which #pos does not find either" do
+      expect(nested.include?([[:a, :b]])).to be false
+      expect { nested.pos([[:a, :b]]) }.to raise_error(IndexError)
     end
 
     it "is false for an incomplete tuple whose values all exist but never together" do
@@ -778,8 +784,6 @@ describe DaruLite::MultiIndex do
     end
 
     context "an Integer inside an Array" do
-      let(:numbered) { described_class.from_tuples([[7, :x], [:a, :y], [7, :z]]) }
-
       it { expect(numbered.pos([7])).to eq [0, 2] }
       it { expect(numbered.pos([1])).to eq 1 }
     end
@@ -794,7 +798,6 @@ describe DaruLite::MultiIndex do
     end
 
     context "an Integer that is a value of the first level" do
-      let(:numbered) { described_class.from_tuples([[7, :x], [:a, :y], [7, :z]]) }
       let(:counted) { described_class.from_tuples([[0, 1], [1, 0], [1, 1], [2, 5]]) }
 
       it { expect(numbered.pos(7)).to eq [0, 2] }
@@ -830,8 +833,6 @@ describe DaruLite::MultiIndex do
     end
 
     context "an Array as a level value" do
-      let(:nested) { described_class.from_tuples([[[:a, :b], :x], [:c, :y], [[:a, :b], :x]]) }
-
       it { expect(nested.pos([[:a, :b], :x])).to eq [0, 2] }
       it { expect(nested.pos([:c, :y])).to eq 1 }
     end
