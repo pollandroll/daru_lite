@@ -31,6 +31,11 @@
   hold, and `#valid?` is false, as on an `Index`; they returned the Integer whatever its value. `vector[99] = 5`
   on a `MultiIndex` of 3 tuples left 100 values under 3 tuples, and `df.row[99] = values` did the same to every
   vector: both raise `IndexError` and change nothing, and `vector[99]` raises instead of returning `nil`
+* [Breaking change] `MultiIndex#pos`, `#valid?` and `#subset` read a bare Integer the first level holds as a
+  value, like `#[]` and like an `Index`; they read it as a position. With tuples `[7, :x]`, `[:a, :y]` and
+  `[7, :z]`, `vector[7]` returns the two values under `7` and `vector[7, :z]` the third; both raised or returned
+  `nil`. On a `MultiIndex` whose first level holds small Integers, `vector[1]` is now the values under `1`, not
+  the value at position 1: use `Vector#at` for a position. An Integer no tuple starts with is still a position
 * [Breaking change] `Vector.new` keeps a copy of the index of a Vector it is built from;
   it numbered the values from 0. An `index:` still relabels the values by position. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values

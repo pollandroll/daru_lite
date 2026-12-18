@@ -778,6 +778,26 @@ describe DaruLite::MultiIndex do
       it { expect(sparse.valid?([:a, :one, :bar], nil)).to be false }
     end
 
+    context "an Integer that is a value of the first level" do
+      let(:numbered) { described_class.from_tuples([[7, :x], [:a, :y], [7, :z]]) }
+      let(:counted) { described_class.from_tuples([[0, 1], [1, 0], [1, 1], [2, 5]]) }
+
+      it { expect(numbered.pos(7)).to eq [0, 2] }
+      it { expect(numbered.pos(7, :x)).to eq 0 }
+      it { expect(numbered.valid?(7)).to be true }
+      it { expect(numbered.subset(7).to_a).to eq [[:x], [:z]] }
+      it { expect(counted.pos(1)).to eq [1, 2] }
+      it { expect(counted.pos(0, 1)).to eq 0 }
+
+      it "is a position when no tuple starts with the key" do
+        expect([numbered.pos(1), numbered.pos(0, 2), counted.pos(3), counted.pos(0, 2)]).to eq([1, [0, 2], 3, [0, 2]])
+      end
+
+      it "takes positions in #subset when no tuple starts with the key" do
+        expect(numbered.subset(0, 2).to_a).to eq [[7, :x], [7, :z]]
+      end
+    end
+
     context "a position the index does not hold" do
       it { expect { sparse.pos(3) }.to raise_error(IndexError) }
       it { expect { sparse.pos([3]) }.to raise_error(IndexError) }

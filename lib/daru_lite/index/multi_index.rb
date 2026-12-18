@@ -162,10 +162,18 @@ module DaruLite
       key_positions(indexes)
     end
 
-    # Positions given as such, one alone or several: each must be one the index holds
+    # A key that starts with an Integer: the tuples it names when there are some, otherwise positions
+    # given as such, one alone or several, each of which must be one the index holds
     def given_positions(indexes)
+      return key_positions(indexes) if integer_labels?(indexes)
+
       indexes.each { |index| checked_position(index) if index.is_a?(Integer) }
       indexes.size == 1 ? indexes.first : indexes
+    end
+
+    # Whether a key that starts with an Integer names tuples: values come before positions, as in #[]
+    def integer_labels?(indexes)
+      @levels[0].key?(indexes.first) && tuple_held?(indexes.flatten)
     end
 
     # A position the index holds, counted from the end when negative. Raises IndexError for any other.
@@ -185,7 +193,7 @@ module DaruLite
 
     def subset(*indexes)
       first_index = indexes.first
-      if first_index.is_a? Integer
+      if first_index.is_a?(Integer) && !integer_labels?(indexes)
         MultiIndex.from_tuples(indexes.map { |index| key(index) })
       elsif first_index.is_a?(Array) && include?(first_index)
         # Same logic as in DaruLite::Index#subset
@@ -363,7 +371,7 @@ module DaruLite
 
     private :multi_index_from_multiple_selections, :retrieve_from_range,
             :retrieve_from_tuples, :retrieve_from_tuple, :locate, :key_positions, :validate_name,
-            :given_positions, :checked_position,
+            :given_positions, :checked_position, :integer_labels?,
             :level_keys, :tuple_positions, :reset_caches, :tuple_codes, :tuple_code
 
     # The tuple at a position, which counts from the end when negative, or nil when there is none, like Index#key
