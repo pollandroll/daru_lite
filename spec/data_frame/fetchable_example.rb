@@ -94,6 +94,15 @@ shared_examples_for 'a fetchable DataFrame' do
         )
       end
 
+      it "raises IndexError for a tuple whose first values never go together" do
+        frame = DaruLite::DataFrame.new(
+          [[1, 2], [3, 4], [5, 6]],
+          order: DaruLite::MultiIndex.from_tuples([[:a, :one, :bar], [:b, :two, :bar], [:b, :two, :baz]])
+        )
+
+        expect { frame[:a, :two, :bar] }.to raise_error(IndexError)
+      end
+
       it "returns a Vector if the last level of MultiIndex is tracked" do
         expect(df_mi[:a, :one, :bar]).to eq(
           DaruLite::Vector.new(vector_arry1, index: multi_index)

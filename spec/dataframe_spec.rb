@@ -1110,6 +1110,11 @@ describe DaruLite::DataFrame do
         )
       end
 
+      it "raises IndexError (not NoMethodError) for a Range" do
+        expect { dup_df.delete_vector(1..2) }.to raise_error(IndexError)
+        expect(dup_df.ncols).to eq(4)
+      end
+
       it "keeps an empty MultiIndex when the last column is deleted" do
         df = DaruLite::DataFrame.new([[1, 2]], order: DaruLite::MultiIndex.from_tuples([[:a, :x]]))
         df.delete_vector([:a, :x])

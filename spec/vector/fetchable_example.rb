@@ -185,6 +185,17 @@ shared_examples_for 'a fetchable Vector' do |dtype|
         )
       end
 
+      it "reads an Integer the first level holds as a value, and any other as a position" do
+        numbered = DaruLite::Vector.new(
+          [1, 2, 3], index: DaruLite::MultiIndex.from_tuples([[7, :x], [:a, :y], [7, :z]]), dtype:
+        )
+
+        expect(numbered[7]).to eq(
+          DaruLite::Vector.new([1, 3], index: DaruLite::MultiIndex.from_tuples([[:x], [:z]]), dtype:)
+        )
+        expect([numbered[7, :z], numbered[1]]).to eq([3, 2])
+      end
+
       it "returns a vector with corresponding MultiIndex when specified numeric Range" do
         index = DaruLite::MultiIndex.from_tuples([
           [:a,:two,:baz],

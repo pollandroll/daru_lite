@@ -1,4 +1,38 @@
 # Unreleased
+* Fixed `MultiIndex#[]`, `#pos`, `#valid?` and `#positions_for` on a key of three values or more whose first
+  values never go together, such as `[:a, :two, :bar]` when no tuple starts with `[:a, :two]`: they matched every
+  tuple holding the remaining values, so `DataFrame#[]` returned other vectors, and `DataFrame#[]=`,
+  `DataFrame#row[]=` and `Vector#[]=` overwrote them. The same happened with a level value no tuple holds, in an
+  index built with `MultiIndex.new`. `#positions_for` returns `[]`, `#valid?` is false, and `#[]` and `#pos`
+  raise `IndexError`; `DataFrame#[]=` and `#row[]=` add the tuple as a new vector or row, and `Vector#[]=`
+  raises `IndexError`
+* Fixed `MultiIndex#include?` raising `NoMethodError` for a tuple longer than the levels, a Range or an
+  Enumerator: it is false. `DataFrame#delete_vector` with a Range, on a `MultiIndex` of vectors, raises
+  `IndexError` like on an `Index`
+* Fixed `MultiIndex#[]` with a Range that has no end or runs past the last tuple, and so `Vector#[]` and
+  `DataFrame#row[]` on a `MultiIndex`: `vector[1..]` never returned and `vector[1..9]` raised `TypeError`.
+  The Range stops at the last tuple, as on an `Index`. With a Range inside an Array, such as `pos([5..9])`,
+  `#pos` raises `IndexError` and `#valid?` is false; they raised `TypeError` or `ArgumentError`
+* Fixed `MultiIndex#pos` and `#include?` on a tuple holding an Array as a value, such as `[[:a, :b], :x]`:
+  `#include?` did not find it, and `#pos` raised `IndexError` when the index repeats it
+* Faster `MultiIndex` lookups by an incomplete tuple: `#positions_for` and `#include?` scanned every label for
+  each new key, and `#include?` on every call. 400 different keys on an index of 20,000 tuples take 2.3 ms
+  instead of 500 ms. A single lookup on an index that is not asked again takes longer, 2.2 ms instead of 1 ms
+* `MultiIndex#pos` and `#valid?` no longer build an index to throw it away when a key matches several tuples.
+  For a key matching 45 tuples out of 2,000, `#pos` takes 0.5 µs instead of 74 µs, `vector[key] = value`
+  1.7 µs instead of 75 µs, and `#[]` 26 µs instead of 72 µs
+* [Breaking change] `MultiIndex#pos` and `#[]` raise `IndexError` for an Integer position the index does not
+  hold, and `#valid?` is false, as on an `Index`; they returned the Integer whatever its value. `vector[99] = 5`
+  on a `MultiIndex` of 3 tuples left 100 values under 3 tuples, and `df.row[99] = values` did the same to every
+  vector: both raise `IndexError` and change nothing, and `vector[99]` raises instead of returning `nil`
+* [Breaking change] `MultiIndex#pos`, `#valid?` and `#subset` read a bare Integer the first level holds as a
+  value, like `#[]` and like an `Index`; they read it as a position. With tuples `[7, :x]`, `[:a, :y]` and
+  `[7, :z]`, `vector[7]` returns the two values under `7` and `vector[7, :z]` the third; both raised or returned
+  `nil`. On a `MultiIndex` whose first level holds small Integers, `vector[1]` is now the values under `1`, not
+  the value at position 1: use `Vector#at` for a position. An Integer no tuple starts with is still a position
+* [Breaking change] `MultiIndex.new` raises `ArgumentError` for a label that is not a position in its level: a
+  negative one, one past the last value, or one that is not an Integer. It accepted them, and lookups then matched
+  tuples the key does not name. `MultiIndex.from_tuples` and `.from_arrays` build their own labels and skip the check
 * [Breaking change] `Vector.new` keeps a copy of the index of a Vector it is built from;
   it numbered the values from 0. An `index:` still relabels the values by position. A category vector built from a Vector keeps that index too,
   and one built from a Hash takes the keys as its index; it stored `[key, value]` pairs as its values
