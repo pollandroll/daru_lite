@@ -1,4 +1,25 @@
-# Unreleased
+# 0.6.0
+**Upgrading from 0.5.0.** This release has many breaking changes, marked `[Breaking change]` below. These are the
+ones most likely to affect existing code:
+* Removed APIs: `DaruLite::Accessors::ArrayWrapper` (`vector.data` is now the Array, so replace `vector.data.data`
+  with `vector.data`), the `Array`, `Hash`, `Range` and `Matrix` core extensions deprecated in 0.4.0 (`#dv`,
+  `#daru_lite_vector`, `#to_index`, `Matrix#elementwise_division`), and `DataFrame#compute` with a String
+* Category vectors are now `DaruLite::CategoryVector`, a subclass of `Vector`. Code checking `instance_of?` or
+  `#class`, or relying on the removed `DaruLite::Category` module, must change. Missing values are no longer a
+  category, and arithmetic and numeric statistics on a category vector raise `TypeError`
+* `MultiIndex`: a bare Integer the first level holds is read as a label, not a position (use `#at` for positions),
+  an Integer position the index does not hold raises `IndexError`, `MultiIndex.new` refuses invalid labels, and
+  `#key` returns `nil` outside the index
+* Label ranges raise `IndexError` for a bound that is not a label of an unsorted index, and always return a
+  vector, a dataframe or an Array, even when they cover a single label
+* `#at` and `#set_at` raise for a negative position before the start and for a position that is not an Integer
+* `DataFrame.new` aligns vectors on the given `:index` by label; `Vector.new` from a Vector keeps its index;
+  arithmetic between equal indexes pairs values by position and keeps the index order
+* Labels repeated by a `CategoricalIndex` or a `MultiIndex` act on every matching vector or row, as in pandas
+* `DataFrame#sort` no longer hides errors raised by a `by:` block
+* Results change for `DataFrame#cov`, `#corr`, `#union` and `#bootstrap`, which gave wrong results before
+
+**All changes:**
 * Fixed `MultiIndex#[]`, `#pos`, `#valid?` and `#positions_for` on a key of three values or more whose first
   values never go together, such as `[:a, :two, :bar]` when no tuple starts with `[:a, :two]`: they matched every
   tuple holding the remaining values, so `DataFrame#[]` returned other vectors, and `DataFrame#[]=`,
